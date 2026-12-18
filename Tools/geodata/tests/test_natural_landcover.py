@@ -54,23 +54,26 @@ class NaturalLandCoverTests(unittest.TestCase):
         )
         self.assertEqual(int(without_forest_evidence[0, 0]), int(NODATA))
 
-    def test_water_wetland_and_snow_require_independent_masks(self) -> None:
+    def test_worldcover_snow_is_observed_but_water_needs_hydrography(self) -> None:
         source = np.array([[70, 80, 90]], dtype=np.uint8)
-        blocked = map_worldcover_classes(source)
-        np.testing.assert_array_equal(blocked, np.zeros_like(source))
+        observed = map_worldcover_classes(source)
+        np.testing.assert_array_equal(
+            observed,
+            np.array([[SNOW_ICE, NODATA, NODATA]], dtype=np.uint8),
+        )
 
-        climate = np.array([[True, False, False]], dtype=bool)
+        climate = np.array([[False, False, False]], dtype=bool)
         hydro = np.array([[False, True, False]], dtype=bool)
         wetlands = np.array([[False, False, True]], dtype=bool)
-        accepted = map_worldcover_classes(
+        filtered = map_worldcover_classes(
             source,
             hydrography_mask=hydro,
             wetland_mask=wetlands,
             climate_snow_mask=climate,
         )
         np.testing.assert_array_equal(
-            accepted,
-            np.array([[SNOW_ICE, NATURAL_WATER, WETLAND]], dtype=np.uint8),
+            filtered,
+            np.array([[NODATA, NATURAL_WATER, WETLAND]], dtype=np.uint8),
         )
 
     def test_bare_ground_requires_geology_mask(self) -> None:
