@@ -236,47 +236,62 @@ def build_mosaic_vrt(source_paths: list[Path], vrt_path: Path) -> Path:
     return vrt_path
 
 
-def rasterize_river_sources(
-    source_paths: list[Path],
-    bounds: tuple[float, float, float, float],
-    transform,
-    shape: tuple[int, int],
-) -> np.ndarray:
-    """Rasterize HydroRIVERS-like line sources into a binary natural-water mask."""
-    if not source_paths:
-        return np.zeros(shape, dtype=np.uint8)
+class RiverRasterizer:
+    """Keep vector datasets open and rasterize only spatially filtered reaches."""
 
-    try:
-        import fiona
+    def __init__(self, source_paths: list[Path]):
+        try:
+            import fiona
+        except ImportError as exc:
+            raise RuntimeError(
+                "River vector processing requires Fiona. Install geodata requirements."
+            ) from exc
+
+        self.collections = []
+        try:
+            for path in source_paths:
+                if path.is_dir() and path.suffix.lower() == ".gdb":
+                    layers = fiona.listlayers(path)
+                    if not layers:
+                        raise ValueError(f"river geodatabase has no layers: {path}")
+                    collection = fiona.open(path, layer=layers[0])
+                else:
+                    collection = fiona.open(path)
+                self.collections.append(collection)
+        except Exception:
+            self.close()
+            raise
+
+    def rasterize(
+        self,
+        bounds: tuple[float, float, float, float],
+        transform,
+        shape: tuple[int, int],
+    ) -> np.ndarray:
         from rasterio.features import rasterize
         from rasterio.warp import transform_bounds, transform_geom
-    except ImportError as exc:
-        raise RuntimeError(
-            "River vector processing requires Fiona. Install geodata requirements."
-        ) from exc
 
-    west, south, east, north = bounds
-    output = np.zeros(shape, dtype=np.uint8)
-    batch: list[tuple[dict, int]] = []
+        west, south, east, north = bounds
+        output = np.zeros(shape, dtype=np.uint8)
+        batch: list[tuple[dict, int]] = []
 
-    def flush_batch() -> None:
-        if not batch:
-            return
-        output[:] |= rasterize(
-            batch,
-            out_shape=shape,
-            transform=transform,
-            fill=0,
-            all_touched=True,
-            dtype="uint8",
-        )
-        batch.clear()
+        def flush_batch() -> None:
+            if not batch:
+                return
+            output[:] |= rasterize(
+                batch,
+                out_shape=shape,
+                transform=transform,
+                fill=0,
+                all_touched=True,
+                dtype="uint8",
+            )
+            batch.clear()
 
-    for path in source_paths:
-        with fiona.open(path) as collection:
+        for collection in self.collections:
             source_crs = collection.crs_wkt or collection.crs
             if not source_crs:
-                raise ValueError(f"river vector has no CRS: {path}")
+                raise ValueError("river vector source has no CRS")
 
             source_bounds = transform_bounds(
                 "EPSG:3857",
@@ -301,8 +316,29 @@ def rasterize_river_sources(
                 if len(batch) >= 8192:
                     flush_batch()
 
-    flush_batch()
-    return output
+        flush_batch()
+        return output
+
+    def close(self) -> None:
+        for collection in self.collections:
+            collection.close()
+        self.collections.clear()
+
+
+def rasterize_river_sources(
+    source_paths: list[Path],
+    bounds: tuple[float, float, float, float],
+    transform,
+    shape: tuple[int, int],
+) -> np.ndarray:
+    """Convenience wrapper for a one-off HydroRIVERS tile."""
+    if not source_paths:
+        return np.zeros(shape, dtype=np.uint8)
+    rasterizer = RiverRasterizer(source_paths)
+    try:
+        return rasterizer.rasterize(bounds, transform, shape)
+    finally:
+        rasterizer.close()
 
 
 def build_tiles(args: argparse.Namespace) -> Path:
@@ -356,7 +392,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
     # The masks are explicit inputs. Without them, the mapper keeps vegetation,
     # water, wetland, and snow transparent rather than inventing natural features.
     sources = {}
+    river_rasterizer = None
     try:
+        if river_paths:
+            river_rasterizer = RiverRasterizer(river_paths)
+
         with rasterio.Env(GDAL_MAX_DATASET_POOL_SIZE="128"):
             sources = {
                 name: rasterio.open(path)
@@ -453,8 +493,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             if hydro else np.zeros(shape, dtype=bool)
                         )
                         if river_paths and zoom >= args.river_min_zoom:
-                            river_mask = rasterize_river_sources(
-                                river_paths,
+                            river_mask = river_rasterizer.rasterize(
                                 (left, bottom, right, top),
                                 transform,
                                 shape,
@@ -506,6 +545,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
     finally:
         for dataset in sources.values():
             dataset.close()
+        if river_rasterizer is not None:
+            river_rasterizer.close()
         shutil.rmtree(vrt_directory, ignore_errors=True)
 
     if not records:
