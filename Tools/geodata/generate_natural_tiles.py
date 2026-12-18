@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build a natural-only RGBA PNG tile pyramid from categorical land-cover rasters.
 
-Input classes follow ESA WorldCover 2021 v200. Optional independent masks
-are required for forest management, vegetation naturalness, natural geology,
-natural hydrography, wetlands, and snow/ice.
+Input classes follow ESA WorldCover 2021 v200 and GLWD v2. Independent
+masks are required for naturalness, forest management, bare-ground geology,
+human modification, and climate-derived biomes. GLWD supplies conservative
+natural water, wetland, and mangrove classes.
 Unknown and unverified pixels stay transparent. The output uses the same
 Web Mercator XYZ tile bounds as REGNARIS terrain, but is a separate dataset.
 """
@@ -42,7 +43,6 @@ from regnaris_geodata.natural_landcover import (
     map_worldcover_classes,
     map_glwd_classes,
     map_tundra_mask,
-    map_desert_mask,
     map_desert_mask,
     filter_river_mask_for_natural_water,
 )
@@ -1074,8 +1074,6 @@ def parse_args() -> argparse.Namespace:
                         help="GLWD v2 main-class raster or source manifest")
     parser.add_argument("--climate", action="append", default=[],
                         help="Köppen-Geiger categorical climate raster or COG URL")
-    parser.add_argument("--human-modification", action="append", default=[],
-                        help="GHM v3 2022 all-threats float32 COG or source manifest")
     parser.add_argument("--human-modification", action="append", default=[],
                         help="GHM v3 2022 all-threats float32 COG or source manifest")
     parser.add_argument("--snow-mask", action="append", default=[],
