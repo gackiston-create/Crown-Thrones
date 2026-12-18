@@ -33,8 +33,8 @@ def map_worldcover_classes(
     """Map WorldCover IDs to REGNARIS natural classes.
 
     Cropland (40) and built-up (50) are always excluded. Tree cover requires
-    an independent forest-management mask that marks only naturally
-    regenerating, unmanaged forest. Shrubland, grassland, and mangroves
+    both an independent forest-management mask for unmanaged forest and an
+    independent zero-human-modification mask. Shrubland, grassland, and mangroves
     require an independent naturalness mask. Permanent water and herbaceous
     wetland require a natural hydrography mask. WorldCover class 70 is an
     observed snow/ice class; an optional climate mask can filter it.
@@ -67,7 +67,7 @@ def map_worldcover_classes(
 
     # Natural vegetation is accepted only where an independent naturalness
     # layer excludes plantations and managed vegetation.
-    output[(values == 10) & unmanaged_forest] = FOREST
+    output[(values == 10) & unmanaged_forest & natural] = FOREST
     output[(values == 20) & natural] = SHRUBLAND
     output[(values == 30) & natural] = GRASSLAND
     output[(values == 95) & natural] = MANGROVE
