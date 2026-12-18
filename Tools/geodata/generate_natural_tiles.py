@@ -592,7 +592,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         ),
         "sourceYear": 2021 if worldcover_paths else 2013,
         "sourceDoi": (
-            "10.5281/zenodo.7254221" if worldcover_paths else "10.1002/hyp.9740"
+            "10.5281/zenodo.7254221; 10.1002/hyp.9740" if worldcover_paths and river_paths else "10.5281/zenodo.7254221" if worldcover_paths else "10.1002/hyp.9740"
         ),
         "sourceLicense": (
             "CC BY 4.0 (WorldCover) and HydroSHEDS License Agreement (HydroRIVERS)"
@@ -603,7 +603,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "sourceAttribution": (
             "© ESA WorldCover project 2021 / Contains modified Copernicus "
             "Sentinel data (2021) processed by ESA WorldCover consortium; "
-            "HydroRIVERS v1.0: Lehner and Grill (2013), doi:10.1002/hyp.9740."
+            "Lehner, B., Grill G. (2013). Global river hydrography and network routing: "
+            "baseline data and new approaches to study the world's large river systems. "
+            "Hydrological Processes, 27(15), 2171–2186. doi:10.1002/hyp.9740."
             if worldcover_paths and river_paths else
             "© ESA WorldCover project 2021 / Contains modified Copernicus "
             "Sentinel data (2021) processed by ESA WorldCover consortium"
