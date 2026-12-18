@@ -2,20 +2,25 @@
 
 ## Selected global source
 
-Use a two-level source plan:
+Use **NOAA ETOPO 2022, 60 arc-second global relief** as the packaged world base.
 
-- **Copernicus DEM GLO-90** is the global land-height base. It has worldwide coverage at 90 m.
-- **Copernicus DEM GLO-30 Public** supplies higher detail where its public tile coverage exists. A small subset of countries is not released in the public bucket. Do not treat it as complete global coverage.
+- Global coverage, including land topography and ocean bathymetry.
+- 60 arc-second grid spacing, approximately 1.85 km at the equator.
+- GeoTIFF source, WGS 84 geographic coordinates (EPSG:4326).
+- Vertical reference: EGM2008.
+- Data type: Digital Terrain Model (DTM), with vegetation canopy and buildings removed.
+- Licence: CC0 1.0 Universal.
+- DOI: 10.25921/fd45-gt74.
 
-Both products use WGS 84 geographic coordinates and EGM2008 heights. The public AWS buckets provide Cloud Optimized GeoTIFF tiles and allow anonymous access. No AWS account or CDSE login is needed for these public buckets. The bucket names are `copernicus-dem-90m` and `copernicus-dem-30m` in `eu-central-1`.
+The 60 arc-second grid is a practical global base for the 1.5 GB mobile data budget. The cloud workflow generates an XYZ pyramid from zoom 0 to zoom 6. The original source raster is not included in the APK.
 
-Both products are Digital Surface Models (DSM), not bare-earth DTMs. They can include the tops of buildings and vegetation. The rendering layer must not describe them as pure ground-height data.
+Use **Copernicus DEM GLO-30 Public** as an optional regional detail source in later releases. It has approximately 30 m spacing but is a DSM, not a bare-earth DTM, and a small subset of countries is not available in the public bucket. Do not treat it as complete global coverage.
 
-Official AWS Open Data registry:
-https://registry.opendata.aws/copernicus-dem/
+Official source and download:
+https://www.ncei.noaa.gov/products/etopo-global-relief-model
 
-Dataset readme and tile naming:
-https://copernicus-dem-90m.s3.amazonaws.com/readme.html
+ETOPO 2022 user guide:
+https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf
 
 Official sources:
 - https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
@@ -23,19 +28,13 @@ Official sources:
 
 ## Required attribution and licence notice
 
-When distributing source data or modified data, include this notice in the game credits and in the data package:
+ETOPO 2022 is CC0 1.0 Universal. Keep this citation in the game credits and data manifest:
 
-> © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+> NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. DOI: 10.25921/fd45-gt74.
 
-For adapted data, also include:
+The 60 arc-second product is a downsampled ETOPO 2022 global grid. Retain the source URL, product resolution, vertical datum, and checksum in the generated source manifest.
 
-> produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
-
-A distribution notice must also state:
-
-> The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
-
-The game must not imply that Copernicus, ESA, DLR, or Airbus endorses REGNARIS.
+If Copernicus GLO-30 is added later, include its separate product-specific attribution and licence notice. Do not mix the Copernicus notice with ETOPO data.
 
 ## Data-volume strategy
 
@@ -47,7 +46,7 @@ Use a multi-resolution pyramid:
 3. High-resolution regional tiles at close zoom, delivered as optional downloadable data and kept in a bounded local cache.
 4. Keep the RGHT tile format and manifest stable across local and downloaded data.
 
-The current generator can build a pyramid from a prepared GeoTIFF. It does not yet download source products, mosaic the global source, or provide a tile CDN. Those are separate production tasks. Never label the current empty manifest as real-world terrain data.
+The cloud workflow downloads ETOPO 2022, generates the global RGHT pyramid, checks the 1.5 GB data budget, and uploads a short-lived artifact. The Android job places that artifact in `Assets/StreamingAssets/WorldData`. The Unity runtime reads the manifest and tiles from StreamingAssets when no persistent copy exists.
 
 ## Source preparation rules
 
