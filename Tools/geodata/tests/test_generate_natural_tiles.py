@@ -193,8 +193,11 @@ class NaturalTileGenerationTests(unittest.TestCase):
             with rasterio.open(human_modification, "r+") as dataset:
                 dataset.write(np.full((4, 4), 0.1, dtype=np.float32), 1)
 
-            rejected = build(root / "rejected")
-            self.assertNotIn("1", rejected["tiles"][0]["classCounts"])
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "No natural land-cover tiles were produced",
+            ):
+                build(root / "rejected")
 
     def test_koppen_polar_climate_turns_observed_lichen_into_tundra(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
