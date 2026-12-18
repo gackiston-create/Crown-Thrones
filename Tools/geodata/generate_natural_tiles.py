@@ -460,6 +460,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     hydro_paths = resolve_rasters(args.hydrography, "hydrography")
     wetland_paths = resolve_rasters(args.wetlands, "wetlands")
     snow_paths = resolve_rasters(args.snow_mask, "snow mask")
+    glwd_paths = resolve_rasters(args.glwd, "GLWD")
     river_paths = [Path(value).resolve() for value in args.rivers]
     for path in river_paths:
         if not path.exists():
@@ -478,6 +479,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "hydrography": hydro_paths,
         "wetlands": wetland_paths,
         "snow": snow_paths,
+        "glwd": glwd_paths,
     }
     vrt_paths = {}
 
@@ -516,6 +518,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             hydro = [sources["hydrography"]] if "hydrography" in sources else []
             wetlands = [sources["wetlands"]] if "wetlands" in sources else []
             snow = [sources["snow"]] if "snow" in sources else []
+            glwd = [sources["glwd"]] if "glwd" in sources else []
 
             for dataset in sources.values():
                 if dataset.crs is None:
@@ -598,6 +601,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 "hydrography": args.hydrography,
                 "wetlands": args.wetlands,
                 "snow": args.snow_mask,
+                "glwd": args.glwd,
             }
             for label, values in manifest_inputs.items():
                 for value in values:
@@ -658,7 +662,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(worldcover, np.uint8, 0)
                             if worldcover else np.zeros(shape, dtype=np.uint8)
                         )
-                        if not np.any(source_classes) and not river_paths:
+                        if not np.any(source_classes) and not river_paths and not glwd_paths:
                             continue
 
                         natural_mask = (
@@ -695,6 +699,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(snow, np.uint8, 0) > 0
                             if snow else None
                         )
+                        glwd_classes = (
+                            warp_group(glwd, np.uint8, 0) if glwd else None
+                        )
 
                         classes = map_worldcover_classes(
                             source_classes,
@@ -707,6 +714,16 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
                         if river_mask.any():
                             classes[river_mask] = NATURAL_WATER
+                        if glwd_classes is not None:
+                            water_classes = np.isin(glwd_classes, (1, 2, 4, 5, 7))
+                            wetland_classes = np.isin(
+                                glwd_classes,
+                                tuple(range(8, 28)) + (29, 30, 31, 32),
+                            )
+                            mangrove_classes = glwd_classes == 28
+                            classes[water_classes] = NATURAL_WATER
+                            classes[wetland_classes] = WETLAND
+                            classes[mangrove_classes] = MANGROVE
                         if not np.any(classes):
                             continue
 
@@ -777,6 +794,24 @@ def build_tiles(args: argparse.Namespace) -> Path:
         )
         source_years["forestManagement"] = 2020
 
+    if glwd_paths:
+        source_datasets.append("Global Lakes and Wetlands Database version 2.0")
+        source_dois.append("10.6084/m9.figshare.28519994")
+        source_licenses.append("CC BY 4.0 (GLWD v2)")
+        source_license_urls.append("https://creativecommons.org/licenses/by/4.0/")
+        source_attributions.append(
+            "Lehner, B., Anand, M., Fluet-Chouinard, E., Tan, F., Aires, F., Allen, G.H., "
+            "Bousquet, P., Canadell, J.G., Davidson, N., Ding, M., Finlayson, C.M., "
+            "Gumbricht, T., Hilarides, L., Hugelius, G., Jackson, R.B., Korver, M.C., "
+            "Liu, L., McIntyre, P.B., Matthews, E., Nagy, S., Olefeldt, J., Pavelsky, T.M., "
+            "Pekel, J.-F., Poulter, B., Prigent, C., Wang, J., Worthington, T.A., "
+            "Yamazaki, D., Zhang, X., and Thieme, M. (2025). Mapping the world's inland "
+            "surface waters: an upgrade to the Global Lakes and Wetlands Database (GLWD v2). "
+            "Earth System Science Data, 17, 2277-2329. "
+            "https://doi.org/10.5194/essd-17-2277-2025"
+        )
+        source_years["glwd"] = 2020
+
     if river_paths:
         source_datasets.append("HydroRIVERS v1.0")
         source_dois.append("10.1002/hyp.9740")
@@ -825,6 +860,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
             "wetland": "requires independent natural wetland inventory",
             "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
+            "waterBodies": "GLWD classes 1, 2, 4, 5, and 7 accepted; reservoirs (3) and uncertain waterbodies (6) excluded",
+            "wetlands": "GLWD classes 8-27 and 29-32 accepted; rice paddies (33) excluded",
+            "mangroves": "GLWD class 28 accepted as natural mangrove",
         },
         "sourceManifests": source_manifests,
         "maskSources": {
@@ -837,6 +875,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "rivers": [source_display_name(path) for path in river_paths],
             "riverMinimumZoom": args.river_min_zoom,
             "snow": [source_display_name(path) for path in snow_paths],
+            "glwd": [source_display_name(path) for path in glwd_paths],
         },
         "tiles": records,
     }
@@ -866,6 +905,8 @@ def parse_args() -> argparse.Namespace:
                         help="Independent natural wetland inventory mask GeoTIFF or directory")
     parser.add_argument("--hydrography", action="append", default=[],
                         help="Natural inland water/wetland mask GeoTIFF or directory")
+    parser.add_argument("--glwd", action="append", default=[],
+                        help="GLWD v2 main-class raster or source manifest")
     parser.add_argument("--snow-mask", action="append", default=[],
                         help="Snow/ice observation or climate mask GeoTIFF or directory")
     parser.add_argument("--output", required=True)
