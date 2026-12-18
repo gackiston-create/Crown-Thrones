@@ -179,6 +179,8 @@ jobs:
           key: glwd-v2-main-class-${{ runner.os }}
       - name: Download natural GLWD v2 water and wetland classes
         run: python Tools/geodata/download_glwd.py --output BuildData/GLWD
+      - name: Create remote Köppen-Geiger climate source manifest
+        run: python Tools/geodata/download_koppen_geiger.py --output BuildData/Climate
       - name: Create remote GHM v3 human-modification source manifest
         run: python Tools/geodata/download_human_modification.py --output BuildData/HumanModification
       - name: Save GLWD v2 source cache
