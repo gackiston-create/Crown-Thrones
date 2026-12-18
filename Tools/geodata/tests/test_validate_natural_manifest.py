@@ -51,6 +51,7 @@ class NaturalManifestValidationTests(unittest.TestCase):
             forest_management=[],
             hydrography=[],
             snow_mask=[],
+            rivers=[],
             output=str(output),
             dataset_id="test-natural",
             zoom_min=0,
