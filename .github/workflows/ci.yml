@@ -145,22 +145,31 @@ jobs:
             --remote-only \
             --output BuildData/WorldCover \
             --max-tiles 3000
-      - name: Cache HydroRIVERS source archive and geodatabase
-        uses: actions/cache@v4
+      - name: Restore HydroRIVERS source archive and geodatabase cache
+        id: hydrorivers-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             BuildData/Source/HydroRIVERS_v10.gdb.zip
             BuildData/Source/HydroRIVERS
           key: hydrorivers-gdb-v1-${{ runner.os }}
-      - name: Cache global forest-management source
-        uses: actions/cache@v4
+      - name: Restore global forest-management source cache
+        id: forest-management-cache
+        uses: actions/cache/restore@v4
         with:
           path: BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
       - name: Download global forest-management source
         run: python Tools/geodata/download_forest_management.py --output BuildData/ForestManagement
-      - name: Cache GLWD v2 source archive and main-class raster
-        uses: actions/cache@v4
+      - name: Save global forest-management source cache
+        if: steps.forest-management-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: BuildData/ForestManagement/*.tif
+          key: forest-management-2020-100m-v1-${{ runner.os }}
+      - name: Restore GLWD v2 source archive and main-class raster cache
+        id: glwd-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             BuildData/GLWD/*.zip
@@ -168,8 +177,24 @@ jobs:
           key: glwd-v2-main-class-${{ runner.os }}
       - name: Download natural GLWD v2 water and wetland classes
         run: python Tools/geodata/download_glwd.py --output BuildData/GLWD
+      - name: Save GLWD v2 source cache
+        if: steps.glwd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            BuildData/GLWD/*.zip
+            BuildData/GLWD/GLWD_v2_0_main_class.tif
+          key: glwd-v2-main-class-${{ runner.os }}
       - name: Download indexed global HydroRIVERS source
         run: python Tools/geodata/download_hydrorivers_gdb.py --output BuildData/Source
+      - name: Save HydroRIVERS source cache
+        if: steps.hydrorivers-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            BuildData/Source/HydroRIVERS_v10.gdb.zip
+            BuildData/Source/HydroRIVERS
+          key: hydrorivers-gdb-v1-${{ runner.os }}
       - name: Generate global natural land-cover and river tiles
         run: |
           python Tools/geodata/generate_natural_tiles.py \
