@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 REQUIRED_FILES = (
     "README.md",
+    "Assets/StreamingAssets/CREDITS.txt",
     "Packages/manifest.json",
     "ProjectSettings/ProjectVersion.txt",
     "Assets/Regnaris/Runtime/Geography/GeoCoordinate.cs",
