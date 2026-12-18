@@ -24,7 +24,6 @@ on:
         default: false
 
 permissions:
-  actions: write
   contents: read
 
 jobs:
@@ -38,6 +37,8 @@ jobs:
       (github.event_name == 'workflow_dispatch' &&
        (inputs.build_natural_data || inputs.build_android))
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - name: Cancel older natural-data jobs on this branch
         env:
