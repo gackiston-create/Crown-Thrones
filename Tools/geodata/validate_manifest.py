@@ -41,7 +41,7 @@ def validate(manifest_path: Path) -> list[str]:
     if missing:
         return ["missing fields: " + ", ".join(missing)]
 
-    if manifest["schemaVersion"] != 1:
+    if isinstance(manifest["schemaVersion"], bool) or manifest["schemaVersion"] != 1:
         errors.append("schemaVersion must be 1")
     if not isinstance(manifest["datasetId"], str) or not manifest["datasetId"].strip():
         errors.append("datasetId must be a non-empty string")
@@ -130,10 +130,14 @@ def validate(manifest_path: Path) -> list[str]:
             errors.append(f"{prefix}.path must be a non-empty relative path")
         else:
             relative = PurePosixPath(path_value)
-            if relative.is_absolute() or ".." in relative.parts:
+            if "\\" in path_value:
+                errors.append(f"{prefix}.path must use forward slashes")
+            elif relative.is_absolute() or ".." in relative.parts:
                 errors.append(f"{prefix}.path must not escape the dataset directory")
             elif relative.suffix.lower() != ".rght":
                 errors.append(f"{prefix}.path must use the .rght extension")
+            elif path_value != f"tiles/{z}/{x}/{y}.rght":
+                errors.append(f"{prefix}.path must match its XYZ identity")
 
         checksum = tile["checksum"]
         if not isinstance(checksum, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", checksum):
