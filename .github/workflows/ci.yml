@@ -208,7 +208,7 @@ jobs:
             --river-min-zoom 4 \
             --output BuildData/NaturalLandCover \
             --dataset-id regnaris-natural-world-v1 \
-            --zoom-min 4 \
+            --zoom-min 0 \
             --zoom-max 6 \
             --resolution 257 \
             --max-tiles 6000
