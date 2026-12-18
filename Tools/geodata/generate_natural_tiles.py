@@ -773,7 +773,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "© ESA WorldCover project 2021 / Contains modified Copernicus "
             "Sentinel data (2021) processed by ESA WorldCover consortium"
             if worldcover_paths else
-            "HydroRIVERS v1.0: Lehner and Grill (2013), doi:10.1002/hyp.9740."
+            "Lehner, B., Grill G. (2013). Global river hydrography and network routing: "
+            "baseline data and new approaches to study the world's large river systems. "
+            "Hydrological Processes, 27(15), 2171–2186. doi:10.1002/hyp.9740."
         ),
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
