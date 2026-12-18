@@ -257,13 +257,14 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 np.array([[10, 10, 20, 20], [10, 10, 20, 20]], dtype=np.uint8),
             )
 
-    def test_generator_can_build_river_only_global_overlay(self) -> None:
+    def test_generator_requires_glwd_and_builds_natural_river_overlay(self) -> None:
         import fiona
         from types import SimpleNamespace
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             river_path = root / "rivers.geojson"
+            glwd_path = root / "glwd.tif"
             output = root / "river-output"
             schema = {
                 "geometry": "LineString",
@@ -284,6 +285,21 @@ class NaturalTileGenerationTests(unittest.TestCase):
                     "properties": {"reach_id": 1},
                 })
 
+            glwd_transform = from_bounds(-180, -85, 180, 85, 4, 4)
+            with rasterio.open(
+                glwd_path,
+                "w",
+                driver="GTiff",
+                width=4,
+                height=4,
+                count=1,
+                dtype="uint8",
+                crs="EPSG:4326",
+                transform=glwd_transform,
+                nodata=0,
+            ) as dataset:
+                dataset.write(np.zeros((4, 4), dtype=np.uint8), 1)
+
             args = SimpleNamespace(
                 worldcover=[],
                 naturalness=[],
@@ -302,9 +318,14 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 resolution=17,
                 max_tiles=4,
             )
+            with self.assertRaisesRegex(ValueError, "requires a GLWD v2 mask"):
+                build_tiles(args)
+
+            args.glwd = [str(glwd_path)]
             manifest_path = build_tiles(args)
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            self.assertEqual(manifest["sourceDataset"], "HydroRIVERS v1.0")
+            self.assertIn("GLWD", manifest["sourceDataset"])
+            self.assertIn("HydroRIVERS", manifest["sourceDataset"])
             self.assertTrue(manifest["tiles"])
             self.assertTrue(
                 all("6" in record["classCounts"] for record in manifest["tiles"])
