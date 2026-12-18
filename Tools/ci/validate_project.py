@@ -64,6 +64,7 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "TEXTURE2D(_NaturalMask)",
             "SAMPLE_TEXTURE2D(_NaturalMask",
             "_NaturalMaskEnabled",
+            "_NaturalMaskStrength",
         ),
         "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
             "AddComponent<NaturalLandCoverTileLoader>",
