@@ -155,6 +155,15 @@ def build(args: argparse.Namespace) -> Path:
         raise ValueError("max-tiles must be positive")
 
     bbox = tuple(args.bbox) if args.bbox else None
+    if bbox is not None:
+        west, south, east, north = bbox
+        if not all(map(lambda value: value == value and abs(value) != float("inf"), bbox)):
+            raise ValueError("bbox values must be finite")
+        if not (-180 <= west <= 180 and -180 <= east <= 180):
+            raise ValueError("bbox longitude values must be in [-180, 180]")
+        if not (-90 <= south < north <= 90):
+            raise ValueError("bbox latitude values must satisfy -90 <= south < north <= 90")
+
     keys = list_worldcover_keys()
     selected = []
     for key in keys:
