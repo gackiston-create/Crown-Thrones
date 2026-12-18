@@ -121,7 +121,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257
 ```
 
-The mask inputs are optional, but the output stays transparent for the related classes when a mask is missing. The forest-management input uses only class 11 (unmanaged, naturally regenerating forest). Do not use class 20 or plantation classes as natural forest.
+The mask inputs are optional, but the output stays transparent for the related classes when a mask is missing. HydroRIVERS vector lines are rasterized from zoom 4 by default. This avoids loading the full global river network into low-zoom tiles. The forest-management input uses only class 11 (unmanaged, naturally regenerating forest). Do not use class 20 or plantation classes as natural forest.
 
 Validate all output tiles:
 
