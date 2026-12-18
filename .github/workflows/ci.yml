@@ -300,21 +300,42 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       license_ready: ${{ steps.check.outputs.license_ready }}
+      license_present: ${{ steps.check.outputs.license_present }}
+      email_present: ${{ steps.check.outputs.email_present }}
+      password_present: ${{ steps.check.outputs.password_present }}
     steps:
-      - name: Check for Unity Personal license
+      - name: Check Unity secret presence without displaying values
         id: check
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        shell: bash
         run: |
-          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
-            echo "license_ready=true" >> "$GITHUB_OUTPUT"
-            echo "Unity Personal license credentials are available."
-          else
-            echo "license_ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Unity jobs are waiting for UNITY_LICENSE, UNITY_EMAIL, and UNITY_PASSWORD secrets."
+          set -euo pipefail
+
+          license_present=false
+          email_present=false
+          password_present=false
+
+          if [[ -n "$UNITY_LICENSE" ]]; then license_present=true; fi
+          if [[ -n "$UNITY_EMAIL" ]]; then email_present=true; fi
+          if [[ -n "$UNITY_PASSWORD" ]]; then password_present=true; fi
+
+          license_ready=false
+          if [[ "$license_present" == true && "$email_present" == true && "$password_present" == true ]]; then
+            license_ready=true
           fi
+
+          echo "license_present=$license_present" >> "$GITHUB_OUTPUT"
+          echo "email_present=$email_present" >> "$GITHUB_OUTPUT"
+          echo "password_present=$password_present" >> "$GITHUB_OUTPUT"
+          echo "license_ready=$license_ready" >> "$GITHUB_OUTPUT"
+
+          echo "UNITY_LICENSE present: $license_present"
+          echo "UNITY_EMAIL present: $email_present"
+          echo "UNITY_PASSWORD present: $password_present"
+          echo "Unity Personal CI ready: $license_ready"
 
   unity-editmode:
     name: Unity EditMode tests
