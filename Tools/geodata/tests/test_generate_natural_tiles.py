@@ -182,6 +182,57 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 np.array([[10, 10, 20, 20], [10, 10, 20, 20]], dtype=np.uint8),
             )
 
+    def test_generator_can_build_river_only_global_overlay(self) -> None:
+        import fiona
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            river_path = root / "rivers.geojson"
+            output = root / "river-output"
+            schema = {
+                "geometry": "LineString",
+                "properties": {"reach_id": "int"},
+            }
+            with fiona.open(
+                river_path,
+                "w",
+                driver="GeoJSON",
+                crs="EPSG:4326",
+                schema=schema,
+            ) as collection:
+                collection.write({
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [(-10.0, 0.0), (10.0, 0.0)],
+                    },
+                    "properties": {"reach_id": 1},
+                })
+
+            args = SimpleNamespace(
+                worldcover=[],
+                naturalness=[],
+                forest_management=[],
+                hydrography=[],
+                wetlands=[],
+                snow_mask=[],
+                rivers=[str(river_path)],
+                river_min_zoom=0,
+                output=str(output),
+                dataset_id="test-rivers-only",
+                zoom_min=0,
+                zoom_max=0,
+                resolution=17,
+                max_tiles=4,
+            )
+            manifest_path = build_tiles(args)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["sourceDataset"], "HydroRIVERS v1.0")
+            self.assertTrue(manifest["tiles"])
+            self.assertTrue(
+                all("6" in record["classCounts"] for record in manifest["tiles"])
+            )
+
     def test_generator_creates_aligned_xyz_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
