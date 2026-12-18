@@ -107,3 +107,26 @@ def map_glwd_classes(
     wetland = np.isin(values, tuple(range(8, 28)) + (29, 30, 31))
     mangrove = values == 28
     return water, wetland, mangrove
+
+
+def filter_river_mask_for_natural_water(
+    river_mask: NDArray[np.bool_],
+    glwd_classes: NDArray[np.integer] | None,
+) -> NDArray[np.bool_]:
+    """Remove river lines from reservoirs and other excluded GLWD classes."""
+    mask = np.asarray(river_mask, dtype=bool)
+    if mask.ndim != 2:
+        raise ValueError("river mask must be a two-dimensional array")
+    if glwd_classes is None:
+        return mask.copy()
+
+    classes = np.asarray(glwd_classes)
+    if classes.ndim != 2:
+        raise ValueError("GLWD source must be a two-dimensional array")
+    if not np.issubdtype(classes.dtype, np.integer):
+        raise ValueError("GLWD class IDs must use an integer data type")
+    if classes.shape != mask.shape:
+        raise ValueError("river mask and GLWD source must have matching dimensions")
+
+    excluded_water = np.isin(classes, (3, 6, 32, 33))
+    return mask & ~excluded_water
