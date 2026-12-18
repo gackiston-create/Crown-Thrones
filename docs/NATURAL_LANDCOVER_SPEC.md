@@ -25,17 +25,17 @@ WorldCover class values are categorical identifiers. Do not interpolate them as 
 
 | Value | Source class | REGNARIS policy |
 |---:|---|---|
-| 10 | Tree cover | Forest candidate. Do not render until a naturalness or plantation exclusion mask is available. |
-| 20 | Shrubland | Natural shrub candidate. Validate against regional ecology before rendering. |
-| 30 | Grassland | Natural grass candidate. Validate against regional ecology before rendering. |
+| 10 | Tree cover | Render only where the Global Forest Management Type Map marks unmanaged naturally regenerating forest (class 11). |
+| 20 | Shrubland | Keep transparent until an independent naturalness mask is available. |
+| 30 | Grassland | Keep transparent until an independent naturalness mask is available. |
 | 40 | Cropland | Exclude. Never render cultivated fields or crop patterns. |
 | 50 | Built-up | Exclude. Never render buildings or settlements. |
 | 60 | Bare / sparse vegetation | Natural bare-ground candidate. Use with terrain and geology checks. |
 | 70 | Snow and ice | Observed snow/ice. It may include seasonal snow; optional climate data can filter it. |
-| 80 | Permanent water bodies | Do not accept as natural water by itself. A source class can include engineered reservoirs. Require a natural hydrography mask. |
-| 90 | Herbaceous wetland | Wetland candidate. Validate with an independent wetland or hydrography source. |
-| 95 | Mangroves | Natural mangrove candidate. Keep the coastal and tidal context. |
-| 100 | Moss and lichen | Natural tundra / sparse vegetation candidate. Map to tundra only where the Köppen-Geiger class is ET (30) or EF (31). |
+| 80 | Permanent water bodies | Accept only with independent natural hydrography evidence. The active GLWD v2 source supplies conservative natural water classes and excludes reservoirs. |
+| 90 | Herbaceous wetland | Accept only with an independent natural wetland inventory. GLWD v2 supplies the active natural wetland layer. |
+| 95 | Mangroves | Keep transparent unless supported by a naturalness mask. GLWD v2 class 28 supplies the active mangrove layer. |
+| 100 | Moss and lichen | Render as tundra only where the Köppen-Geiger class is ET (30) or EF (31); otherwise retain moss/lichen. |
 
 ## Runtime class identifiers
 
@@ -55,7 +55,7 @@ The Python preparation module is `Tools/geodata/regnaris_geodata/natural_landcov
 | 9 | Moss / lichen |
 | 10 | Tundra |
 
-The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. WorldCover class 70 is observed snow/ice; an optional climate mask can filter it, and elevation alone must never create snow. Moss and lichen become tundra only when the independent Köppen-Geiger raster reports polar tundra (ET, class 30) or frost (EF, class 31). It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
+The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. WorldCover class 70 is observed snow/ice; an optional climate mask can filter it, and elevation alone must never create snow. Moss and lichen become tundra only when the independent Köppen-Geiger raster reports polar tundra (ET, class 30) or frost (EF, class 31). It always blocks cropland and built-up classes. Unit tests cover these rules. The downloader, tile generator, manifest validator, and Unity runtime loader are implemented. The full global output still requires a successful data build and Unity render validation.
 
 ## Strict content rules
 
@@ -103,7 +103,7 @@ All input masks are optional at the command level, but their absence is conserva
 
 Output uses PNG RGBA tiles with the same Web Mercator XYZ bounds as terrain. Alpha zero means NoData or excluded. Class colours and source attribution are recorded in the manifest. Categorical data uses nearest-neighbour reprojection only. Every tile has a SHA-256 checksum and class counts.
 
-This pipeline creates the data-preparation output. It does not yet mean that land cover is downloaded, generated, included in the Android package, or rendered by Unity. The next runtime integration stage must load and validate the PNG manifest and bind each tile texture to its matching terrain tile without creating seams or per-frame allocations.
+The pipeline downloads or streams its licensed sources, creates and validates RGBA PNG tiles, and records provenance. Unity loads each matching mask tile through the natural-land-cover loader and applies it with a per-renderer property block. Unity compilation, shader validation, and visual review are still release gates.
 
 ## Unmanaged forest source candidate
 
