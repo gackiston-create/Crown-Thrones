@@ -48,6 +48,7 @@ class NaturalManifestValidationTests(unittest.TestCase):
         args = SimpleNamespace(
             worldcover=[str(source)],
             naturalness=[],
+            bare_ground_mask=[],
             forest_management=[],
             hydrography=[],
                 wetlands=[],
