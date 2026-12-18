@@ -159,6 +159,15 @@ jobs:
           key: forest-management-2020-100m-v1-${{ runner.os }}
       - name: Download global forest-management source
         run: python Tools/geodata/download_forest_management.py --output BuildData/ForestManagement
+      - name: Cache GLWD v2 source archive and main-class raster
+        uses: actions/cache@v4
+        with:
+          path: |
+            BuildData/GLWD/*.zip
+            BuildData/GLWD/GLWD_v2_0_main_class.tif
+          key: glwd-v2-main-class-${{ runner.os }}
+      - name: Download natural GLWD v2 water and wetland classes
+        run: python Tools/geodata/download_glwd.py --output BuildData/GLWD
       - name: Download indexed global HydroRIVERS source
         run: python Tools/geodata/download_hydrorivers_gdb.py --output BuildData/Source
       - name: Generate global natural land-cover and river tiles
