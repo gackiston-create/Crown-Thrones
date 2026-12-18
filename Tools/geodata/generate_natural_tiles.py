@@ -755,6 +755,17 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(bare_ground, np.uint8, 0) > 0
                             if bare_ground and has_bare_ground else None
                         )
+                        human_modification_score = (
+                            warp_group(
+                                human_modification,
+                                np.float32,
+                                np.nan,
+                                Resampling.average,
+                            )
+                            if human_modification and has_naturalness_candidates
+                            else None
+                        )
+                        no_detected_human_modification = None
                         if human_modification_score is not None:
                             no_detected_human_modification = (
                                 np.isfinite(human_modification_score)
@@ -808,17 +819,6 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(climate, np.uint8, 0)
                             if climate and (has_moss_lichen or has_bare_ground) else None
                         )
-                        human_modification_score = (
-                            warp_group(
-                                human_modification,
-                                np.float32,
-                                np.nan,
-                                Resampling.average,
-                            )
-                            if human_modification and has_naturalness_candidates
-                            else None
-                        )
-
                         classes = map_worldcover_classes(
                             source_classes,
                             naturalness_mask=natural_mask,
@@ -839,6 +839,12 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             climate_classes,
                         )
                         classes[tundra_mask] = TUNDRA
+                        desert_mask = map_desert_mask(
+                            source_classes,
+                            climate_classes,
+                            no_detected_human_modification,
+                        )
+                        classes[desert_mask] = DESERT
                         if glwd_classes is not None:
                             water_classes, wetland_classes, mangrove_classes = (
                                 map_glwd_classes(glwd_classes)
