@@ -129,3 +129,6 @@ Official public tile access: `https://esa-worldcover.s3.eu-central-1.amazonaws.c
 
 
 The official global HydroRIVERS v1 Shapefile download is `https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10_shp.zip` (544 MB). The repository includes `Tools/geodata/download_hydrorivers.py` for verified download and safe extraction. The natural tile generator can rasterize river reaches into matching XYZ tiles. The river overlay begins at zoom 4 by default to limit low-zoom processing cost.
+
+
+The indexed global File Geodatabase archive is `https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10.gdb.zip` (about 618 MB). The repository includes `Tools/geodata/download_hydrorivers_gdb.py`. This is the preferred source format for tile-by-tile spatial filtering. The natural river data job produces a river-only tile manifest. It does not need WorldCover and does not create cities, roads, dams, or other human-made features.
