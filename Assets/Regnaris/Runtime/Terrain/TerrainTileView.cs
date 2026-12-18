@@ -10,6 +10,10 @@ namespace Regnaris.Terrain
         private MeshRenderer meshRenderer;
         private Mesh ownedMesh;
         private Material ownedMaterial;
+        private Texture2D ownedNaturalMask;
+        private MaterialPropertyBlock propertyBlock;
+        private static readonly int NaturalMaskId = Shader.PropertyToID("_NaturalMask");
+        private static readonly int NaturalMaskEnabledId = Shader.PropertyToID("_NaturalMaskEnabled");
 
         public Mesh SharedMesh
         {
@@ -47,6 +51,25 @@ namespace Regnaris.Terrain
                 meshRenderer.sharedMaterial = material;
         }
 
+        public void SetNaturalMask(Texture2D texture, bool takeOwnership = false)
+        {
+            EnsureComponents();
+            if (takeOwnership && texture != null && ownedNaturalMask != texture)
+            {
+                if (ownedNaturalMask != null)
+                    DestroyObject(ownedNaturalMask);
+                ownedNaturalMask = texture;
+            }
+
+            if (propertyBlock == null)
+                propertyBlock = new MaterialPropertyBlock();
+
+            meshRenderer.GetPropertyBlock(propertyBlock);
+            propertyBlock.SetTexture(NaturalMaskId, texture);
+            propertyBlock.SetFloat(NaturalMaskEnabledId, texture != null ? 1f : 0f);
+            meshRenderer.SetPropertyBlock(propertyBlock);
+        }
+
         private void EnsureComponents()
         {
             if (meshFilter == null) meshFilter = GetComponent<MeshFilter>();
@@ -57,6 +80,7 @@ namespace Regnaris.Terrain
         {
             if (ownedMesh != null) DestroyObject(ownedMesh);
             if (ownedMaterial != null) DestroyObject(ownedMaterial);
+            if (ownedNaturalMask != null) DestroyObject(ownedNaturalMask);
         }
 
         private static void DestroyObject(Object value)
