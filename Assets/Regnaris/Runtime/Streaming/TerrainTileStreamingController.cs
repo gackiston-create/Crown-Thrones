@@ -882,11 +882,17 @@ namespace Regnaris.Terrain
                 manifest.tileResolution > HeightTileFileReader.MaximumRuntimeResolution ||
                 ((manifest.tileResolution - 1) & (manifest.tileResolution - 2)) != 0 ||
                 manifest.availableZooms == null ||
-                manifest.availableZooms.Length == 0 ||
                 manifest.tiles == null)
             {
                 throw new InvalidDataException(
                     "Terrain manifest metadata is not supported by this runtime.");
+            }
+
+            if ((manifest.tiles.Length == 0 && manifest.availableZooms.Length != 0) ||
+                (manifest.tiles.Length > 0 && manifest.availableZooms.Length == 0))
+            {
+                throw new InvalidDataException(
+                    "Empty terrain manifests must have no zoom levels, and populated manifests must declare zoom levels.");
             }
 
             var uniqueZooms = new HashSet<int>();
