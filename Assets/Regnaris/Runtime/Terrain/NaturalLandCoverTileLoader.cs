@@ -187,6 +187,9 @@ namespace Regnaris.Terrain
 
         private void HandleTileDeactivated(TileKey key)
         {
+            if (activeViews.TryGetValue(key, out TerrainTileView view) && view != null)
+                view.SetNaturalMask(null);
+
             activeViews.Remove(key);
             TrimCache(maxCachedTextures);
         }
