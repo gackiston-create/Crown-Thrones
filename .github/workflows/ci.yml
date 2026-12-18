@@ -179,6 +179,8 @@ jobs:
           key: glwd-v2-main-class-${{ runner.os }}
       - name: Download natural GLWD v2 water and wetland classes
         run: python Tools/geodata/download_glwd.py --output BuildData/GLWD
+      - name: Create remote GHM v3 human-modification source manifest
+        run: python Tools/geodata/download_human_modification.py --output BuildData/HumanModification
       - name: Save GLWD v2 source cache
         if: steps.glwd-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -203,6 +205,7 @@ jobs:
             --worldcover BuildData/WorldCover/worldcover-source-manifest.json \
             --forest-management BuildData/ForestManagement/forest-management-source-manifest.json \
             --glwd BuildData/GLWD/glwd-source-manifest.json \
+            --human-modification BuildData/HumanModification/ghm-source-manifest.json \
             --climate https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_geiger_climatezones/koppen_geiger_climatezones_1991_2020_1km.tif \
             --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
             --river-min-zoom 4 \
