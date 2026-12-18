@@ -80,6 +80,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "builtUp": "excluded",
         "unknown": "transparent",
         "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
+        "bareGround": "requires independent natural geology or landform mask",
         "vegetation": "requires independent naturalness mask",
         "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
         "wetland": "requires independent natural wetland inventory",
