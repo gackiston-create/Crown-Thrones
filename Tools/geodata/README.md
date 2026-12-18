@@ -131,3 +131,19 @@ python Tools/geodata/validate_natural_manifest.py \
 ```
 
 The generator and validator are covered by the Python test suite. Natural land-cover tiles are not included in the Android build yet. The runtime loader expects the validated output under `Assets/StreamingAssets/NaturalLandCover` or the matching persistent-data directory.
+
+
+### Download ESA WorldCover source tiles
+
+The official public AWS bucket provides the 2021 v200 3 m? product at 10 m as 2,651 Cloud-Optimized GeoTIFF tiles. Download only the tiles that cover the required area:
+
+```bash
+python Tools/geodata/download_worldcover_tiles.py \
+  --bbox 5 47 10 52 \
+  --output BuildData/WorldCover \
+  --workers 4
+```
+
+The bounding box order is west, south, east, north. Omit `--bbox` to select all source tiles. The downloader lists the public S3 bucket, filters tile footprints, checks file sizes, downloads in parallel, computes SHA-256, and writes `worldcover-source-manifest.json`. The full collection is about 117 GB. Do not download the full collection to a small runner disk without a storage and processing plan.
+
+Generate the natural land-cover pyramid from the downloaded directory with `generate_natural_tiles.py`. Source data attribution and CC BY 4.0 terms must remain in the derived manifest and distributed credits.
