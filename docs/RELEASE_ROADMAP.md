@@ -34,7 +34,7 @@ The verified ETOPO package supplies elevation and ocean bathymetry. It does not 
 
 ## Required order of work
 
-1. **Acquire and validate source data.** Download GLO-90 for broad global coverage and GLO-30 Public for higher detail where it is available. Keep the product version, vertical datum, attribution, and licence notices with the source files.
+1. **Acquire and validate source data.** Keep NOAA ETOPO 2022 as the current global elevation/bathymetry base. Do not use Copernicus GLO-90 or GLO-30 DSM tiles as bare-earth terrain. The RGHT generator rejects known DSM source manifests. Add a regional elevation source only after a documented ground-filtering process removes buildings and vegetation, preserves vertical-datum metadata, and passes independent validation.
 2. **Build the multi-resolution world dataset.** Create a compact global overview. Add finer regional tiles as optional downloads. Do not put a full 30 m global raster into the APK.
 3. **Deliver data to the app.** Add a reliable StreamingAssets or remote-download path. Copy data to the persistent cache when required. Verify every tile before it enters the runtime.
 4. **Finish terrain streaming.** Validate tile coverage, edge continuity, LOD handover, NoData, memory limits, cancellation, and cache eviction during long camera movement.
