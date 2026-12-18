@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -58,35 +60,116 @@ def get_record_file() -> dict[str, object]:
     raise RuntimeError(f"Zenodo record {RECORD_ID} does not contain {FILE_NAME}")
 
 
-def download_file(url: str, destination: Path, expected_size: int) -> None:
+def download_file(
+    url: str,
+    destination: Path,
+    expected_size: int,
+    expected_md5: str,
+) -> tuple[str, str]:
+    """Download with HTTP Range resume and verify the publisher's MD5."""
     temporary = destination.with_suffix(destination.suffix + ".part")
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "REGNARIS-geodata/1.0"},
-    )
-    received = 0
-    try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            with temporary.open("wb") as stream:
-                while True:
-                    chunk = response.read(8 * 1024 * 1024)
-                    if not chunk:
-                        break
-                    stream.write(chunk)
-                    received += len(chunk)
-                    if received % (128 * 1024 * 1024) < len(chunk):
-                        print(
-                            f"Downloaded {received:,}/{expected_size:,} bytes",
-                            flush=True,
+    last_error: Exception | None = None
+
+    for attempt in range(1, 9):
+        offset = temporary.stat().st_size if temporary.is_file() else 0
+        if offset > expected_size:
+            temporary.unlink(missing_ok=True)
+            offset = 0
+        if offset == expected_size:
+            sha256, md5 = hash_file(temporary)
+            if md5.lower() == expected_md5.lower():
+                temporary.replace(destination)
+                return sha256, md5
+            temporary.unlink(missing_ok=True)
+            offset = 0
+
+        headers = {"User-Agent": "REGNARIS-geodata/1.0"}
+        if offset:
+            headers["Range"] = f"bytes={offset}-"
+        request = urllib.request.Request(url, headers=headers)
+
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                status = getattr(response, "status", None)
+                if status is None:
+                    status = response.getcode()
+
+                if status not in (200, 206):
+                    raise IOError(f"Zenodo returned HTTP {status}")
+
+                append = offset > 0 and status == 206
+                if append:
+                    content_range = response.headers.get("Content-Range", "")
+                    match = re.fullmatch(r"bytes (\\d+)-(\\d+)/(\\d+)", content_range)
+                    if match is None or int(match.group(1)) != offset:
+                        raise IOError(
+                            "Zenodo returned an invalid Content-Range for the resumed download"
                         )
-        if received != expected_size:
-            raise IOError(
+                    if int(match.group(3)) != expected_size:
+                        raise IOError(
+                            "Zenodo Content-Range total does not match the published file size"
+                        )
+                elif offset and status == 200:
+                    # The server ignored Range. Restart cleanly rather than append
+                    # a second copy of the file to the partial download.
+                    temporary.unlink(missing_ok=True)
+                    offset = 0
+
+                mode = "ab" if append else "wb"
+                received = offset
+                with temporary.open(mode) as stream:
+                    while True:
+                        chunk = response.read(8 * 1024 * 1024)
+                        if not chunk:
+                            break
+                        stream.write(chunk)
+                        received += len(chunk)
+                        if received % (128 * 1024 * 1024) < len(chunk):
+                            print(
+                                f"Downloaded {received:,}/{expected_size:,} bytes",
+                                flush=True,
+                            )
+                    stream.flush()
+
+            if received > expected_size:
+                temporary.unlink(missing_ok=True)
+                raise IOError(
+                    f"forest-management download exceeded expected size: "
+                    f"{received} of {expected_size} bytes"
+                )
+
+            if received == expected_size:
+                sha256, md5 = hash_file(temporary)
+                if md5.lower() != expected_md5.lower():
+                    temporary.unlink(missing_ok=True)
+                    raise IOError(
+                        "forest-management source MD5 does not match the Zenodo record"
+                    )
+                temporary.replace(destination)
+                return sha256, md5
+
+            last_error = IOError(
                 f"short forest-management download: {received} of {expected_size} bytes"
             )
-        temporary.replace(destination)
-    except Exception:
-        temporary.unlink(missing_ok=True)
-        raise
+            print(
+                f"Download stopped at {received:,}/{expected_size:,} bytes; "
+                f"resuming (attempt {attempt}/8).",
+                flush=True,
+            )
+        except Exception as exc:
+            last_error = exc
+            print(
+                f"Forest-management download attempt {attempt}/8 failed: {exc}",
+                file=sys.stderr,
+                flush=True,
+            )
+
+        if attempt < 8:
+            time.sleep(min(30, attempt * 3))
+
+    raise RuntimeError(
+        f"Could not complete the forest-management download: {last_error}"
+    ) from last_error
 
 
 def build(args: argparse.Namespace) -> Path:
@@ -100,12 +183,18 @@ def build(args: argparse.Namespace) -> Path:
     )
     raster_path = output / FILE_NAME
 
-    if not raster_path.is_file() or raster_path.stat().st_size != expected_size:
-        download_file(download_url, raster_path, expected_size)
-
-    sha256, md5 = hash_file(raster_path)
-    if md5.lower() != expected_md5.lower():
-        raise IOError("forest-management source MD5 does not match the Zenodo record")
+    if raster_path.is_file() and raster_path.stat().st_size == expected_size:
+        sha256, md5 = hash_file(raster_path)
+        if md5.lower() != expected_md5.lower():
+            raster_path.unlink()
+            sha256, md5 = download_file(
+                download_url, raster_path, expected_size, expected_md5
+            )
+    else:
+        raster_path.unlink(missing_ok=True)
+        sha256, md5 = download_file(
+            download_url, raster_path, expected_size, expected_md5
+        )
 
     manifest = {
         "schemaVersion": 1,
