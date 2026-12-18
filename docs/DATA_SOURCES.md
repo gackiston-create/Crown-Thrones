@@ -148,3 +148,9 @@ The indexed global File Geodatabase archive is `https://data.hydrosheds.org/file
 Only class 11 is accepted as natural forest. It represents naturally regenerating forest without visible signs of management, including primary forest. Classes 20, 31, 32, 33, 40, 50, 53, and 100 are excluded. This prevents managed forest, plantations, rubber, oil palm, tree crops, agroforestry, and other trees from being rendered as natural forest. The dataset is experimental, so this layer must remain identified as such in the output manifest.
 
 The full 2.1 GB source is not included in the Android package. It is used in the cloud pipeline to filter ESA WorldCover tree-cover pixels. Only the derived natural forest texture tiles are packaged.
+
+## GLWD v2 natural water and wetland layer
+
+The natural-world pipeline uses the GLWD v2 main-class grid at 15 arc-seconds (about 500 m at the equator), with coverage from 56° S to 84° N. It is licensed CC BY 4.0. The pipeline accepts natural freshwater lakes (class 01), saline lakes (02), large rivers (04), large estuarine rivers (05), and small streams (07). It accepts wetland classes 08-27 and 29-32, plus mangroves (28). It excludes reservoirs (03), uncertain other permanent waterbodies (06), and rice paddies (33). Antarctica is not covered by this source.
+
+The downloader queries the public Figshare API for the combined-class GeoTIFF archive, verifies the archive and extracted main-class raster, and writes a source manifest. The generator converts the selected GLWD classes into natural water, wetland, and mangrove texture classes. The original source archive and raster are not included in the Android package. Only derived RGBA tiles and source provenance are packaged.
