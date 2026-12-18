@@ -13,9 +13,9 @@
   "availableZooms": [],
   "tiles": [],
   "datasetStatus": "pending-source-data",
-  "sourceDataset": "Copernicus DEM GLO-30 DGED (planned; not yet acquired)",
+  "sourceDataset": "Copernicus DEM GLO-90 (global base) with GLO-30 Public regional detail (planned; not yet acquired)",
   "datasetType": "DSM",
   "sourceVerticalDatum": "EGM2008",
-  "sourceAttribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
-  "sourceLicense": "Copernicus WorldDEM-30 licence"
+  "sourceAttribution": "© DLR e.V. and © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA; all rights reserved. Include the exact product-specific notice required by the selected product licence.",
+  "sourceLicense": "Copernicus DEM GLO-90 / GLO-30 Public licence"
 }
