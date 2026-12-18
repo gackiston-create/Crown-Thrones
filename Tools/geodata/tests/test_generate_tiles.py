@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import struct
 import sys
 import tempfile
 import unittest
@@ -24,34 +23,42 @@ from validate_manifest import validate  # noqa: E402
 
 
 class GenerateTilesTests(unittest.TestCase):
-    def test_geotiff_generates_valid_rght_and_manifest(self) -> None:
+    def test_multiple_geotiffs_generate_valid_rght_and_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source_path = root / "synthetic-dem.tif"
+            source_dir = root / "source-dem"
+            source_dir.mkdir()
             output_path = root / "output"
 
-            # A small geographic DEM with a deterministic elevation gradient.
+            # Two adjacent geographic rasters form one continuous source area.
             rows, columns = 64, 128
             values = np.linspace(
                 -250.0, 3200.0, rows * columns, dtype=np.float32
             ).reshape(rows, columns)
 
-            with rasterio.open(
-                source_path,
-                "w",
-                driver="GTiff",
-                width=columns,
-                height=rows,
-                count=1,
-                dtype="float32",
-                crs="EPSG:4326",
-                transform=from_origin(-180.0, 85.0, 360.0 / columns, 170.0 / rows),
-                nodata=-9999.0,
-            ) as dataset:
-                dataset.write(values, 1)
+            for name, start_column, end_column, west in (
+                ("west.tif", 0, columns // 2, -180.0),
+                ("east.tif", columns // 2, columns, 0.0),
+            ):
+                tile_path = source_dir / name
+                with rasterio.open(
+                    tile_path,
+                    "w",
+                    driver="GTiff",
+                    width=columns // 2,
+                    height=rows,
+                    count=1,
+                    dtype="float32",
+                    crs="EPSG:4326",
+                    transform=from_origin(
+                        west, 85.0, 180.0 / (columns // 2), 170.0 / rows
+                    ),
+                    nodata=-9999.0,
+                ) as dataset:
+                    dataset.write(values[:, start_column:end_column], 1)
 
             args = Namespace(
-                input=str(source_path),
+                input=str(source_dir),
                 output=str(output_path),
                 dataset_id="synthetic-integration-test",
                 vertical_datum="TEST_DATUM",
@@ -69,6 +76,7 @@ class GenerateTilesTests(unittest.TestCase):
             self.assertTrue(manifest_path.is_file())
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertTrue(manifest["tiles"])
+            self.assertEqual(len(manifest["sourceDatasets"]), 2)
             self.assertEqual(validate(manifest_path), [])
 
             for record in manifest["tiles"]:
