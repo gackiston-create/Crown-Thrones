@@ -51,6 +51,38 @@ namespace Regnaris.Terrain
         }
     }
 
+    internal readonly struct SharedTerrainVertexKey : IEquatable<SharedTerrainVertexKey>
+    {
+        public readonly long X;
+        public readonly long Y;
+
+        public SharedTerrainVertexKey(long x, long y)
+        {
+            X = x;
+            Y = y;
+        }
+
+        public bool Equals(SharedTerrainVertexKey other) => X == other.X && Y == other.Y;
+        public override bool Equals(object obj) =>
+            obj is SharedTerrainVertexKey other && Equals(other);
+        public override int GetHashCode()
+        {
+            unchecked { return (X.GetHashCode() * 397) ^ Y.GetHashCode(); }
+        }
+    }
+
+    internal readonly struct SharedTerrainVertexReference
+    {
+        public readonly TileKey Tile;
+        public readonly int VertexIndex;
+
+        public SharedTerrainVertexReference(TileKey tile, int vertexIndex)
+        {
+            Tile = tile;
+            VertexIndex = vertexIndex;
+        }
+    }
+
     /// <summary>
     /// Loads a local terrain manifest, reads tile files on worker threads,
     /// verifies SHA-256 and RGHT CRC32, schedules Burst vertex jobs, and swaps
@@ -948,7 +980,112 @@ namespace Regnaris.Terrain
                 residentTiles.Remove(key);
             }
 
+            SmoothResidentTileEdges();
             activeZoom = effectiveZoom;
+        }
+
+        private void SmoothResidentTileEdges()
+        {
+            if (residentTiles.Count < 2 || manifestResolution < 2 || activeZoom < -1)
+                return;
+
+            int intervals = manifestResolution - 1;
+            long worldSampleCount = (1L << effectiveZoom) * intervals;
+            var normalArrays = new Dictionary<TileKey, Vector3[]>();
+            var normalSums = new Dictionary<SharedTerrainVertexKey, Vector3>();
+            var references = new Dictionary<SharedTerrainVertexKey, List<SharedTerrainVertexReference>>();
+
+            foreach (KeyValuePair<TileKey, GameObject> pair in residentTiles)
+            {
+                if (pair.Value == null)
+                    continue;
+
+                TerrainTileView view = pair.Value.GetComponent<TerrainTileView>();
+                Mesh mesh = view != null ? view.SharedMesh : null;
+                if (mesh == null)
+                    continue;
+
+                Vector3[] normals = mesh.normals;
+                if (normals == null || normals.Length != manifestResolution * manifestResolution)
+                    continue;
+
+                normalArrays[pair.Key] = normals;
+
+                for (int row = 0; row < manifestResolution; row++)
+                {
+                    AddSharedTerrainNormal(
+                        pair.Key, row, 0, row * manifestResolution,
+                        intervals, worldSampleCount, normals, normalSums, references);
+                    AddSharedTerrainNormal(
+                        pair.Key, row, intervals, (row * manifestResolution) + intervals,
+                        intervals, worldSampleCount, normals, normalSums, references);
+                }
+
+                for (int column = 1; column < intervals; column++)
+                {
+                    AddSharedTerrainNormal(
+                        pair.Key, 0, column, column,
+                        intervals, worldSampleCount, normals, normalSums, references);
+                    AddSharedTerrainNormal(
+                        pair.Key, intervals, column,
+                        (intervals * manifestResolution) + column,
+                        intervals, worldSampleCount, normals, normalSums, references);
+                }
+            }
+
+            foreach (KeyValuePair<SharedTerrainVertexKey, List<SharedTerrainVertexReference>> pair in references)
+            {
+                if (!normalSums.TryGetValue(pair.Key, out Vector3 sum))
+                    continue;
+
+                Vector3 averaged = sum.sqrMagnitude > 1e-8f ? sum.normalized : Vector3.up;
+                foreach (SharedTerrainVertexReference reference in pair.Value)
+                {
+                    if (normalArrays.TryGetValue(reference.Tile, out Vector3[] normals))
+                        normals[reference.VertexIndex] = averaged;
+                }
+            }
+
+            foreach (KeyValuePair<TileKey, Vector3[]> pair in normalArrays)
+            {
+                if (residentTiles.TryGetValue(pair.Key, out GameObject tileObject) &&
+                    tileObject != null)
+                {
+                    TerrainTileView view = tileObject.GetComponent<TerrainTileView>();
+                    Mesh mesh = view != null ? view.SharedMesh : null;
+                    if (mesh != null)
+                        mesh.normals = pair.Value;
+                }
+            }
+        }
+
+        private static void AddSharedTerrainNormal(
+            TileKey tile,
+            int row,
+            int column,
+            int vertexIndex,
+            int intervals,
+            long worldSampleCount,
+            Vector3[] normals,
+            Dictionary<SharedTerrainVertexKey, Vector3> sums,
+            Dictionary<SharedTerrainVertexKey, List<SharedTerrainVertexReference>> references)
+        {
+            long globalX = (((long)tile.X * intervals) + column) % worldSampleCount;
+            long globalY = ((long)tile.Y * intervals) + row;
+            var key = new SharedTerrainVertexKey(globalX, globalY);
+
+            if (sums.TryGetValue(key, out Vector3 sum))
+                sums[key] = sum + normals[vertexIndex];
+            else
+                sums.Add(key, normals[vertexIndex]);
+
+            if (!references.TryGetValue(key, out List<SharedTerrainVertexReference> list))
+            {
+                list = new List<SharedTerrainVertexReference>(4);
+                references.Add(key, list);
+            }
+
+            list.Add(new SharedTerrainVertexReference(tile, vertexIndex));
         }
 
         private string GetSafeTilePath(string relativePath)
