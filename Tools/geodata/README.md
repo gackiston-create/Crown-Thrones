@@ -222,3 +222,8 @@ HydroRIVERS is filtered by Strahler stream order to match map scale: order 6 and
 The natural-world generator accepts the 1991-2020 global Köppen-Geiger 1 km COG from the Stanford Natural Capital Alliance. It is CC BY 4.0 and is attributed to Beck et al. (2023), DOI 10.1038/s41597-023-02549-6. Climate classes 30 (ET) and 31 (EF) are used only with ESA WorldCover class 100 (moss/lichen) to identify tundra. Climate alone does not create tundra, snow, ice, or desert.
 
 COG: https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_geiger_climatezones/koppen_geiger_climatezones_1991_2020_1km.tif
+
+
+### Köppen-Geiger climate classification
+
+The natural-world build creates a provenance manifest for the 1991-2020 global Köppen-Geiger 1 km map. The generator reads the Stanford/NatCap Cloud-Optimized GeoTIFF through GDAL range requests. The source is licensed CC BY 4.0 and is attributed to Beck et al. (2023), DOI 10.1038/s41597-023-02549-6. Climate classes are used only to refine observed moss/lichen into polar tundra and observed bare ground into arid desert when the GHM v3 human-modification score is exactly zero. Climate alone does not create vegetation, snow, or landforms.
