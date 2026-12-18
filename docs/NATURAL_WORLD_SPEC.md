@@ -38,10 +38,10 @@ Explicitly excluded:
 
 - NOAA ETOPO 2022 supplies global elevation and ocean bathymetry. It does not supply vegetation or ecological biome classes.
 - The current verified terrain artifact is a terrain base, not a complete natural-world dataset.
-- Forest, vegetation, snow/ice, wetlands, and inland hydrography layers are not yet integrated or validated.
+- A natural land-cover generator and runtime loader are now present. WorldCover COGs are indexed for remote reads. A 100 m forest-management source is being downloaded for a conservative unmanaged-forest mask. HydroRIVERS is scheduled in the same global data job. The combined natural artifact has not yet completed validation.
 - The current base terrain shader uses neutral terrain colours. It does not infer forests or snow from elevation alone. Snow and vegetation rendering must wait for validated source masks.
-- ESA WorldCover 2021 v200 is the selected candidate land-cover source. Its class policy is documented separately; it is not yet downloaded, processed, or integrated.
-- Do not mark the natural-world map complete until each planned layer has source data, runtime integration, validation, and an in-engine visual test.
+- ESA WorldCover 2021 v200 is the selected land-cover source. Its public COG tile index is generated for remote HTTP range reads. Cropland and built-up classes are always excluded. Forest class 11 from the experimental 2020 forest-management map is the only accepted tree-cover evidence. WorldCover snow/ice is treated as an observation class. Shrubland, grassland, mangrove, bare ground, water, and wetlands remain transparent until their independent evidence masks are available.
+- The optional Unity natural-mask loader and shader integration are implemented. They have passed structural checks, but Unity has not compiled them. Do not mark the natural-world map complete until each planned layer has source data, runtime integration, validation, and an in-engine visual test.
 
 ## Implementation order
 
