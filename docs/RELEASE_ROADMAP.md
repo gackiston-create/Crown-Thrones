@@ -21,7 +21,7 @@ This file is the current release checklist. A green Python validation job is not
 - The forest-management downloader verifies the 2.1 GB Zenodo source against its published MD5 and records SHA-256 provenance. The current global natural-data run is downloading this experimental source; the final raster and mask have not yet passed validation or visual review.
 - Unity now has an optional natural land-cover tile loader. The terrain streamer exposes tile lifecycle events, each tile can own a mask texture, and the terrain shader blends the natural layer through per-renderer property blocks. This code has passed repository structure checks only; it has not been compiled by Unity.
 - The GitHub Actions artifact is `REGNARIS-world-terrain-data` from run `50287731302`. It expires on 2026-12-25.
-- Latest verified Python CI passed 75 geodata tests and 5 natural-only policy tests.
+- Latest verified Python CI passed 86 geodata tests and 5 natural-only policy tests.
 - The natural-only asset validator scans Unity assets for human-made scene-object names.
 - The RGHT generator rejects known Copernicus DSM source manifests so surface features are not silently treated as bare-earth terrain.
 - The tested WorldCover mapper always excludes cropland and built-up classes. It accepts unmanaged forest only with forest-management class 11, keeps observed snow/ice, and requires independent evidence for shrubland, grassland, mangrove, bare ground, inland water, and wetlands. The global tile generator supports WorldCover, forest-management, and HydroRIVERS inputs. The combined artifact is still in its first build.
