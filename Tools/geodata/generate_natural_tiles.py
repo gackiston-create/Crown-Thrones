@@ -37,10 +37,12 @@ from regnaris_geodata.natural_landcover import (
     SHRUBLAND,
     SNOW_ICE,
     TUNDRA,
+    DESERT,
     WETLAND,
     map_worldcover_classes,
     map_glwd_classes,
     map_tundra_mask,
+    map_desert_mask,
     filter_river_mask_for_natural_water,
 )
 
@@ -55,6 +57,7 @@ CLASS_COLORS: dict[int, tuple[int, int, int, int]] = {
     int(MANGROVE): (47, 105, 83, 255),
     int(MOSS_LICHEN): (112, 132, 91, 255),
     int(TUNDRA): (151, 158, 151, 255),
+    int(DESERT): (211, 176, 117, 255),
 }
 
 
@@ -266,7 +269,7 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
             "SourceProperties",
             RasterXSize=str(item["width"]),
             RasterYSize=str(item["height"]),
-            DataType="Byte",
+            DataType={"uint8": "Byte", "float32": "Float32"}[raster_dtype],
             BlockXSize=str(item["block_x"]),
             BlockYSize=str(item["block_y"]),
         )
