@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Validate a REGNARIS terrain manifest without third-party dependencies."""
+"""Validate a REGNARIS terrain manifest and optionally verify every RGHT tile."""
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
+import math
 import re
+import struct
 import sys
+import zlib
 from pathlib import Path, PurePosixPath
 
 MIN_TILE_RESOLUTION = 17
 MAX_TILE_RESOLUTION = 513
+RGHT_HEADER = struct.Struct("<4sHHIIfffI")
 
 REQUIRED_FIELDS = {
     "schemaVersion",
@@ -27,7 +33,7 @@ REQUIRED_FIELDS = {
 }
 
 
-def validate(manifest_path: Path) -> list[str]:
+def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
     errors: list[str] = []
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -147,29 +153,106 @@ def validate(manifest_path: Path) -> list[str]:
             value = tile.get(key_name)
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 errors.append(f"{prefix}.{key_name} must be numeric")
-            elif not abs(value) < float("inf"):
+            elif not math.isfinite(value):
                 errors.append(f"{prefix}.{key_name} must be finite")
 
     if zooms_are_valid and set(zooms) != tile_zooms:
         errors.append("availableZooms must match the zoom levels present in tiles")
 
+    if errors or not verify_files:
+        return errors
+
+    if not isinstance(resolution, int) or isinstance(resolution, bool):
+        return errors
+
+    dataset_root = manifest_path.parent
+    expected_payload_bytes = resolution * resolution * 4
+    maximum_file_bytes = (
+        expected_payload_bytes + RGHT_HEADER.size + (1024 * 1024)
+    )
+
+    for index, tile in enumerate(tiles):
+        path_value = tile.get("path")
+        if not isinstance(path_value, str):
+            continue
+
+        tile_path = dataset_root.joinpath(*PurePosixPath(path_value).parts)
+        prefix = f"tiles[{index}]"
+        try:
+            file_size = tile_path.stat().st_size
+            if file_size < RGHT_HEADER.size or file_size > maximum_file_bytes:
+                errors.append(f"{prefix} file size is outside the permitted range")
+                continue
+
+            raw = tile_path.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            if digest.lower() != tile["checksum"].lower():
+                errors.append(f"{prefix} SHA-256 does not match the manifest")
+                continue
+
+            magic, version, flags, width, height, minimum, maximum, nodata, crc = (
+                RGHT_HEADER.unpack(raw[: RGHT_HEADER.size])
+            )
+            if magic != b"RGHT" or version != 1 or flags != 1:
+                errors.append(f"{prefix} has an unsupported RGHT header")
+                continue
+            if width != resolution or height != resolution:
+                errors.append(f"{prefix} dimensions do not match tileResolution")
+                continue
+            if not math.isfinite(minimum) or not math.isfinite(maximum) or minimum > maximum:
+                errors.append(f"{prefix} has an invalid elevation range")
+                continue
+            if not math.isnan(nodata):
+                errors.append(f"{prefix} must use a NaN NoData marker")
+                continue
+            if (
+                abs(minimum - float(tile["minimumElevation"])) > 0.05
+                or abs(maximum - float(tile["maximumElevation"])) > 0.05
+            ):
+                errors.append(f"{prefix} elevation range does not match the manifest")
+                continue
+
+            decompressor = zlib.decompressobj(wbits=-15)
+            payload = decompressor.decompress(raw[RGHT_HEADER.size :], expected_payload_bytes + 1)
+            if len(payload) > expected_payload_bytes or decompressor.unconsumed_tail:
+                errors.append(f"{prefix} compressed payload exceeds expected dimensions")
+                continue
+            payload += decompressor.flush()
+            if (
+                not decompressor.eof
+                or decompressor.unused_data
+                or len(payload) != expected_payload_bytes
+            ):
+                errors.append(f"{prefix} payload length or DEFLATE stream is invalid")
+                continue
+            if zlib.crc32(payload) & 0xFFFFFFFF != crc:
+                errors.append(f"{prefix} CRC32 does not match the RGHT header")
+        except (OSError, KeyError, TypeError, ValueError, struct.error, zlib.error) as exc:
+            errors.append(f"{prefix} could not be verified: {exc}")
+
     return errors
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("Usage: python validate_manifest.py <manifest.json>", file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument(
+        "--verify-files",
+        action="store_true",
+        help="Verify every tile SHA-256, RGHT header, DEFLATE payload, and CRC32.",
+    )
+    args = parser.parse_args()
 
-    path = Path(sys.argv[1])
-    errors = validate(path)
+    errors = validate(args.manifest, verify_files=args.verify_files)
     if errors:
-        print(f"Manifest validation failed: {path}")
+        print(f"Manifest validation failed: {args.manifest}")
         for error in errors:
             print(f"- {error}")
         return 1
 
-    print(f"Manifest validation passed: {path}")
+    print(f"Manifest validation passed: {args.manifest}")
+    if args.verify_files:
+        print("All RGHT tile files passed SHA-256, header, DEFLATE, and CRC32 checks.")
     return 0
 
 
