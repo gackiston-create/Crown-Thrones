@@ -24,7 +24,7 @@ class GLWDDownloadTests(unittest.TestCase):
             ]
         }
         selected = select_combined_geotiff_file(article)
-        self.assertEqual(selected["name"], "GLWD_v2_0_combined_classes_GeoTIFF.zip")
+        self.assertEqual(selected["name"], "GLWD_v2_0_combined_classes_tif.zip")
 
     def test_extracts_only_main_class_raster(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
