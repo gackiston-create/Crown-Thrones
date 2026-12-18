@@ -203,8 +203,13 @@ namespace Regnaris.Terrain
             try
             {
                 byte[] bytes = await ReadTileBytesAsync(record.path);
-                if (disposed)
+                if (disposed ||
+                    !activeViews.TryGetValue(key, out TerrainTileView activeView) ||
+                    activeView == null ||
+                    !activeView.gameObject.activeInHierarchy)
+                {
                     return;
+                }
 
                 string checksum = ComputeSha256(bytes);
                 if (!string.Equals(
@@ -238,6 +243,7 @@ namespace Regnaris.Terrain
                 }
 
                 if (activeViews.TryGetValue(key, out TerrainTileView view) &&
+                    view == activeView &&
                     view != null &&
                     view.gameObject.activeInHierarchy)
                 {
