@@ -446,6 +446,16 @@ def build_tiles(args: argparse.Namespace) -> Path:
                     max(item[2] for item in river_bounds),
                     max(item[3] for item in river_bounds),
                 )
+                if projected[2] <= projected[0] or projected[3] <= projected[1]:
+                    # A test or a narrow river source can have a zero-width or
+                    # zero-height envelope. Add a one-metre margin for tile selection.
+                    left, bottom, right, top = projected
+                    projected = (
+                        min(left, right) - 1.0,
+                        min(bottom, top) - 1.0,
+                        max(left, right) + 1.0,
+                        max(bottom, top) + 1.0,
+                    )
 
             zoom_ranges = []
             tile_count = 0
