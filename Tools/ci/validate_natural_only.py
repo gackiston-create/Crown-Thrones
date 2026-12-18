@@ -11,12 +11,14 @@ ASSET_ROOT = ROOT / "Assets"
 
 FORBIDDEN_NAME = re.compile(
     r"(?<![a-z])(?:"
-    r"city|cities|town|village|settlement|hamlet|building|house|"
-    r"road|highway|street|railway|railroad|bridge|port|harbou?r|airport|runway|"
-    r"farm|plantation|cropland|field|factory|industrial|mine|quarry|"
-    r"dam|canal|reservoir|power[ _-]?line|"
-    r"political[ _-]?border|administrative[ _-]?(?:border|boundary)|"
-    r"country[ _-]?label"
+    r"cities|city|towns?|villages?|settlements?|hamlets?|buildings?|houses?|"
+    r"roads?|highways?|streets?|railways?|railroads?|bridges?|ports?|harbou?rs?|"
+    r"airports?|runways?|farms?|plantations?|croplands?|fields?|factories|"
+    r"industrials?|mines?|quarries?|dams?|canals?|reservoirs?|"
+    r"power[ _-]?lines?|irrigation|pipelines?|substations?|"
+    r"construction|infrastructure|"
+    r"political[ _-]?borders?|administrative[ _-]?(?:borders?|boundaries)|"
+    r"country[ _-]?labels?"
     r")(?![a-z])",
     re.IGNORECASE,
 )
@@ -49,7 +51,19 @@ def find_forbidden_names(root: Path = ASSET_ROOT) -> list[str]:
     violations: list[str] = []
     supported = {".cs", ".js", ".boo", ".unity", ".prefab", ".asset"}
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in supported:
+        if not path.is_file():
+            continue
+
+        relative_parts = path.relative_to(root).parts
+        path_names = list(relative_parts[:-1]) + [path.stem]
+        for name in path_names:
+            if FORBIDDEN_NAME.search(name):
+                violations.append(
+                    f"human-made map asset path '{name}' in {path.relative_to(root)}"
+                )
+                break
+
+        if path.suffix.lower() not in supported:
             continue
         try:
             source = path.read_text(encoding="utf-8")
