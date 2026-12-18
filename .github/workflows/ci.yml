@@ -299,6 +299,7 @@ jobs:
         contains(github.event.head_commit.message, '[license-check]')))
     runs-on: ubuntu-24.04
     outputs:
+      personal_ready: ${{ steps.check.outputs.personal_ready }}
       license_ready: ${{ steps.check.outputs.license_ready }}
       license_present: ${{ steps.check.outputs.license_present }}
       email_present: ${{ steps.check.outputs.email_present }}
@@ -322,11 +323,17 @@ jobs:
           if [[ -n "$UNITY_EMAIL" ]]; then email_present=true; fi
           if [[ -n "$UNITY_PASSWORD" ]]; then password_present=true; fi
 
+          personal_ready=false
+          if [[ "$email_present" == true && "$password_present" == true ]]; then
+            personal_ready=true
+          fi
+
           license_ready=false
           if [[ "$license_present" == true && "$email_present" == true && "$password_present" == true ]]; then
             license_ready=true
           fi
 
+          echo "personal_ready=$personal_ready" >> "$GITHUB_OUTPUT"
           echo "license_present=$license_present" >> "$GITHUB_OUTPUT"
           echo "email_present=$email_present" >> "$GITHUB_OUTPUT"
           echo "password_present=$password_present" >> "$GITHUB_OUTPUT"
@@ -335,7 +342,8 @@ jobs:
           echo "UNITY_LICENSE present: $license_present"
           echo "UNITY_EMAIL present: $email_present"
           echo "UNITY_PASSWORD present: $password_present"
-          echo "Unity Personal CI ready: $license_ready"
+          echo "Unity Personal credentials ready: $personal_ready"
+          echo "Legacy ULF-based CI ready: $license_ready"
 
   unity-editmode:
     name: Unity EditMode tests
@@ -368,8 +376,8 @@ jobs:
 
   android-development-build:
     name: Android Development APK
-    needs: [license-check, unity-editmode, world-terrain-data, natural-river-data]
-    if: needs.license-check.outputs.license_ready == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.build_android) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]')))
+    needs: [license-check, world-terrain-data, natural-river-data]
+    if: needs.license-check.outputs.personal_ready == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.build_android) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]')))
     runs-on: ubuntu-24.04
     steps:
       - name: Download source archive
@@ -392,28 +400,26 @@ jobs:
         with:
           name: REGNARIS-natural-world-data
           path: Assets/StreamingAssets/NaturalLandCover
-      - name: Check Unity license secrets
+      - name: Check Unity Personal login secrets
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$UNITY_LICENSE" || { echo "::error::Missing UNITY_LICENSE secret"; exit 1; }
           test -n "$UNITY_EMAIL" || { echo "::error::Missing UNITY_EMAIL secret"; exit 1; }
           test -n "$UNITY_PASSWORD" || { echo "::error::Missing UNITY_PASSWORD secret"; exit 1; }
       - name: Build Android APK
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@v6.0.1
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
+          cliVersion: v0.1.83
           projectPath: .
-          unityVersion: 6000.7.0f1
+          unityVersion: auto
           targetPlatform: Android
           buildMethod: Regnaris.Editor.CiBuild.BuildAndroid
-          androidAppBundle: false
+          androidExportType: androidPackage
       - name: Enforce final APK size limit
         run: |
           set -euo pipefail
