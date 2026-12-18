@@ -41,6 +41,9 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "LoadImage",
             "ComputeSha256",
             "SetNaturalMask",
+            "textureCache",
+            "TrimCache",
+            "HandleLowMemory",
         ),
         "Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs": (
             "event Action<TileKey, TerrainTileView> TileActivated",
