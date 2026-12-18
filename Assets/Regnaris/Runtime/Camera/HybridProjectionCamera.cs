@@ -19,6 +19,7 @@ namespace Regnaris.CameraSystem
         [SerializeField, Range(0f, 1f)] private float perspectiveStartZoom = 0.78f;
         [SerializeField, Range(0f, 1f)] private float perspectiveFullZoom = 0.98f;
         [SerializeField, Range(0, 24)] private int maximumTileZoom = 11;
+        [SerializeField, Range(45f, 90f)] private float orthographicPitch = 90f;
         [SerializeField, Range(0f, 89f)] private float cameraPitch = 62f;
         [SerializeField] private float cameraYaw;
         [SerializeField, Min(0.01f)] private float minimumNearClip = 0.1f;
@@ -145,7 +146,8 @@ namespace Regnaris.CameraSystem
 
             controlledCamera.orthographic = false;
             controlledCamera.fieldOfView = perspectiveFieldOfView;
-            transform.rotation = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
+            float effectivePitch = Mathf.Lerp(orthographicPitch, cameraPitch, ProjectionBlend);
+            transform.rotation = Quaternion.Euler(effectivePitch, cameraYaw, 0f);
 
             float fovRadians = perspectiveFieldOfView * Mathf.Deg2Rad;
             float perspectiveDistance = halfHeight / Mathf.Tan(fovRadians * 0.5f);
