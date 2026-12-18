@@ -55,7 +55,8 @@ The cloud workflow downloads ETOPO 2022, generates the global RGHT pyramid, chec
 - Inspect source coverage and NoData before tiling.
 - Mosaic adjacent one-degree cells with a consistent pixel alignment.
 - Split source rasters that cross the antimeridian.
-- Use EGM2008 for the Copernicus GLO-30 vertical datum. Do not relabel it as EGM96 or ellipsoidal height.
+- ETOPO uses the compound WGS 84 + EGM2008 CRS (EPSG:9518). The tiler uses its WGS 84 horizontal component for projection and preserves the elevation values as EGM2008 metres.
+- If Copernicus GLO-30 is added, do not relabel its EGM2008 heights as EGM96 or ellipsoidal height.
 - Preserve NoData as NaN.
 - Run the RGHT generator and manifest validator.
 - Compare shared tile edges before packaging.
