@@ -12,10 +12,12 @@
   "tileResolution": 257,
   "availableZooms": [],
   "tiles": [],
-  "datasetStatus": "pending-source-data",
-  "sourceDataset": "Copernicus DEM GLO-90 (global base) with GLO-30 Public regional detail (planned; not yet acquired)",
-  "datasetType": "DSM",
+  "datasetStatus": "generated-in-cloud-build",
+  "sourceDataset": "NOAA ETOPO 2022 60 Arc-Second Global Relief Model (global DTM)",
+  "datasetType": "DTM",
   "sourceVerticalDatum": "EGM2008",
-  "sourceAttribution": "© DLR e.V. and © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA; all rights reserved. Include the exact product-specific notice required by the selected product licence.",
-  "sourceLicense": "Copernicus DEM GLO-90 / GLO-30 Public licence"
+  "sourceAttribution": "NOAA National Centers for Environmental Information (NCEI), ETOPO 2022 Global Relief Model, DOI: 10.25921/fd45-gt74",
+  "sourceLicense": "CC0 1.0 Universal",
+  "sourceDoi": "10.25921/fd45-gt74",
+  "sourceUrl": "https://www.ncei.noaa.gov/products/etopo-global-relief-model"
 }
