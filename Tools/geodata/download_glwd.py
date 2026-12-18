@@ -8,6 +8,7 @@ import hashlib
 import json
 import sys
 import urllib.request
+import zlib
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -131,6 +132,13 @@ def extract_main_class(archive_path: Path, output: Path) -> Path:
         if info.file_size <= 0:
             raise RuntimeError("GLWD main-class GeoTIFF has an invalid size")
         destination = output / "GLWD_v2_0_main_class.tif"
+        if destination.is_file() and destination.stat().st_size == info.file_size:
+            checksum = 0
+            with destination.open("rb") as cached:
+                for chunk in iter(lambda: cached.read(8 * 1024 * 1024), b""):
+                    checksum = zlib.crc32(chunk, checksum)
+            if checksum & 0xFFFFFFFF == info.CRC:
+                return destination
         temporary = destination.with_suffix(".tif.part")
         with archive.open(info) as source, temporary.open("wb") as target:
             copied = 0
