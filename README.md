@@ -1,6 +1,6 @@
 # REGNARIS
 
-REGNARIS is a mobile-first grand-strategy world project. Its map foundation uses a flat projected world surface with real elevation, streamed terrain tiles, and a camera that transitions from a global orthographic view to true perspective at close range.
+REGNARIS is a natural-world exploration and strategy map project. The world contains natural landforms, water, climate, vegetation, and biomes only. It does not show cities, villages, buildings, roads, farms, or other human-made features. Its map foundation uses a flat projected world surface with real elevation, streamed terrain tiles, and a camera that transitions from a global orthographic view to true perspective at close range.
 
 ## Technology baseline
 - Engine: Unity 6.7 LTS (6000.7.0f1)
