@@ -81,7 +81,8 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "unknown": "transparent",
         "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
         "vegetation": "requires independent naturalness mask",
-        "waterAndWetland": "requires independent natural hydrography mask",
+        "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
+        "wetland": "requires independent natural wetland inventory",
         "snowAndIce": "requires independent climate or observation mask",
     }
     if not isinstance(policy, dict) or any(
