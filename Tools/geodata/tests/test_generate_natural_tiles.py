@@ -105,7 +105,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
 
             from types import SimpleNamespace
             args = SimpleNamespace(
-                worldcover=[str(source)],
+                worldcover=[str(source_manifest)],
                 naturalness=[str(natural_mask)],
                 bare_ground_mask=[],
                 forest_management=[str(forest_management)],
@@ -259,6 +259,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "worldcover.tif"
             output = root / "output"
+            source_manifest = root / "worldcover-source-manifest.json"
             data = np.array(
                 [[60, 40, 50, 10], [100, 30, 80, 90],
                  [20, 70, 95, 10], [60, 60, 60, 60]],
@@ -277,6 +278,10 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 nodata=0,
             ) as dataset:
                 dataset.write(data, 1)
+            source_manifest.write_text(
+                json.dumps({"tiles": [{"path": source.name}]}),
+                encoding="utf-8",
+            )
 
             from types import SimpleNamespace
 
@@ -303,6 +308,9 @@ class NaturalTileGenerationTests(unittest.TestCase):
             self.assertEqual(manifest["tileFormat"], "PNG RGBA")
             self.assertEqual(manifest["policy"]["cropland"], "excluded")
             self.assertEqual(manifest["policy"]["builtUp"], "excluded")
+            source_record = manifest["sourceManifests"]["worldcover"][0]
+            self.assertIs(source_record["provenanceOnly"], True)
+            self.assertTrue((output / source_record["path"]).is_file())
             self.assertTrue(manifest["tiles"])
             for record in manifest["tiles"]:
                 tile_path = output / record["path"]
