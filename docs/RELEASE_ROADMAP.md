@@ -24,7 +24,7 @@ This file is the current release checklist. A green Python validation job is not
 - Latest verified Python CI passed 86 geodata tests and 5 natural-only policy tests.
 - The natural-only asset validator scans Unity assets for human-made scene-object names.
 - The RGHT generator rejects known Copernicus DSM source manifests so surface features are not silently treated as bare-earth terrain.
-- The tested WorldCover mapper always excludes cropland and built-up classes. It accepts unmanaged forest only with forest-management class 11, keeps observed snow/ice, and requires independent evidence for shrubland, grassland, mangrove, bare ground, inland water, and wetlands. The global tile generator supports WorldCover, forest-management, GLWD v2, and HydroRIVERS inputs. The combined artifact is still in its first build.
+- The tested WorldCover mapper always excludes cropland and built-up classes. It accepts unmanaged forest only with forest-management class 11, keeps observed snow/ice, and requires independent evidence for shrubland, grassland, mangrove, bare ground, inland water, and wetlands. The global tile generator supports WorldCover, forest-management, GLWD v2, HydroRIVERS, and Köppen-Geiger climate inputs. A tundra class is created only where WorldCover moss/lichen overlaps polar climate classes ET (30) or EF (31). The global natural-world build is still in progress; the new climate-backed build has not yet been run.
 - The global camera view now stays top-down in the orthographic phase and tilts toward the perspective angle during close zoom. The terrain shader no longer invents snow from elevation alone.
 - The synthetic preview is disabled by default. It must not cover real streamed terrain.
 
@@ -68,3 +68,5 @@ The verified ETOPO package supplies elevation and ocean bathymetry. It does not 
 - The natural-only trigger now runs the natural data job without starting another ETOPO build.
 
 - The next natural-data build uses the validated stream-order filter, GLWD reservoir exclusions, and immediate source-cache saves. The earlier first run is still processing the unfiltered river network and is not the release artifact.
+
+- The Köppen-Geiger 1991-2020 1 km COG is an optional CC BY 4.0 climate source. The generator and manifest validator now enforce a tundra rule based on observed moss/lichen plus polar climate. This layer has passed Python unit and repository validation; its global tile output is pending.
