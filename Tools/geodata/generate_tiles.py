@@ -284,6 +284,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "description": "Generated REGNARIS RGHT Web Mercator XYZ elevation tiles.",
         "sourceDataset": source_paths[0].name if len(source_paths) == 1 else "multiple GeoTIFF sources",
         "sourceDatasets": [path.name for path in source_paths],
+        "datasetType": getattr(args, "dataset_type", "unspecified"),
+        "sourceAttribution": getattr(args, "source_attribution", ""),
+        "sourceLicense": getattr(args, "source_license", ""),
+        "sourceDoi": getattr(args, "source_doi", ""),
+        "sourceUrl": getattr(args, "source_url", ""),
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
         "tileFormat": "RGHT",
@@ -320,6 +325,15 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--output", required=True, help="Output dataset directory")
     parser.add_argument("--dataset-id", default="regnaris-world-terrain")
+    parser.add_argument(
+        "--dataset-type",
+        choices=("DTM", "DSM", "unspecified"),
+        default="unspecified",
+    )
+    parser.add_argument("--source-attribution", default="")
+    parser.add_argument("--source-license", default="")
+    parser.add_argument("--source-doi", default="")
+    parser.add_argument("--source-url", default="")
     parser.add_argument(
         "--vertical-datum",
         required=True,
