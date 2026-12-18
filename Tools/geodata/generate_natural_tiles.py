@@ -870,6 +870,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "wetland": "requires GLWD natural wetland classes or an independent natural wetland inventory",
             "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
             "waterBodies": "GLWD classes 1, 2, 4, 5, and 7 accepted; reservoirs (3) and uncertain waterbodies (6) excluded",
+            "rivers": "HydroRIVERS lines are removed over reservoirs (3), uncertain waterbodies (6), salt pans (32), and rice paddies (33)",
             "wetlands": "GLWD classes 8-27 and 29-31 accepted; salt pans (32) and rice paddies (33) excluded",
             "mangroves": "GLWD class 28 accepted as natural mangrove",
         },
