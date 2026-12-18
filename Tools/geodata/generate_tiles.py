@@ -204,8 +204,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
                     for source, source_bounds in zip(sources, projected_source_bounds):
                         source_left, source_bottom, source_right, source_top = source_bounds
                         if (
-                            source_right <= left or source_left >= right
-                            or source_top <= bottom or source_bottom >= top
+                            source_right < left or source_left > right
+                            or source_top < bottom or source_bottom > top
                         ):
                             continue
 
