@@ -574,6 +574,43 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
             output = Path(args.output).resolve()
             output.mkdir(parents=True, exist_ok=True)
+            source_manifest_directory = output / "source-manifests"
+            source_manifests: dict[str, list[dict[str, str]]] = {}
+
+            def preserve_source_manifest(label: str, manifest_source: Path) -> None:
+                if not manifest_source.is_file():
+                    return
+                source_manifest_directory.mkdir(parents=True, exist_ok=True)
+                destination_name = f"{label}-{manifest_source.name}"
+                destination = source_manifest_directory / destination_name
+                shutil.copy2(manifest_source, destination)
+                source_manifests.setdefault(label, []).append({
+                    "path": (Path("source-manifests") / destination_name).as_posix(),
+                    "sha256": sha256_file(destination),
+                    "provenanceOnly": "true",
+                })
+
+            manifest_inputs = {
+                "worldcover": args.worldcover,
+                "naturalness": args.naturalness,
+                "bareGround": args.bare_ground_mask,
+                "forestManagement": args.forest_management,
+                "hydrography": args.hydrography,
+                "wetlands": args.wetlands,
+                "snow": args.snow_mask,
+            }
+            for label, values in manifest_inputs.items():
+                for value in values:
+                    candidate = Path(value)
+                    if candidate.is_file() and candidate.suffix.lower() == ".json":
+                        preserve_source_manifest(label, candidate)
+            for river_path in river_paths:
+                if river_path.is_dir() and river_path.suffix.lower() == ".gdb":
+                    preserve_source_manifest(
+                        "rivers",
+                        river_path.parent.parent / "hydrorivers-source-manifest.json",
+                    )
+
             records: list[dict[str, object]] = []
             processed_tiles = 0
             resolution = args.resolution
@@ -764,7 +801,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "wetlands": [source_display_name(path) for path in wetland_paths],
             "rivers": [source_display_name(path) for path in river_paths],
             "riverMinimumZoom": args.river_min_zoom,
-            "snow": [path.name for path in snow_paths],
+            "snow": [source_display_name(path) for path in snow_paths],
         },
         "tiles": records,
     }
