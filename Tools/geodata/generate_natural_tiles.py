@@ -448,7 +448,14 @@ def build_tiles(args: argparse.Namespace) -> Path:
         if river_paths:
             river_rasterizer = RiverRasterizer(river_paths)
 
-        with rasterio.Env(GDAL_MAX_DATASET_POOL_SIZE="128"):
+        with rasterio.Env(
+            GDAL_MAX_DATASET_POOL_SIZE="128",
+            GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+            GDAL_HTTP_MULTIRANGE="YES",
+            GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
+            CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.TIF",
+            GDAL_CACHEMAX=512,
+        ):
             sources = {
                 name: rasterio.open(path)
                 for name, path in vrt_paths.items()
