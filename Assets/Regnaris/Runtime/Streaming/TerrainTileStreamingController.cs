@@ -98,6 +98,7 @@ namespace Regnaris.Terrain
         [SerializeField] private string manifestFileName = "world-terrain.json";
         [SerializeField] private Transform tileRoot;
         [SerializeField] private Material terrainMaterial;
+        [SerializeField] private Material waterMaterialAsset;
 
         [Header("Streaming")]
         [SerializeField, Range(1, 8)] private int tileRadius = 1;
@@ -240,14 +241,24 @@ namespace Regnaris.Terrain
             if (tileRoot == null || waterSurface != null)
                 return;
 
-            Shader shader = Shader.Find("Regnaris/WorldWater");
-            if (shader == null)
-                return;
-
-            ownedWaterMaterial = new Material(shader)
+            if (waterMaterialAsset != null)
             {
-                name = "REGNARIS World Water Material"
-            };
+                ownedWaterMaterial = new Material(waterMaterialAsset)
+                {
+                    name = "REGNARIS World Water Material"
+                };
+            }
+            else
+            {
+                Shader shader = Shader.Find("Regnaris/WorldWater");
+                if (shader == null)
+                    return;
+
+                ownedWaterMaterial = new Material(shader)
+                {
+                    name = "REGNARIS World Water Material"
+                };
+            }
 
             waterSurface = GameObject.CreatePrimitive(PrimitiveType.Plane);
             waterSurface.name = "REGNARIS World Water Surface";

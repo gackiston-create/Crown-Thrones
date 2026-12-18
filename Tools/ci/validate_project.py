@@ -106,6 +106,43 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
     return errors
 
 
+def validate_build_shader_references(root: Path = ROOT) -> list[str]:
+    """Ensure generated startup scenes retain explicit shader material references."""
+    required_tokens = {
+        "Assets/Regnaris/Editor/CiBuild.cs": (
+            "EnsureMaterialAsset(",
+            "WorldTerrain.shader",
+            "WorldWater.shader",
+            "REGNARIS_WorldTerrain.mat",
+            "REGNARIS_WorldWater.mat",
+            'SetMaterialReference(bootstrap, "terrainMaterialAsset"',
+            'SetMaterialReference(streaming, "waterMaterialAsset"',
+        ),
+        "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
+            "[SerializeField] private Material terrainMaterialAsset;",
+            "new Material(terrainMaterialAsset)",
+        ),
+        "Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs": (
+            "[SerializeField] private Material waterMaterialAsset;",
+            "new Material(waterMaterialAsset)",
+        ),
+    }
+
+    errors: list[str] = []
+    for relative_path, tokens in required_tokens.items():
+        path = root / relative_path
+        if not path.is_file():
+            errors.append(f"build shader reference file missing: {relative_path}")
+            continue
+        source = path.read_text(encoding="utf-8")
+        for token in tokens:
+            if token not in source:
+                errors.append(
+                    f"build shader reference token missing in {relative_path}: {token}"
+                )
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -181,6 +218,7 @@ def main() -> int:
             )
 
     errors.extend(validate_natural_runtime(ROOT))
+    errors.extend(validate_build_shader_references(ROOT))
 
     if errors:
         print("REGNARIS repository validation failed:")

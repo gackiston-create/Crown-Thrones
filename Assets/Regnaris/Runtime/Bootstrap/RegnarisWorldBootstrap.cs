@@ -11,6 +11,7 @@ namespace Regnaris.Bootstrap
     /// </summary>
     public sealed class RegnarisWorldBootstrap : MonoBehaviour
     {
+        [SerializeField] private Material terrainMaterialAsset;
         [SerializeField] private bool buildProceduralPreviewOnStart = false;
         [SerializeField, Range(17, 257)] private int previewResolution = 129;
         [SerializeField, Min(100f)] private float previewTileSize = 40075016.6856f;
@@ -21,7 +22,12 @@ namespace Regnaris.Bootstrap
 
         private void Awake()
         {
-            runtimeTerrainMaterial = CreatePreviewMaterial();
+            runtimeTerrainMaterial = terrainMaterialAsset != null
+                ? new Material(terrainMaterialAsset)
+                {
+                    name = "REGNARIS Runtime Terrain Material"
+                }
+                : CreatePreviewMaterial();
 
             Camera camera = EnsureCamera();
             hybridCamera = camera.GetComponent<HybridProjectionCamera>();

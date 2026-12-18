@@ -24,6 +24,11 @@ class NaturalRuntimeContractTests(unittest.TestCase):
             self.assertGreaterEqual(len(errors), 5)
             self.assertTrue(any("NaturalLandCoverTileLoader.cs" in error for error in errors))
 
+    def test_build_shader_materials_are_referenced_by_startup_scene(self) -> None:
+        from validate_project import validate_build_shader_references
+
+        self.assertEqual(validate_build_shader_references(ROOT), [])
+
 
 if __name__ == "__main__":
     unittest.main()
