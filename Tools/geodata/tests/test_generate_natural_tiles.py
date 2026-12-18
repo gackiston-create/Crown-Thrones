@@ -88,6 +88,58 @@ class NaturalTileGenerationTests(unittest.TestCase):
             self.assertNotIn("10", counts)
             self.assertNotIn("33", counts)
 
+    def test_source_extent_union_keeps_glwd_polar_tiles_outside_worldcover(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            worldcover = root / "worldcover.tif"
+            glwd = root / "glwd-polar.tif"
+            output = root / "output"
+
+            worldcover_transform = from_bounds(-180, -60, 180, 84, 4, 4)
+            with rasterio.open(
+                worldcover, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="uint8", crs="EPSG:4326",
+                transform=worldcover_transform, nodata=0,
+            ) as dataset:
+                dataset.write(np.full((4, 4), 100, dtype=np.uint8), 1)
+
+            glwd_transform = from_bounds(-180, -85, 180, -60, 4, 4)
+            with rasterio.open(
+                glwd, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="uint8", crs="EPSG:4326",
+                transform=glwd_transform, nodata=0,
+            ) as dataset:
+                dataset.write(np.ones((4, 4), dtype=np.uint8), 1)
+
+            from types import SimpleNamespace
+            args = SimpleNamespace(
+                worldcover=[str(worldcover)],
+                naturalness=[],
+                bare_ground_mask=[],
+                forest_management=[],
+                hydrography=[],
+                wetlands=[],
+                snow_mask=[],
+                glwd=[str(glwd)],
+                human_modification=[],
+                climate=[],
+                rivers=[],
+                river_min_zoom=0,
+                output=str(output),
+                dataset_id="test-polar-source-union",
+                zoom_min=2,
+                zoom_max=2,
+                resolution=17,
+                max_tiles=16,
+            )
+            manifest_path = build_tiles(args)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            polar_tiles = [
+                tile for tile in manifest["tiles"]
+                if tile["y"] == 3 and "6" in tile["classCounts"]
+            ]
+            self.assertTrue(polar_tiles)
+
     def test_glwd_can_generate_natural_water_without_worldcover(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
