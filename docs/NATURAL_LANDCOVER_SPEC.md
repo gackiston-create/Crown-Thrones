@@ -124,3 +124,5 @@ Generator option:
 ```
 
 The generator reads class 11 as the unmanaged forest mask. It does not infer a forest where this evidence is missing.
+
+The generator builds temporary lazy GDAL VRT mosaics from the source GeoTIFFs. It opens source metadata sequentially and lets GDAL read only the required blocks during tile reprojection. This avoids opening all 2,651 WorldCover files at once. All rasters in one source group must use the same CRS, uint8 type, pixel size, north-up orientation, and NoData value. Source origins must align to the pixel grid. The temporary VRT files are deleted after the build.
