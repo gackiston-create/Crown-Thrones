@@ -54,7 +54,7 @@ The Python preparation module is `Tools/geodata/regnaris_geodata/natural_landcov
 | 8 | Mangrove |
 | 9 | Moss / lichen |
 
-The mapping function blocks tree cover, shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks permanent water and wetland unless a hydrography mask is supplied. It blocks snow/ice unless a climate or observation mask is supplied. It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
+The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. Snow/ice requires a climate or observation mask. It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
 
 ## Strict content rules
 
@@ -71,7 +71,7 @@ The mapping function blocks tree cover, shrubland, grassland, and mangrove unles
 
 The runtime layer must be a compact categorical pyramid aligned to the RGHT terrain XYZ tile scheme. Use nearest-neighbour or class-area aggregation. Never use bilinear or cubic interpolation on class identifiers.
 
-The initial package target is a one-byte class index per sample, with a documented mapping table. The data generator must:
+The preparation module uses one-byte categorical class IDs. The current runtime package uses transparent RGBA PNG tiles so the shader can sample the natural layer directly. The data generator must:
 1. verify the WorldCover source manifest and tile checksums;
 2. preserve the 11 source class values until policy filtering;
 3. map excluded or unverified classes to NoData;
@@ -98,7 +98,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257
 ```
 
-All input masks are optional at the command level, but their absence is conservative: the corresponding vegetation, water, wetland, or snow classes remain transparent. The tool does not guess a mask. Cropland, built-up, unknown, and unverified classes remain transparent.
+All input masks are optional at the command level, but their absence is conservative: the corresponding vegetation, bare-ground, water, wetland, or snow classes remain transparent. The tool does not guess a mask. Cropland, built-up, unknown, and unverified classes remain transparent.
 
 Output uses PNG RGBA tiles with the same Web Mercator XYZ bounds as terrain. Alpha zero means NoData or excluded. Class colours and source attribution are recorded in the manifest. Categorical data uses nearest-neighbour reprojection only. Every tile has a SHA-256 checksum and class counts.
 
