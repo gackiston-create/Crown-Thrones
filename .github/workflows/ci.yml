@@ -166,7 +166,7 @@ jobs:
             --zoom-max 6 \
             --resolution 257 \
             --max-tiles 6000
-      - name: Validate natural river tiles
+      - name: Validate natural world tiles
         run: python Tools/geodata/validate_natural_manifest.py BuildData/NaturalLandCover/natural-landcover.json --verify-files
       - name: Enforce natural overlay data budget
         run: |
