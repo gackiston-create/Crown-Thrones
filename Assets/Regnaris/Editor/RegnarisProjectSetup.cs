@@ -16,23 +16,15 @@ namespace Regnaris.Editor
 
         private static void ConfigureNewInputSystem()
         {
-            UnityEngine.Object[] playerSettingsAssets =
-                AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
-
-            if (playerSettingsAssets == null || playerSettingsAssets.Length == 0)
-                throw new InvalidOperationException("Unity Player Settings asset could not be loaded.");
-
-            var serializedSettings = new SerializedObject(playerSettingsAssets[0]);
-            SerializedProperty activeInputHandler =
-                serializedSettings.FindProperty("activeInputHandler");
-
-            if (activeInputHandler == null)
-                throw new InvalidOperationException(
-                    "The activeInputHandler Player Settings property was not found.");
-
-            // 0 = Legacy Input Manager, 1 = Input System package, 2 = Both.
-            activeInputHandler.intValue = 1;
-            serializedSettings.ApplyModifiedPropertiesWithoutUndo();
+            // The PlayerSettings asset is not guaranteed to exist in a fresh
+            // cloud checkout. Set the serialized PlayerSettings value through
+            // Unity's API instead of loading ProjectSettings/ProjectSettings.asset.
+#pragma warning disable CS0618
+            PlayerSettings.SetPropertyInt(
+                "activeInputHandler",
+                1,
+                BuildTargetGroup.Unknown);
+#pragma warning restore CS0618
         }
 
         [MenuItem("REGNARIS/Setup/Configure URP for Mobile")]
