@@ -89,6 +89,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 naturalness=[str(natural_mask)],
                 forest_management=[str(forest_management)],
                 hydrography=[],
+                wetlands=[],
                 snow_mask=[],
                 rivers=[],
                 output=str(output),
