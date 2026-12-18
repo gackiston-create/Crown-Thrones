@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Tests for natural-only WorldCover class mapping."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
+
+from regnaris_geodata.natural_landcover import (  # noqa: E402
+    BARE_GROUND,
+    FOREST,
+    GRASSLAND,
+    MANGROVE,
+    MOSS_LICHEN,
+    NATURAL_WATER,
+    NODATA,
+    SHRUBLAND,
+    SNOW_ICE,
+    WETLAND,
+    map_worldcover_classes,
+)
+
+
+class NaturalLandCoverTests(unittest.TestCase):
+    def test_human_made_classes_are_always_excluded(self) -> None:
+        source = np.array([[40, 50, 0, 255]], dtype=np.uint8)
+        result = map_worldcover_classes(source)
+        np.testing.assert_array_equal(result, np.zeros_like(source))
+
+    def test_vegetation_requires_naturalness_mask(self) -> None:
+        source = np.array([[10, 20, 30, 95]], dtype=np.uint8)
+        blocked = map_worldcover_classes(source)
+        np.testing.assert_array_equal(blocked, np.zeros_like(source))
+
+        natural = np.ones(source.shape, dtype=bool)
+        accepted = map_worldcover_classes(source, naturalness_mask=natural)
+        np.testing.assert_array_equal(
+            accepted,
+            np.array([[FOREST, SHRUBLAND, GRASSLAND, MANGROVE]], dtype=np.uint8),
+        )
+
+    def test_water_wetland_and_snow_require_independent_masks(self) -> None:
+        source = np.array([[70, 80, 90]], dtype=np.uint8)
+        blocked = map_worldcover_classes(source)
+        np.testing.assert_array_equal(blocked, np.zeros_like(source))
+
+        climate = np.array([[True, False, False]], dtype=bool)
+        hydro = np.array([[False, True, True]], dtype=bool)
+        accepted = map_worldcover_classes(
+            source,
+            hydrography_mask=hydro,
+            climate_snow_mask=climate,
+        )
+        np.testing.assert_array_equal(
+            accepted,
+            np.array([[SNOW_ICE, NATURAL_WATER, WETLAND]], dtype=np.uint8),
+        )
+
+    def test_bare_ground_and_moss_lichen_are_mapped(self) -> None:
+        source = np.array([[60, 100]], dtype=np.uint8)
+        result = map_worldcover_classes(source)
+        np.testing.assert_array_equal(
+            result,
+            np.array([[BARE_GROUND, MOSS_LICHEN]], dtype=np.uint8),
+        )
+
+    def test_masks_must_match_source_shape_and_type(self) -> None:
+        source = np.array([[10, 20]], dtype=np.uint8)
+        with self.assertRaisesRegex(ValueError, "same shape"):
+            map_worldcover_classes(
+                source, naturalness_mask=np.ones((1, 1), dtype=bool)
+            )
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            map_worldcover_classes(
+                source, naturalness_mask=np.ones(source.shape, dtype=np.uint8)
+            )
+
+    def test_source_must_be_two_dimensional(self) -> None:
+        with self.assertRaisesRegex(ValueError, "two-dimensional"):
+            map_worldcover_classes(np.array([10, 20], dtype=np.uint8))
+
+
+if __name__ == "__main__":
+    unittest.main()
