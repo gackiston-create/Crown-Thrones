@@ -136,7 +136,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     try:
-        source = download_source(Path(parse_args().output), parse_args().overwrite)
+        args = parse_args()
+        source = download_source(Path(args.output), args.overwrite)
     except Exception as exc:
         print(f"ETOPO download failed: {exc}", file=sys.stderr)
         return 1
