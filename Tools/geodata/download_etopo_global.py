@@ -42,8 +42,20 @@ def validate_geotiff(path: Path) -> dict:
     with rasterio.open(path) as dataset:
         if dataset.count < 1:
             raise ValueError("ETOPO source has no elevation band.")
-        if dataset.crs is None or dataset.crs.to_epsg() != 4326:
-            raise ValueError("ETOPO source must use EPSG:4326.")
+        if dataset.crs is None:
+            raise ValueError("ETOPO source has no coordinate reference system.")
+        source_wkt = dataset.crs.to_wkt().upper()
+        is_wgs84 = (
+            dataset.crs.to_epsg() == 4326
+            or "WGS 84" in source_wkt
+            or "WGS_1984" in source_wkt
+            or "WGS84" in source_wkt
+        )
+        if not is_wgs84:
+            raise ValueError(
+                "ETOPO source must use WGS 84 geographic coordinates. "
+                f"Found: {dataset.crs}"
+            )
         bounds = dataset.bounds
         if (
             bounds.left > -179.9
