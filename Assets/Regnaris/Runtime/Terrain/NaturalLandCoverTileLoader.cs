@@ -45,12 +45,18 @@ namespace Regnaris.Terrain
         [SerializeField] private string dataDirectoryName = "NaturalLandCover";
         [SerializeField] private string manifestFileName = "natural-landcover.json";
         [SerializeField] private TerrainTileStreamingController terrainStreamer;
+        [SerializeField, Range(1, 128)] private int maxCachedTextures = 48;
 
         private readonly Dictionary<TileKey, NaturalLandCoverManifestTile> records =
             new Dictionary<TileKey, NaturalLandCoverManifestTile>();
         private readonly Dictionary<TileKey, TerrainTileView> activeViews =
             new Dictionary<TileKey, TerrainTileView>();
         private readonly HashSet<TileKey> loading = new HashSet<TileKey>();
+        private readonly Dictionary<TileKey, Texture2D> textureCache =
+            new Dictionary<TileKey, Texture2D>();
+        private readonly LinkedList<TileKey> cacheLru = new LinkedList<TileKey>();
+        private readonly Dictionary<TileKey, LinkedListNode<TileKey>> cacheNodes =
+            new Dictionary<TileKey, LinkedListNode<TileKey>>();
         private bool subscribed;
         private bool manifestLoaded;
         private int manifestResolution;
@@ -79,6 +85,7 @@ namespace Regnaris.Terrain
 
             terrainStreamer.TileActivated += HandleTileActivated;
             terrainStreamer.TileDeactivated += HandleTileDeactivated;
+            Application.lowMemory += HandleLowMemory;
             subscribed = true;
         }
 
@@ -167,6 +174,13 @@ namespace Regnaris.Terrain
                 return;
 
             activeViews[key] = view;
+            if (textureCache.TryGetValue(key, out Texture2D cached) && cached != null)
+            {
+                TouchCacheEntry(key);
+                view.SetNaturalMask(cached);
+                return;
+            }
+
             if (manifestLoaded)
                 BeginLoad(key);
         }
@@ -174,6 +188,7 @@ namespace Regnaris.Terrain
         private void HandleTileDeactivated(TileKey key)
         {
             activeViews.Remove(key);
+            TrimCache(maxCachedTextures);
         }
 
         private async void BeginLoad(TileKey key)
@@ -226,7 +241,8 @@ namespace Regnaris.Terrain
                     view != null &&
                     view.gameObject.activeInHierarchy)
                 {
-                    view.SetNaturalMask(texture, true);
+                    AddCacheEntry(key, texture);
+                    view.SetNaturalMask(texture);
                     texture = null;
                 }
             }
@@ -243,6 +259,62 @@ namespace Regnaris.Terrain
                     DestroyObject(texture);
                 loading.Remove(key);
             }
+        }
+
+        private void AddCacheEntry(TileKey key, Texture2D texture)
+        {
+            if (textureCache.TryGetValue(key, out Texture2D previous) &&
+                previous != null && previous != texture)
+            {
+                DestroyObject(previous);
+            }
+
+            textureCache[key] = texture;
+            TouchCacheEntry(key);
+            TrimCache(maxCachedTextures);
+        }
+
+        private void TouchCacheEntry(TileKey key)
+        {
+            if (cacheNodes.TryGetValue(key, out LinkedListNode<TileKey> node))
+                cacheLru.Remove(node);
+
+            cacheNodes[key] = cacheLru.AddFirst(key);
+        }
+
+        private void TrimCache(int targetCount)
+        {
+            targetCount = Mathf.Max(1, targetCount);
+            LinkedListNode<TileKey> node = cacheLru.Last;
+            while (textureCache.Count > targetCount && node != null)
+            {
+                LinkedListNode<TileKey> previous = node.Previous;
+                TileKey key = node.Value;
+                if (!activeViews.ContainsKey(key))
+                    RemoveCacheEntry(key);
+                node = previous;
+            }
+        }
+
+        private void RemoveCacheEntry(TileKey key)
+        {
+            if (cacheNodes.TryGetValue(key, out LinkedListNode<TileKey> node))
+            {
+                cacheLru.Remove(node);
+                cacheNodes.Remove(key);
+            }
+
+            if (textureCache.TryGetValue(key, out Texture2D texture))
+            {
+                textureCache.Remove(key);
+                if (texture != null)
+                    DestroyObject(texture);
+            }
+        }
+
+        private void HandleLowMemory()
+        {
+            TrimCache(8);
         }
 
         private async Task<byte[]> ReadTileBytesAsync(string relativePath)
@@ -370,7 +442,16 @@ namespace Regnaris.Terrain
                 terrainStreamer.TileActivated -= HandleTileActivated;
                 terrainStreamer.TileDeactivated -= HandleTileDeactivated;
             }
+            Application.lowMemory -= HandleLowMemory;
 
+            foreach (Texture2D texture in textureCache.Values)
+            {
+                if (texture != null)
+                    DestroyObject(texture);
+            }
+            textureCache.Clear();
+            cacheLru.Clear();
+            cacheNodes.Clear();
             activeViews.Clear();
             records.Clear();
             loading.Clear();
