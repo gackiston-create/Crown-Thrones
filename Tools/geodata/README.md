@@ -98,8 +98,7 @@ Input datasets that cross the antimeridian must be split first.
 ## Validate a manifest
 
 ```bash
-python Tools/geodata/validate_manifest.py /path/to/regnaris-terrain/world-terrain.json
+python Tools/geodata/validate_manifest.py /path/to/regnaris-terrain/world-terrain.json --verify-files
 ```
 
-Core coordinate helpers and tests use only the Python standard library.
-The raster tiler requires rasterio and NumPy.
+Core coordinate helpers and manifest structure checks use only the Python standard library. The raster tiler requires rasterio and NumPy. The `--verify-files` option checks every tile's SHA-256, RGHT header, DEFLATE payload, and CRC32.
