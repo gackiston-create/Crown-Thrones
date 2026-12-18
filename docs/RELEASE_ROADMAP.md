@@ -12,6 +12,10 @@ This file is the current release checklist. A green Python validation job is not
 - The Unity runtime can load the manifest and tiles from Android StreamingAssets when no persistent copy exists.
 - The geodata integration test creates two adjacent synthetic GeoTIFFs, generates a tile pyramid, checks RGHT integrity, validates the manifest, and checks a shared tile edge.
 - The global ETOPO build produced 5,461 RGHT tiles. The verified data package is 1,199,593,691 bytes and passed the 1.5 GB budget.
+- The ESA WorldCover source downloader can list the public S3 collection, select 3-by-3-degree tiles by bounding box, verify download size, and record SHA-256 provenance. The complete source collection is about 117 GB and has not been downloaded.
+- The natural land-cover generator creates aligned RGBA PNG XYZ tiles with nearest-neighbour categorical resampling, strict NoData transparency, source attribution, class counts, and SHA-256 checksums. A separate validator checks policy, paths, PNG dimensions, palette, and file hashes.
+- The forest-management mask input accepts only class 11 (unmanaged, naturally regenerating forest). The source is experimental and has not been downloaded or validated visually.
+- Unity now has an optional natural land-cover tile loader. The terrain streamer exposes tile lifecycle events, each tile can own a mask texture, and the terrain shader blends the natural layer through per-renderer property blocks. This code has passed repository structure checks only; it has not been compiled by Unity.
 - The GitHub Actions artifact is `REGNARIS-world-terrain-data` from run `50287731302`. It expires on 2026-12-25.
 - Latest verified Python CI passed 47 geodata tests and 3 natural-only policy tests.
 - The natural-only asset validator scans Unity assets for human-made scene-object names.
