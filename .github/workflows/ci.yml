@@ -164,6 +164,7 @@ jobs:
         with:
           path: |
             BuildData/GLWD/*.zip
+            BuildData/GLWD/GLWD_v2_0_main_class.tif
           key: glwd-v2-main-class-${{ runner.os }}
       - name: Download natural GLWD v2 water and wetland classes
         run: python Tools/geodata/download_glwd.py --output BuildData/GLWD
