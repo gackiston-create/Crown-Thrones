@@ -199,7 +199,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             path = Path(temporary) / "rivers.geojson"
             schema = {
                 "geometry": "LineString",
-                "properties": {"reach_id": "int"},
+                "properties": {"reach_id": "int", "ORD_STRA": "int"},
             }
             with fiona.open(
                 path,
@@ -213,7 +213,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
                         "type": "LineString",
                         "coordinates": [(-10.0, 0.0), (10.0, 0.0)],
                     },
-                    "properties": {"reach_id": 1},
+                    "properties": {"reach_id": 1, "ORD_STRA": 6},
                 })
 
             transform = from_origin(-1500000, 1500000, 187500, 187500)
