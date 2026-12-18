@@ -34,7 +34,8 @@ CLASS_POLICY = {
     "07": "small streams; natural water",
     "08-27": "natural lacustrine, riverine, palustrine, ephemeral, and peatland wetlands",
     "28": "mangrove; natural mangrove",
-    "29-32": "saltmarsh, river delta, coastal wetland, and salt pan; natural wetland",
+    "29-31": "saltmarsh, river delta, and other coastal wetland; natural wetland",
+    "32": "salt pan, saline/brackish wetland; excluded pending natural-only validation",
     "33": "rice paddies; excluded",
 }
 
