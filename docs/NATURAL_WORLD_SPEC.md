@@ -63,3 +63,5 @@ The SCAR Antarctic Digital Database (ADD) v7.13 is a suitable candidate for a po
 
 - Source: https://www.bas.ac.uk/project/add/
 - Data catalogue: https://lantern.data.bas.ac.uk/items/e74543c0-4c4e-4b41-aa33-5bb2f67df389/
+
+The current XYZ tile scheme uses Web Mercator and clips latitude beyond approximately 85.0511° north and south. A complete Antarctic or Arctic surface requires a separate polar-cap projection or a different global projection. The ADD candidate can support Antarctic coastal data inside the current limit, but it cannot fill the clipped polar cap.
