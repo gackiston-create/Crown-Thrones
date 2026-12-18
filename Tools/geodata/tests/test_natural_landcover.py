@@ -60,10 +60,12 @@ class NaturalLandCoverTests(unittest.TestCase):
         np.testing.assert_array_equal(blocked, np.zeros_like(source))
 
         climate = np.array([[True, False, False]], dtype=bool)
-        hydro = np.array([[False, True, True]], dtype=bool)
+        hydro = np.array([[False, True, False]], dtype=bool)
+        wetlands = np.array([[False, False, True]], dtype=bool)
         accepted = map_worldcover_classes(
             source,
             hydrography_mask=hydro,
+            wetland_mask=wetlands,
             climate_snow_mask=climate,
         )
         np.testing.assert_array_equal(
