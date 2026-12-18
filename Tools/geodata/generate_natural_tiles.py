@@ -470,6 +470,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
     if not worldcover_paths and not river_paths and not glwd_paths:
         raise ValueError("at least one WorldCover, GLWD, or HydroRIVERS source is required")
 
+    if river_paths and not glwd_paths:
+        raise ValueError(
+            "HydroRIVERS requires a GLWD v2 mask to exclude reservoirs and uncertain water classes"
+        )
+
     # Build lazy VRT mosaics. This keeps thousands of global source tiles
     # from exhausting file handles or memory during a world build.
     vrt_directory = Path(tempfile.mkdtemp(prefix="regnaris-natural-vrt-"))
