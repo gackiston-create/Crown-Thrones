@@ -34,8 +34,8 @@ def map_worldcover_classes(
     an independent forest-management mask that marks only naturally
     regenerating, unmanaged forest. Shrubland, grassland, and mangroves
     require an independent naturalness mask. Permanent water and herbaceous
-    wetland require a natural hydrography mask. Snow/ice requires a climate
-    or observation mask.
+    wetland require a natural hydrography mask. WorldCover class 70 is an
+    observed snow/ice class; an optional climate mask can filter it.
     Unknown and unverified pixels remain NoData.
     """
     values = np.asarray(source)
