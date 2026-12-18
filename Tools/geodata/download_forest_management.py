@@ -92,7 +92,7 @@ def get_record_file() -> dict[str, object]:
 def get_download_url(file_info: dict[str, object]) -> str:
     links = file_info.get("links", {})
     if isinstance(links, dict):
-        for key in ("content", "download", "self"):
+        for key in ("content", "download"):
             value = links.get(key)
             if isinstance(value, str) and value.startswith("https://"):
                 return value
