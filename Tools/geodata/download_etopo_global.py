@@ -56,6 +56,11 @@ def validate_geotiff(path: Path) -> dict:
                 "ETOPO source must use WGS 84 geographic coordinates. "
                 f"Found: {dataset.crs}"
             )
+        if "EGM2008" not in source_wkt:
+            raise ValueError(
+                "ETOPO source CRS must declare the EGM2008 vertical datum. "
+                f"Found: {dataset.crs}"
+            )
         bounds = dataset.bounds
         if (
             bounds.left > -179.9
