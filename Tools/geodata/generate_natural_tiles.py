@@ -189,6 +189,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     natural_paths = resolve_rasters(args.naturalness, "naturalness")
     forest_management_paths = resolve_rasters(args.forest_management, "forest management")
     hydro_paths = resolve_rasters(args.hydrography, "hydrography")
+    wetland_paths = resolve_rasters(args.wetlands, "wetlands")
     snow_paths = resolve_rasters(args.snow_mask, "snow mask")
     river_paths = [Path(value).resolve() for value in args.rivers]
     for path in river_paths:
@@ -199,7 +200,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     # water, wetland, and snow transparent rather than inventing natural features.
     with rasterio.Env():
         sources = [rasterio.open(path) for path in (
-            worldcover_paths + natural_paths + forest_management_paths + hydro_paths + snow_paths
+            worldcover_paths + natural_paths + forest_management_paths + hydro_paths + wetland_paths + snow_paths
         )]
         try:
             worldcover = sources[:len(worldcover_paths)]
@@ -209,7 +210,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
             forest_management = sources[forest_start:forest_start + len(forest_management_paths)]
             hydro_start = forest_start + len(forest_management_paths)
             hydro = sources[hydro_start:hydro_start + len(hydro_paths)]
-            snow = sources[hydro_start + len(hydro_paths):]
+            wetland_start = hydro_start + len(hydro_paths)
+            wetlands = sources[wetland_start:wetland_start + len(wetland_paths)]
+            snow = sources[wetland_start + len(wetland_paths):]
 
             for dataset in sources:
                 if dataset.crs is None:
@@ -306,6 +309,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             hydro_mask |= river_mask
                         if not hydro and not river_paths:
                             hydro_mask = None
+                        wetland_mask = (
+                            warp_group(wetlands, np.uint8, 0) > 0
+                            if wetlands else None
+                        )
                         snow_mask = (
                             warp_group(snow, np.uint8, 0) > 0
                             if snow else None
@@ -316,6 +323,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             naturalness_mask=natural_mask,
                             forest_management_mask=forest_management_mask,
                             hydrography_mask=hydro_mask,
+                            wetland_mask=wetland_mask,
                             climate_snow_mask=snow_mask,
                         )
                         if not np.any(classes):
@@ -375,13 +383,15 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "unknown": "transparent",
             "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
             "vegetation": "requires independent naturalness mask",
-            "waterAndWetland": "requires independent natural hydrography mask",
+            "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
+            "wetland": "requires independent natural wetland inventory",
             "snowAndIce": "requires independent climate or observation mask",
         },
         "maskSources": {
             "naturalness": [path.name for path in natural_paths],
             "forestManagement": [path.name for path in forest_management_paths],
             "hydrography": [path.name for path in hydro_paths],
+            "wetlands": [path.name for path in wetland_paths],
             "rivers": [path.name for path in river_paths],
             "snow": [path.name for path in snow_paths],
         },
@@ -405,6 +415,8 @@ def parse_args() -> argparse.Namespace:
                         help="Forest management type GeoTIFF; only class 11 is accepted as unmanaged forest")
     parser.add_argument("--rivers", action="append", default=[],
                         help="HydroRIVERS vector dataset (Shapefile or GeoPackage); repeatable")
+    parser.add_argument("--wetlands", action="append", default=[],
+                        help="Independent natural wetland inventory mask GeoTIFF or directory")
     parser.add_argument("--hydrography", action="append", default=[],
                         help="Natural inland water/wetland mask GeoTIFF or directory")
     parser.add_argument("--snow-mask", action="append", default=[],
