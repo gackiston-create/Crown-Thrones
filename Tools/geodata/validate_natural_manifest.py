@@ -26,6 +26,7 @@ REQUIRED = {
     "tileResolution",
     "availableZooms",
     "policy",
+    "sourceManifests",
     "tiles",
 }
 def sha256_file(path: Path) -> str:
@@ -90,6 +91,42 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         policy.get(key) != value for key, value in expected_policy.items()
     ):
         errors.append("natural-only class policy is missing or unsafe")
+
+    source_manifests = manifest["sourceManifests"]
+    if not isinstance(source_manifests, dict):
+        errors.append("sourceManifests must be an object")
+        source_manifests = {}
+    for source_name, entries in source_manifests.items():
+        if not isinstance(source_name, str) or not isinstance(entries, list):
+            errors.append("sourceManifests entries must be named arrays")
+            continue
+        for source_index, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                errors.append(f"source manifest {source_name}[{source_index}] must be an object")
+                continue
+            relative = entry.get("path")
+            checksum = entry.get("sha256")
+            if not isinstance(relative, str):
+                errors.append(f"source manifest {source_name}[{source_index}] has no path")
+                continue
+            pure = PurePosixPath(relative)
+            if pure.is_absolute() or any(part in {"", ".", ".."} for part in pure.parts):
+                errors.append(f"source manifest {source_name}[{source_index}] has an unsafe path")
+                continue
+            source_file = (root / relative).resolve()
+            if root not in source_file.parents:
+                errors.append(f"source manifest {source_name}[{source_index}] escapes dataset")
+                continue
+            if not source_file.is_file():
+                errors.append(f"source manifest file is missing: {relative}")
+                continue
+            if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+                errors.append(f"source manifest {source_name}[{source_index}] has invalid SHA-256")
+                continue
+            if sha256_file(source_file) != checksum.lower():
+                errors.append(f"source manifest SHA-256 mismatch: {relative}")
+            if entry.get("provenanceOnly") is not True:
+                errors.append(f"source manifest {relative} must be marked provenanceOnly")
 
     zooms = manifest["availableZooms"]
     if not isinstance(zooms, list) or any(
