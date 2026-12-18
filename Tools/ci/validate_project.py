@@ -43,6 +43,7 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "LoadImage(bytes, true)",
             "ComputeSha256",
             "SetNaturalMask",
+            "SetNaturalMask(null)",
             "textureCache",
             "TrimCache",
             "HandleLowMemory",
