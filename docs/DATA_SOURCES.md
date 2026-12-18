@@ -115,12 +115,12 @@ The candidate source is the Global Forest Management Type Map at 10 m Resolution
 - Class 20 describes naturally regenerated forest with visible human activity. REGNARIS excludes it from the strict unmanaged forest mask.
 - Planted forests, plantations, rubber, oil palm, tree crops, agroforestry, and other tree cover are excluded.
 
-The files are 17.1 GB and 35.4 GB. They are source processing inputs only. They must not be copied to the Android package. The natural tile generator accepts the source with `--forest-management` and uses only class 11. The source is experimental and needs visual validation before a release.
+The 10 m regional files are separate products. They are not the source used by the current global pipeline. The current pipeline uses the global 100 m 2020 product documented below. All forest-management rasters are source processing inputs only. They must not be copied to the Android package. The natural tile generator accepts the global source with `--forest-management` and uses only class 11. The source is experimental and needs visual validation before a release.
 
 ## Hydrography source candidates
 
 - HydroRIVERS v1 is a global vector river network. Its stated coverage includes rivers with catchments of at least 10 km² or mean flow of at least 0.1 m³/s. It is free for commercial and non-commercial use under the HydroSHEDS license. Review and include the official license and attribution before distribution: https://www.hydrosheds.org/products/hydrorivers
-- HydroLAKES v1 provides global lake shoreline polygons for lakes of at least 10 ha. It is CC BY 4.0. It includes reservoirs, so reservoir features must be filtered out before the output is treated as natural water: https://www.hydrosheds.org/products/hydrolakes
+- HydroLAKES v1 provides global lake shoreline polygons for lakes of at least 10 ha. It is CC BY 4.0. It is not used by the current natural-only pipeline. Its `Lake_type=1` value is the default and can include unidentified small human-made reservoirs, so it cannot certify every included polygon as natural. See the official technical documentation: https://data.hydrosheds.org/file/technical-documentation/HydroLAKES_TechDoc_v10.pdf
 
 HydroRIVERS and HydroLAKES are source candidates only. Their geometry has not yet been converted to the REGNARIS natural-water mask. Reservoirs, dams, and other engineered water features must not be rendered.
 
