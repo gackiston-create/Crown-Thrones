@@ -35,7 +35,7 @@ namespace Regnaris.Bootstrap
             streaming.Configure(
                 hybridCamera,
                 runtimeTerrainMaterial,
-                2,
+                0,
                 0f,
                 0f);
 
