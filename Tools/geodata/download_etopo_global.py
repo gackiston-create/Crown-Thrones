@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Download the global NOAA ETOPO 2022 60-arc-second elevation GeoTIFF."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SOURCE_URL = (
+    "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/"
+    "60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif"
+)
+FILENAME = "ETOPO_2022_v1_60s_N90W180_surface.tif"
+ATTRIBUTION = (
+    "NOAA National Centers for Environmental Information (NCEI), "
+    "ETOPO 2022 60 Arc-Second Global Relief Model, DOI: 10.25921/fd45-gt74"
+)
+LICENSE = "CC0 1.0 Universal"
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def validate_geotiff(path: Path) -> dict:
+    try:
+        import rasterio
+    except ImportError as exc:
+        raise RuntimeError(
+            "Missing rasterio. Install Tools/geodata/requirements.txt."
+        ) from exc
+
+    with rasterio.open(path) as dataset:
+        if dataset.count < 1:
+            raise ValueError("ETOPO source has no elevation band.")
+        if dataset.crs is None or dataset.crs.to_epsg() != 4326:
+            raise ValueError("ETOPO source must use EPSG:4326.")
+        bounds = dataset.bounds
+        if (
+            bounds.left > -179.9
+            or bounds.bottom > -89.9
+            or bounds.right < 179.9
+            or bounds.top < 89.9
+        ):
+            raise ValueError("ETOPO source does not cover the full world.")
+        if dataset.width < 20000 or dataset.height < 10000:
+            raise ValueError("ETOPO source dimensions are below global 60s expectations.")
+        return {
+            "width": dataset.width,
+            "height": dataset.height,
+            "bounds": [bounds.left, bounds.bottom, bounds.right, bounds.top],
+            "crs": dataset.crs.to_string(),
+            "nodata": dataset.nodata,
+            "dtype": dataset.dtypes[0],
+        }
+
+
+def download_source(output_dir: Path, overwrite: bool = False) -> Path:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    destination = output_dir / FILENAME
+
+    if destination.exists() and not overwrite:
+        raster_info = validate_geotiff(destination)
+        digest = sha256_file(destination)
+    else:
+        temporary = destination.with_suffix(destination.suffix + ".part")
+        request = urllib.request.Request(
+            SOURCE_URL,
+            headers={"User-Agent": "REGNARIS-geodata-builder/1.0"},
+        )
+        digest = hashlib.sha256()
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                status = getattr(response, "status", 200)
+                if status != 200:
+                    raise RuntimeError(f"ETOPO server returned HTTP {status}.")
+                with temporary.open("wb") as stream:
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        stream.write(chunk)
+                        digest.update(chunk)
+                    stream.flush()
+            if temporary.stat().st_size < 100 * 1024 * 1024:
+                raise RuntimeError("ETOPO download is unexpectedly small.")
+            raster_info = validate_geotiff(temporary)
+            temporary.replace(destination)
+        except (OSError, urllib.error.URLError, RuntimeError, ValueError):
+            if temporary.exists():
+                temporary.unlink()
+            raise
+        digest = digest.hexdigest()
+
+    manifest = {
+        "dataset": "ETOPO 2022 60 Arc-Second Global Relief Model",
+        "datasetType": "DTM",
+        "coverage": "global",
+        "resolutionArcSeconds": 60,
+        "coordinateReferenceSystem": "EPSG:4326",
+        "verticalDatum": "EGM2008",
+        "contains": ["land topography", "ocean bathymetry"],
+        "sourceUrl": SOURCE_URL,
+        "sourceAttribution": ATTRIBUTION,
+        "sourceLicense": LICENSE,
+        "doi": "10.25921/fd45-gt74",
+        "sha256": digest,
+        "file": destination.name,
+        "raster": raster_info,
+    }
+    manifest_path = output_dir / "etopo-source-manifest.json"
+    temporary_manifest = manifest_path.with_suffix(".json.tmp")
+    temporary_manifest.write_text(
+        json.dumps(manifest, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    temporary_manifest.replace(manifest_path)
+    return destination
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, help="Directory for the global source GeoTIFF")
+    parser.add_argument("--overwrite", action="store_true")
+    return parser.parse_args()
+
+
+def main() -> int:
+    try:
+        source = download_source(Path(parse_args().output), parse_args().overwrite)
+    except Exception as exc:
+        print(f"ETOPO download failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"Global ETOPO source ready: {source}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
