@@ -85,7 +85,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "vegetation": "requires independent naturalness mask",
         "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
         "wetland": "requires independent natural wetland inventory",
-        "snowAndIce": "requires independent climate or observation mask",
+        "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
     }
     if not isinstance(policy, dict) or any(
         policy.get(key) != value for key, value in expected_policy.items()
