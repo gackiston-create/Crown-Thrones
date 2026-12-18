@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSET_ROOT = ROOT / "Assets" / "Regnaris"
+ASSET_ROOT = ROOT / "Assets"
 
 FORBIDDEN_NAME = re.compile(
     r"(?<![a-z])(?:"
