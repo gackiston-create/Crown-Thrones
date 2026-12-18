@@ -126,7 +126,22 @@ def rasterize_river_sources(
         ) from exc
 
     west, south, east, north = bounds
-    geometries = []
+    output = np.zeros(shape, dtype=np.uint8)
+    batch: list[tuple[dict, int]] = []
+
+    def flush_batch() -> None:
+        if not batch:
+            return
+        output[:] |= rasterize(
+            batch,
+            out_shape=shape,
+            transform=transform,
+            fill=0,
+            all_touched=True,
+            dtype="uint8",
+        )
+        batch.clear()
+
     for path in source_paths:
         with fiona.open(path) as collection:
             source_crs = collection.crs_wkt or collection.crs
@@ -152,19 +167,12 @@ def rasterize_river_sources(
                     geometry,
                     precision=-1,
                 )
-                geometries.append((projected, 1))
+                batch.append((projected, 1))
+                if len(batch) >= 8192:
+                    flush_batch()
 
-    if not geometries:
-        return np.zeros(shape, dtype=np.uint8)
-
-    return rasterize(
-        geometries,
-        out_shape=shape,
-        transform=transform,
-        fill=0,
-        all_touched=True,
-        dtype="uint8",
-    )
+    flush_batch()
+    return output
 
 
 def build_tiles(args: argparse.Namespace) -> Path:
@@ -184,6 +192,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
         raise ValueError("zoom range must satisfy 0 <= zoom_min <= zoom_max <= 14")
     if args.max_tiles < 1:
         raise ValueError("max-tiles must be positive")
+    if args.river_min_zoom < 0 or args.river_min_zoom > 14:
+        raise ValueError("river-min-zoom must be between 0 and 14")
 
     worldcover_paths = resolve_rasters(args.worldcover, "WorldCover", required=True)
     natural_paths = resolve_rasters(args.naturalness, "naturalness")
@@ -299,7 +309,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(hydro, np.uint8, 0) > 0
                             if hydro else np.zeros(shape, dtype=bool)
                         )
-                        if river_paths:
+                        if river_paths and zoom >= args.river_min_zoom:
                             river_mask = rasterize_river_sources(
                                 river_paths,
                                 (left, bottom, right, top),
@@ -393,6 +403,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "hydrography": [path.name for path in hydro_paths],
             "wetlands": [path.name for path in wetland_paths],
             "rivers": [path.name for path in river_paths],
+            "riverMinimumZoom": args.river_min_zoom,
             "snow": [path.name for path in snow_paths],
         },
         "tiles": records,
@@ -413,6 +424,8 @@ def parse_args() -> argparse.Namespace:
                         help="Independent natural vegetation mask GeoTIFF or directory")
     parser.add_argument("--forest-management", action="append", default=[],
                         help="Forest management type GeoTIFF; only class 11 is accepted as unmanaged forest")
+    parser.add_argument("--river-min-zoom", type=int, default=4,
+                        help="Minimum zoom level for vector river rasterization")
     parser.add_argument("--rivers", action="append", default=[],
                         help="HydroRIVERS vector dataset (Shapefile or GeoPackage); repeatable")
     parser.add_argument("--wetlands", action="append", default=[],
