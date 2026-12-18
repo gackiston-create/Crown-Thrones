@@ -40,7 +40,7 @@ class EtopoGlobalSourceTests(unittest.TestCase):
                 height=10800,
                 count=1,
                 dtype="float32",
-                crs="EPSG:4326",
+                crs="EPSG:4326+3855",
                 transform=from_origin(-180.0, 90.0, 1.0 / 60.0, 1.0 / 60.0),
                 nodata=-99999,
                 tiled=True,
@@ -64,7 +64,7 @@ class EtopoGlobalSourceTests(unittest.TestCase):
                 height=64,
                 count=1,
                 dtype="float32",
-                crs="EPSG:4326",
+                crs="EPSG:4326+3855",
                 transform=from_origin(0.0, 1.0, 1.0 / 60.0, 1.0 / 60.0),
             ):
                 pass
