@@ -61,7 +61,7 @@ python Tools/geodata/download_copernicus_tiles.py \
   --max-tiles 100
 ```
 
-Use `--resolution 30` for the public GLO-30 bucket. GLO-30 has some unreleased country tiles. GLO-90 is the global fallback. Both products are DSM data and can include buildings and vegetation.
+Use `--resolution 30` for the public GLO-30 bucket. GLO-30 has some unreleased country tiles. GLO-90 is the global fallback. Both products are DSM data and can include buildings and vegetation. The RGHT generator rejects a Copernicus source directory when its source manifest identifies the input as DSM. Do not relabel a DSM as DTM. Use a verified bare-earth DTM for terrain, or apply a documented ground-filtering process with independent validation before generation.
 
 The downloader writes `copernicus-source-manifest.json` with source paths and SHA-256 hashes. Keep this file with the source archive.
 
