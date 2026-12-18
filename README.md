@@ -63,6 +63,8 @@ The GitHub Actions workflow validates the project on pushes and pull requests. A
 
 For a Unity Personal license, add all three GitHub Actions secrets: `UNITY_LICENSE` (the contents of the `.ulf` file), `UNITY_EMAIL`, and `UNITY_PASSWORD`. Do not put these values in source files or commit them. The GameCI build and test jobs use all three values to activate Unity.
 
+A commit message containing `[license-check]` runs a non-build check for the three Unity Personal secrets. It does not run Unity tests or build an APK.
+
 Generated data and APK artifacts are retained for 30 days. A green Python validation job does not mean that Unity compiled the project or that an APK exists.
 
 ## Status

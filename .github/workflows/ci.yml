@@ -290,7 +290,11 @@ jobs:
 
   license-check:
     name: Check Unity license
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]'))
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       (contains(github.event.head_commit.message, '[build]') ||
+        contains(github.event.head_commit.message, '[license-check]')))
     runs-on: ubuntu-latest
     outputs:
       license_ready: ${{ steps.check.outputs.license_ready }}

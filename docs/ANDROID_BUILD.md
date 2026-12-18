@@ -8,6 +8,8 @@ A push commit whose message contains `[build]` runs project validation, both glo
 
 Other data triggers are available: `[natural]` rebuilds only the natural-world layers, while `[data]` rebuilds both terrain and natural-world datasets. You can also start the workflow manually and select `build_android`, `build_world_data`, or `build_natural_data`.
 
+A push commit with `[license-check]` runs only the Unity Personal secret-presence check. It does not run Unity tests or create an Android build.
+
 ## Required repository secrets
 
 The Unity jobs require these GitHub Actions secrets:
