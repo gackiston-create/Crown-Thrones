@@ -24,6 +24,7 @@ def map_worldcover_classes(
     naturalness_mask: NDArray[np.bool_] | None = None,
     forest_management_mask: NDArray[np.bool_] | None = None,
     hydrography_mask: NDArray[np.bool_] | None = None,
+    wetland_mask: NDArray[np.bool_] | None = None,
     climate_snow_mask: NDArray[np.bool_] | None = None,
 ) -> NDArray[np.uint8]:
     """Map WorldCover IDs to REGNARIS natural classes.
@@ -55,6 +56,7 @@ def map_worldcover_classes(
     natural = checked_mask(naturalness_mask, "naturalness_mask")
     unmanaged_forest = checked_mask(forest_management_mask, "forest_management_mask")
     hydro = checked_mask(hydrography_mask, "hydrography_mask")
+    wetlands = checked_mask(wetland_mask, "wetland_mask")
     snow = checked_mask(climate_snow_mask, "climate_snow_mask")
 
     output = np.zeros(values.shape, dtype=np.uint8)
@@ -72,7 +74,7 @@ def map_worldcover_classes(
     # These classes need independent context to avoid false natural features.
     output[(values == 70) & snow] = SNOW_ICE
     output[(values == 80) & hydro] = NATURAL_WATER
-    output[(values == 90) & hydro] = WETLAND
+    output[(values == 90) & wetlands] = WETLAND
 
     # Moss and lichen are natural vegetation classes in the source legend.
     output[values == 100] = MOSS_LICHEN
