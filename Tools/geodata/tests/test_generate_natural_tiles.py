@@ -105,7 +105,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
 
             from types import SimpleNamespace
             args = SimpleNamespace(
-                worldcover=[str(source_manifest)],
+                worldcover=[str(source)],
                 naturalness=[str(natural_mask)],
                 bare_ground_mask=[],
                 forest_management=[str(forest_management)],
