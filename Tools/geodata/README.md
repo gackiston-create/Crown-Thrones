@@ -104,3 +104,30 @@ python Tools/geodata/validate_manifest.py /path/to/regnaris-terrain/world-terrai
 ```
 
 Core coordinate helpers and manifest structure checks use only the Python standard library. The raster tiler requires rasterio and NumPy. The `--verify-files` option checks every tile's SHA-256, RGHT header, DEFLATE payload, and CRC32.
+
+
+## Generate natural land-cover tiles
+
+The natural land-cover pipeline creates transparent RGBA PNG tiles that use the same Web Mercator XYZ grid as terrain. It uses nearest-neighbour resampling only. Unknown classes, cropland, built-up areas, and classes without independent natural-feature evidence remain transparent.
+
+```bash
+python Tools/geodata/generate_natural_tiles.py \
+  --worldcover /path/to/esa-worldcover-tiles \
+  --forest-management /path/to/global-forest-management-2020.tif \
+  --naturalness /path/to/natural-shrub-grass-mask.tif \
+  --hydrography /path/to/natural-hydrography-mask.tif \
+  --snow-mask /path/to/snow-ice-observation-mask.tif \
+  --output /path/to/regnaris-natural-data \
+  --zoom-min 0 --zoom-max 6 --resolution 257
+```
+
+The mask inputs are optional, but the output stays transparent for the related classes when a mask is missing. The forest-management input uses only class 11 (unmanaged, naturally regenerating forest). Do not use class 20 or plantation classes as natural forest.
+
+Validate all output tiles:
+
+```bash
+python Tools/geodata/validate_natural_manifest.py \
+  /path/to/regnaris-natural-data/natural-landcover.json --verify-files
+```
+
+The generator and validator are covered by the Python test suite. Natural land-cover tiles are not included in the Android build yet. The runtime loader expects the validated output under `Assets/StreamingAssets/NaturalLandCover` or the matching persistent-data directory.
