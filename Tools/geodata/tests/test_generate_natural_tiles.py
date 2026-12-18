@@ -268,7 +268,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             output = root / "river-output"
             schema = {
                 "geometry": "LineString",
-                "properties": {"reach_id": "int"},
+                "properties": {"reach_id": "int", "ORD_STRA": "int"},
             }
             with fiona.open(
                 river_path,
@@ -282,7 +282,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
                         "type": "LineString",
                         "coordinates": [(-10.0, 0.0), (10.0, 0.0)],
                     },
-                    "properties": {"reach_id": 1},
+                    "properties": {"reach_id": 1, "ORD_STRA": 6},
                 })
 
             glwd_transform = from_bounds(-180, -85, 180, 85, 4, 4)
