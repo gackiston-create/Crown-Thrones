@@ -2,10 +2,9 @@ Shader "Regnaris/WorldTerrain"
 {
     Properties
     {
-        _LowColor ("Low Elevation", Color) = (0.16, 0.29, 0.18, 1)
+        _LowColor ("Low Elevation", Color) = (0.29, 0.28, 0.25, 1)
         _HighColor ("High Elevation", Color) = (0.48, 0.43, 0.32, 1)
         _RockColor ("Exposed Rock", Color) = (0.38, 0.36, 0.32, 1)
-        _SnowColor ("Summit Snow", Color) = (0.82, 0.85, 0.88, 1)
         _HeightScale ("Height Blend Scale", Float) = 0.00018
         _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.68
         _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.90
@@ -36,7 +35,6 @@ Shader "Regnaris/WorldTerrain"
                 half4 _LowColor;
                 half4 _HighColor;
                 half4 _RockColor;
-                half4 _SnowColor;
                 float _HeightScale;
                 float _RockSlopeStart;
                 float _RockSlopeEnd;
@@ -121,9 +119,7 @@ Shader "Regnaris/WorldTerrain"
                     max(_RockSlopeStart + 0.001, _RockSlopeEnd),
                     normalWS.y);
 
-                half snowByHeight = smoothstep(0.66h, 0.94h, input.heightBlend);
                 half3 terrainColor = lerp(lowToHigh, _RockColor.rgb, rockBySlope * 0.82h);
-                terrainColor = lerp(terrainColor, _SnowColor.rgb, snowByHeight);
 
                 float detailA = ValueNoise(input.positionWS * _DetailScale);
                 float detailB = ValueNoise(input.positionWS * (_DetailScale * 2.7));
