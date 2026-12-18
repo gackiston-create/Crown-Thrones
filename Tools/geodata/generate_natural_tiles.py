@@ -465,8 +465,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
     for path in river_paths:
         if not path.exists():
             raise FileNotFoundError(f"river vector source does not exist: {path}")
-    if not worldcover_paths and not river_paths:
-        raise ValueError("at least one WorldCover raster or HydroRIVERS vector source is required")
+    if not worldcover_paths and not river_paths and not glwd_paths:
+        raise ValueError("at least one WorldCover, GLWD, or HydroRIVERS source is required")
 
     # Build lazy VRT mosaics. This keeps thousands of global source tiles
     # from exhausting file handles or memory during a world build.
@@ -526,14 +526,20 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 if dataset.count < 1:
                     raise ValueError(f"raster has no bands: {dataset.name}")
 
-            # Use WorldCover extent when present. A river-only build uses the
-            # combined geographic bounds of the HydroRIVERS vector sources.
+            # Prefer the global land-cover extent, then GLWD, then vector bounds.
             from rasterio.warp import transform_bounds
             if worldcover:
                 projected = transform_bounds(
                     worldcover[0].crs,
                     "EPSG:3857",
                     *worldcover[0].bounds,
+                    densify_pts=41,
+                )
+            elif glwd:
+                projected = transform_bounds(
+                    glwd[0].crs,
+                    "EPSG:3857",
+                    *glwd[0].bounds,
                     densify_pts=41,
                 )
             else:
