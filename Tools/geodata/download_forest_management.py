@@ -112,6 +112,11 @@ def download_file(
     """Download with HTTP Range resume and verify the publisher's MD5."""
     temporary = destination.with_suffix(destination.suffix + ".part")
     last_error: Exception | None = None
+    host = urllib.parse.urlparse(url).netloc
+    print(
+        f"Starting forest-management transfer: {expected_size:,} bytes from {host}",
+        flush=True,
+    )
 
     for attempt in range(1, 9):
         offset = temporary.stat().st_size if temporary.is_file() else 0
@@ -137,6 +142,12 @@ def download_file(
                 if status is None:
                     status = response.getcode()
 
+                print(
+                    f"Forest source HTTP {status}; offset={offset:,}; "
+                    f"content-length={response.headers.get('Content-Length', 'unknown')}; "
+                    f"accept-ranges={response.headers.get('Accept-Ranges', 'unknown')}",
+                    flush=True,
+                )
                 if status not in (200, 206):
                     raise IOError(f"Zenodo returned HTTP {status}")
 
