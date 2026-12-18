@@ -21,7 +21,9 @@ python -m pip install -r Tools/geodata/requirements.txt
 ## Download the global ETOPO source
 
 The global base uses NOAA ETOPO 2022 at 60 arc-seconds. It includes land elevation
-and ocean bathymetry. It uses EGM2008 and CC0 1.0.
+and ocean bathymetry. It uses EGM2008 and CC0 1.0. This source provides elevation and
+bathymetry only. It does not provide forest, vegetation, snow-cover, wetland, or
+natural-biome classification. Those layers require separate natural-environment datasets.
 
 ```bash
 python Tools/geodata/download_etopo_global.py --output /tmp/etopo-source
