@@ -1,0 +1,372 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using Regnaris.Streaming;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace Regnaris.Terrain
+{
+    [Serializable]
+    public sealed class NaturalLandCoverManifest
+    {
+        public int schemaVersion;
+        public string datasetId;
+        public string coordinateReferenceSystem;
+        public string tileScheme;
+        public string tileFormat;
+        public int tileResolution;
+        public int[] availableZooms;
+        public NaturalLandCoverManifestTile[] tiles;
+    }
+
+    [Serializable]
+    public sealed class NaturalLandCoverManifestTile
+    {
+        public int z;
+        public int x;
+        public int y;
+        public string path;
+        public string checksum;
+        public int width;
+        public int height;
+    }
+
+    /// <summary>
+    /// Loads optional natural land-cover PNG tiles for the active terrain XYZ tiles.
+    /// The layer is independent of terrain and remains transparent when source
+    /// classes are excluded or when a naturalness mask is not available.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class NaturalLandCoverTileLoader : MonoBehaviour
+    {
+        [SerializeField] private string dataDirectoryName = "NaturalLandCover";
+        [SerializeField] private string manifestFileName = "natural-landcover.json";
+        [SerializeField] private TerrainTileStreamingController terrainStreamer;
+
+        private readonly Dictionary<TileKey, NaturalLandCoverManifestTile> records =
+            new Dictionary<TileKey, NaturalLandCoverManifestTile>();
+        private readonly Dictionary<TileKey, TerrainTileView> activeViews =
+            new Dictionary<TileKey, TerrainTileView>();
+        private readonly HashSet<TileKey> loading = new HashSet<TileKey>();
+        private bool subscribed;
+        private bool manifestLoaded;
+        private bool disposed;
+
+        public bool IsManifestLoaded => manifestLoaded;
+        public int AvailableTileCount => records.Count;
+
+        private void Awake()
+        {
+            if (terrainStreamer == null)
+                terrainStreamer = GetComponent<TerrainTileStreamingController>();
+            Subscribe();
+        }
+
+        public void Configure(TerrainTileStreamingController streamer)
+        {
+            terrainStreamer = streamer;
+            Subscribe();
+        }
+
+        private void Subscribe()
+        {
+            if (subscribed || terrainStreamer == null)
+                return;
+
+            terrainStreamer.TileActivated += HandleTileActivated;
+            terrainStreamer.TileDeactivated += HandleTileDeactivated;
+            subscribed = true;
+        }
+
+        private async void Start()
+        {
+            try
+            {
+                await LoadManifestAsync();
+                if (disposed || !manifestLoaded)
+                    return;
+
+                var activeKeys = new List<TileKey>(activeViews.Keys);
+                foreach (TileKey key in activeKeys)
+                    BeginLoad(key);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning(
+                    "REGNARIS: natural land-cover layer is unavailable. " +
+                    exception.Message,
+                    this);
+            }
+        }
+
+        public async Task LoadManifestAsync()
+        {
+            string persistentRoot = Path.Combine(
+                Application.persistentDataPath,
+                dataDirectoryName);
+            string persistentManifest = Path.Combine(
+                persistentRoot,
+                manifestFileName);
+
+            byte[] bytes;
+            if (File.Exists(persistentManifest))
+            {
+                bytes = await Task.Run(() => File.ReadAllBytes(persistentManifest));
+            }
+            else
+            {
+                string streamingManifest = Path.Combine(
+                    Application.streamingAssetsPath,
+                    dataDirectoryName,
+                    manifestFileName).Replace('\\', '/');
+                bytes = await ReadStreamingBytesAsync(streamingManifest);
+            }
+
+            if (disposed)
+                return;
+
+            string json = System.Text.Encoding.UTF8.GetString(bytes);
+            NaturalLandCoverManifest manifest =
+                JsonUtility.FromJson<NaturalLandCoverManifest>(json);
+            ValidateManifest(manifest);
+
+            records.Clear();
+            foreach (NaturalLandCoverManifestTile record in manifest.tiles)
+            {
+                var key = new TileKey(record.z, record.x, record.y);
+                if (records.ContainsKey(key))
+                    throw new InvalidDataException(
+                        "Duplicate natural land-cover tile: " + key);
+
+                ValidateTileRecord(record, key);
+                records.Add(key, record);
+            }
+
+            manifestLoaded = true;
+        }
+
+        private void HandleTileActivated(TileKey key, TerrainTileView view)
+        {
+            if (view == null)
+                return;
+
+            activeViews[key] = view;
+            if (manifestLoaded)
+                BeginLoad(key);
+        }
+
+        private void HandleTileDeactivated(TileKey key)
+        {
+            activeViews.Remove(key);
+        }
+
+        private async void BeginLoad(TileKey key)
+        {
+            if (disposed || !manifestLoaded || loading.Contains(key) ||
+                !records.TryGetValue(key, out NaturalLandCoverManifestTile record))
+                return;
+
+            loading.Add(key);
+            Texture2D texture = null;
+
+            try
+            {
+                byte[] bytes = await ReadTileBytesAsync(record.path);
+                if (disposed)
+                    return;
+
+                string checksum = ComputeSha256(bytes);
+                if (!string.Equals(
+                        checksum,
+                        record.checksum,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        "Natural land-cover SHA-256 mismatch for tile " + key);
+                }
+
+                texture = new Texture2D(
+                    2,
+                    2,
+                    TextureFormat.RGBA32,
+                    false,
+                    false)
+                {
+                    name = "REGNARIS Natural Mask " + key,
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                    anisoLevel = 0
+                };
+
+                if (!texture.LoadImage(bytes, false) ||
+                    texture.width != record.width ||
+                    texture.height != record.height)
+                {
+                    throw new InvalidDataException(
+                        "Natural land-cover PNG dimensions are invalid for tile " + key);
+                }
+
+                if (activeViews.TryGetValue(key, out TerrainTileView view) &&
+                    view != null &&
+                    view.gameObject.activeInHierarchy)
+                {
+                    view.SetNaturalMask(texture, true);
+                    texture = null;
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning(
+                    "REGNARIS: natural land-cover tile " + key +
+                    " could not be loaded. " + exception.Message,
+                    this);
+            }
+            finally
+            {
+                if (texture != null)
+                    DestroyObject(texture);
+                loading.Remove(key);
+            }
+        }
+
+        private async Task<byte[]> ReadTileBytesAsync(string relativePath)
+        {
+            ValidateRelativeTilePath(relativePath);
+
+            string persistentPath = Path.Combine(
+                Application.persistentDataPath,
+                dataDirectoryName,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(persistentPath))
+                return await Task.Run(() => File.ReadAllBytes(persistentPath));
+
+            string streamingPath = Path.Combine(
+                Application.streamingAssetsPath,
+                dataDirectoryName,
+                relativePath.Replace('/', Path.DirectorySeparatorChar))
+                .Replace('\\', '/');
+            return await ReadStreamingBytesAsync(streamingPath);
+        }
+
+        private static async Task<byte[]> ReadStreamingBytesAsync(string path)
+        {
+            using (UnityWebRequest request = UnityWebRequest.Get(path))
+            {
+                var completion = new TaskCompletionSource<bool>();
+                UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+                operation.completed += _ => completion.TrySetResult(true);
+                await completion.Task;
+
+                if (request.result != UnityWebRequest.Result.Success)
+                    throw new IOException(
+                        "Could not read natural land-cover asset: " + request.error);
+
+                return request.downloadHandler.data;
+            }
+        }
+
+        private static void ValidateManifest(NaturalLandCoverManifest manifest)
+        {
+            if (manifest == null ||
+                manifest.schemaVersion != 1 ||
+                string.IsNullOrWhiteSpace(manifest.datasetId) ||
+                manifest.coordinateReferenceSystem != "EPSG:3857" ||
+                manifest.tileScheme != "XYZ" ||
+                manifest.tileFormat != "PNG RGBA" ||
+                manifest.tileResolution < 17 ||
+                manifest.tileResolution > 513 ||
+                ((manifest.tileResolution - 1) & (manifest.tileResolution - 2)) != 0 ||
+                manifest.availableZooms == null ||
+                manifest.tiles == null)
+            {
+                throw new InvalidDataException(
+                    "Natural land-cover manifest metadata is not supported.");
+            }
+
+            var zooms = new HashSet<int>();
+            foreach (int zoom in manifest.availableZooms)
+            {
+                if (zoom < 0 || zoom > 30 || !zooms.Add(zoom))
+                    throw new InvalidDataException(
+                        "Natural land-cover manifest has an invalid zoom level.");
+            }
+        }
+
+        private static void ValidateTileRecord(
+            NaturalLandCoverManifestTile record,
+            TileKey key)
+        {
+            if (record.width < 1 || record.height < 1 ||
+                record.width > 513 || record.height > 513)
+                throw new InvalidDataException(
+                    "Natural land-cover tile dimensions are invalid: " + key);
+
+            string expected = "tiles/" + key.Zoom + "/" + key.X + "/" + key.Y + ".png";
+            if (!string.Equals(record.path, expected, StringComparison.Ordinal))
+                throw new InvalidDataException(
+                    "Natural land-cover path does not match XYZ identity: " + key);
+
+            if (string.IsNullOrWhiteSpace(record.checksum) ||
+                record.checksum.Length != 64)
+                throw new InvalidDataException(
+                    "Natural land-cover checksum is invalid: " + key);
+
+            foreach (char character in record.checksum)
+            {
+                if (!Uri.IsHexDigit(character))
+                    throw new InvalidDataException(
+                        "Natural land-cover checksum is invalid: " + key);
+            }
+        }
+
+        private static void ValidateRelativeTilePath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path))
+                throw new InvalidDataException("Natural land-cover path must be relative.");
+
+            string[] segments = path.Replace('\\', '/').Split('/');
+            foreach (string segment in segments)
+            {
+                if (segment.Length == 0 || segment == "." || segment == "..")
+                    throw new InvalidDataException(
+                        "Natural land-cover path contains an invalid segment.");
+            }
+        }
+
+        private static string ComputeSha256(byte[] bytes)
+        {
+            using (SHA256 algorithm = SHA256.Create())
+            {
+                byte[] digest = algorithm.ComputeHash(bytes);
+                return BitConverter.ToString(digest)
+                    .Replace("-", string.Empty)
+                    .ToLowerInvariant();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            disposed = true;
+            if (subscribed && terrainStreamer != null)
+            {
+                terrainStreamer.TileActivated -= HandleTileActivated;
+                terrainStreamer.TileDeactivated -= HandleTileDeactivated;
+            }
+
+            activeViews.Clear();
+            records.Clear();
+            loading.Clear();
+        }
+
+        private static void DestroyObject(UnityEngine.Object value)
+        {
+            if (Application.isPlaying)
+                Destroy(value);
+            else
+                DestroyImmediate(value);
+        }
+    }
+}
