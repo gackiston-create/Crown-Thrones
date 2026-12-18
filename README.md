@@ -65,3 +65,7 @@ To enable Unity jobs, add a valid Unity license to the repository Actions secret
 
 ## Status
 Active development. This is the initial project foundation, not a feature-complete map or APK.
+
+## Data attribution
+
+The app package includes `Assets/StreamingAssets/CREDITS.txt`. It lists the data sources, licenses, required attribution, and the changes made for REGNARIS. The generated natural-world manifest also preserves source manifests and checksums.
