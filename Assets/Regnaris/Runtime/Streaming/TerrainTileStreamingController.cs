@@ -139,6 +139,9 @@ namespace Regnaris.Terrain
         private int manifestResolution;
         private int activeZoom = -1;
 
+        public event Action<TileKey, TerrainTileView> TileActivated;
+        public event Action<TileKey> TileDeactivated;
+
         public bool IsManifestLoaded => manifestLoaded;
         public int ResidentTileCount => residentTiles.Count;
         public int PendingReadCount => readTasks.Count;
@@ -578,12 +581,13 @@ namespace Regnaris.Terrain
             }
             stagedTiles.Clear();
 
-            foreach (GameObject tileObject in residentTiles.Values)
+            foreach (KeyValuePair<TileKey, GameObject> pair in residentTiles)
             {
-                if (tileObject != null)
+                if (pair.Value != null)
                 {
-                    tileObject.SetActive(false);
-                    Destroy(tileObject);
+                    TileDeactivated?.Invoke(pair.Key);
+                    pair.Value.SetActive(false);
+                    Destroy(pair.Value);
                 }
             }
             residentTiles.Clear();
@@ -954,6 +958,9 @@ namespace Regnaris.Terrain
                 {
                     tileObject.SetActive(true);
                     residentTiles[key] = tileObject;
+                    TileActivated?.Invoke(
+                        key,
+                        tileObject.GetComponent<TerrainTileView>());
                 }
                 else if (tileObject != null)
                 {
@@ -971,6 +978,7 @@ namespace Regnaris.Terrain
             foreach (TileKey key in removeKeys)
             {
                 GameObject tileObject = residentTiles[key];
+                TileDeactivated?.Invoke(key);
                 if (tileObject != null)
                 {
                     tileObject.SetActive(false);
