@@ -25,7 +25,7 @@ WorldCover class values are categorical identifiers. Do not interpolate them as 
 
 | Value | Source class | REGNARIS policy |
 |---:|---|---|
-| 10 | Tree cover | Render only where the Global Forest Management Type Map marks unmanaged naturally regenerating forest (class 11). |
+| 10 | Tree cover | Render only where the Global Forest Management Type Map marks unmanaged naturally regenerating forest (class 11) and GHM v3 reports an all-threats score of exactly 0.0. |
 | 20 | Shrubland | Keep transparent until an independent naturalness mask is available. |
 | 30 | Grassland | Keep transparent until an independent naturalness mask is available. |
 | 40 | Cropland | Exclude. Never render cultivated fields or crop patterns. |
@@ -55,7 +55,7 @@ The Python preparation module is `Tools/geodata/regnaris_geodata/natural_landcov
 | 9 | Moss / lichen |
 | 10 | Tundra |
 
-The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. WorldCover class 70 is observed snow/ice; an optional climate mask can filter it, and elevation alone must never create snow. Moss and lichen become tundra only when the independent Köppen-Geiger raster reports polar tundra (ET, class 30) or frost (EF, class 31). It always blocks cropland and built-up classes. Unit tests cover these rules. The downloader, tile generator, manifest validator, and Unity runtime loader are implemented. The full global output still requires a successful data build and Unity render validation.
+The mapping function blocks tree cover unless both an unmanaged forest mask (forest-management class 11) and a zero-human-modification mask (GHM v3 score exactly 0.0) are supplied. It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. WorldCover class 70 is observed snow/ice; an optional climate mask can filter it, and elevation alone must never create snow. Moss and lichen become tundra only when the independent Köppen-Geiger raster reports polar tundra (ET, class 30) or frost (EF, class 31). It always blocks cropland and built-up classes. Unit tests cover these rules. The downloader, tile generator, manifest validator, and Unity runtime loader are implemented. The full global output still requires a successful data build and Unity render validation.
 
 ## Strict content rules
 
@@ -134,7 +134,7 @@ Every generated natural dataset copies its source manifests into `source-manifes
 
 ## Natural forest evidence
 
-The generator accepts only ESA WorldCover tree-cover pixels (class 10) that overlap class 11 in the Global Forest Management Type Map at 100 m for 2020. Class 11 means naturally regenerating forest without visible signs of management, including primary forest. All managed, planted, plantation, rubber, oil-palm, tree-crop, agroforestry, and other-tree classes are excluded. The source is experimental and licensed CC BY 4.0. Its source manifest and checksum are preserved in each generated natural-world artifact. The 2.1 GB source raster is not packaged with the game.
+The generator accepts only ESA WorldCover tree-cover pixels (class 10) that overlap class 11 in the Global Forest Management Type Map at 100 m for 2020 and have a GHM v3 all-threats score of exactly 0.0. Class 11 means naturally regenerating forest without visible signs of management, including primary forest. All managed, planted, plantation, rubber, oil-palm, tree-crop, agroforestry, and other-tree classes are excluded. The source is experimental and licensed CC BY 4.0. Its source manifest and checksum are preserved in each generated natural-world artifact. The 2.1 GB source raster is not packaged with the game.
 
 ## GLWD v2 natural water and wetland layer
 
