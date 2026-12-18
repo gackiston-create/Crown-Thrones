@@ -31,7 +31,7 @@ WorldCover class values are categorical identifiers. Do not interpolate them as 
 | 40 | Cropland | Exclude. Never render cultivated fields or crop patterns. |
 | 50 | Built-up | Exclude. Never render buildings or settlements. |
 | 60 | Bare / sparse vegetation | Natural bare-ground candidate. Use with terrain and geology checks. |
-| 70 | Snow and ice | Snow/ice candidate. Combine with climate and independent snow/ice data. |
+| 70 | Snow and ice | Observed snow/ice. It may include seasonal snow; optional climate data can filter it. |
 | 80 | Permanent water bodies | Do not accept as natural water by itself. A source class can include engineered reservoirs. Require a natural hydrography mask. |
 | 90 | Herbaceous wetland | Wetland candidate. Validate with an independent wetland or hydrography source. |
 | 95 | Mangroves | Natural mangrove candidate. Keep the coastal and tidal context. |
@@ -63,7 +63,7 @@ The mapping function blocks tree cover unless an unmanaged forest mask is suppli
 - Tree cover does not prove that a forest is natural. Plantations must not be silently presented as natural forest.
 - A land-cover class is not a complete biome model. Climate, elevation, moisture, and regional ecology must inform the final biome mapping.
 - Permanent water is not accepted as a natural lake or river until it is checked against natural hydrography.
-- Snow and ice must use observation and climate context. Elevation alone is not sufficient.
+- WorldCover class 70 is an observed snow/ice class from 2021. It can include seasonal snow. An optional climate mask can filter it. Elevation alone must never create snow.
 - WorldCover 2021 does not provide complete coverage of Antarctica and is limited in the far north. Preserve those coverage gaps as NoData.
 - Keep source year, product version, license, attribution, CRS, tile identity, checksums, class mapping, resampling method, and NoData policy in every derived dataset manifest.
 
@@ -98,7 +98,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257
 ```
 
-All input masks are optional at the command level, but their absence is conservative: the corresponding vegetation, bare-ground, water, wetland, or snow classes remain transparent. The tool does not guess a mask. Cropland, built-up, unknown, and unverified classes remain transparent.
+All input masks are optional at the command level, but their absence is conservative: the corresponding vegetation, bare-ground, water, and wetland classes remain transparent. Observed WorldCover snow/ice remains available unless a climate mask filters it. The tool does not guess a mask. Cropland, built-up, unknown, and unverified classes remain transparent.
 
 Output uses PNG RGBA tiles with the same Web Mercator XYZ bounds as terrain. Alpha zero means NoData or excluded. Class colours and source attribution are recorded in the manifest. Categorical data uses nearest-neighbour reprojection only. Every tile has a SHA-256 checksum and class counts.
 
