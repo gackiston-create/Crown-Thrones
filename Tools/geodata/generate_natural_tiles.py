@@ -434,11 +434,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "wetlands": wetland_paths,
         "snow": snow_paths,
     }
-    vrt_paths = {
-        name: build_mosaic_vrt(paths, vrt_directory / f"{name}.vrt")
-        for name, paths in source_paths_by_name.items()
-        if paths
-    }
+    vrt_paths = {}
 
     # The masks are explicit inputs. Without them, the mapper keeps vegetation,
     # water, wetland, and snow transparent rather than inventing natural features.
@@ -456,6 +452,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
             CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.TIF",
             GDAL_CACHEMAX=512,
         ):
+            vrt_paths = {
+                name: build_mosaic_vrt(paths, vrt_directory / f"{name}.vrt")
+                for name, paths in source_paths_by_name.items()
+                if paths
+            }
             sources = {
                 name: rasterio.open(path)
                 for name, path in vrt_paths.items()
