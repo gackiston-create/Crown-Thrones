@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
 
-from download_glwd import extract_main_class, select_combined_geotiff_file  # noqa: E402
+from download_glwd import CLASS_POLICY, extract_main_class, select_combined_geotiff_file  # noqa: E402
 
 
 class GLWDDownloadTests(unittest.TestCase):
@@ -25,6 +25,10 @@ class GLWDDownloadTests(unittest.TestCase):
         }
         selected = select_combined_geotiff_file(article)
         self.assertEqual(selected["name"], "GLWD_v2_0_combined_classes_tif.zip")
+
+    def test_uncertain_salt_pan_class_is_excluded(self) -> None:
+        self.assertIn("excluded", CLASS_POLICY["32"])
+        self.assertIn("natural wetland", CLASS_POLICY["29-31"])
 
     def test_extracts_only_main_class_raster(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
