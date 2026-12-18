@@ -38,9 +38,12 @@ def select_file(record: dict[str, object]) -> dict[str, object]:
     links = selected.get("links")
     if not isinstance(links, dict):
         raise RuntimeError("Zenodo file record has no links")
-    content_url = links.get("content")
+    content_url = links.get("content") or links.get("download")
     if not isinstance(content_url, str) or not content_url.startswith("https://"):
-        raise RuntimeError("Zenodo file has no HTTPS content URL")
+        content_url = (
+            f"https://zenodo.org/records/{RECORD_ID}/files/"
+            f"{FILE_NAME}?download=1"
+        )
     size = selected.get("size")
     checksum = selected.get("checksum")
     if not isinstance(size, int) or size <= 0:
