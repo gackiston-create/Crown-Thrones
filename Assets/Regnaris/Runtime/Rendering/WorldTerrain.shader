@@ -12,6 +12,7 @@ Shader "Regnaris/WorldTerrain"
         _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.055
         _NaturalMask ("Natural Land Cover", 2D) = "black" {}
         _NaturalMaskEnabled ("Natural Land Cover Enabled", Float) = 0
+        _NaturalMaskStrength ("Natural Land Cover Blend", Range(0, 1)) = 0.58
     }
 
     SubShader
@@ -43,6 +44,7 @@ Shader "Regnaris/WorldTerrain"
                 float _DetailScale;
                 float _DetailStrength;
                 float _NaturalMaskEnabled;
+                float _NaturalMaskStrength;
             CBUFFER_END
 
             TEXTURE2D(_NaturalMask);
@@ -139,7 +141,7 @@ Shader "Regnaris/WorldTerrain"
                 terrainColor = lerp(
                     terrainColor,
                     naturalMask.rgb,
-                    saturate(naturalMask.a * _NaturalMaskEnabled));
+                    saturate(naturalMask.a * _NaturalMaskEnabled * _NaturalMaskStrength));
 
                 half3 ambient = SampleSH(normalWS);
                 half directLighting = 0.20h + ndotl * mainLight.shadowAttenuation * 0.80h;
