@@ -33,8 +33,8 @@ def parse_tile_bounds(folder: str) -> tuple[float, float, float, float] | None:
 
     latitude = int(match.group("lat"))
     longitude = int(match.group("lon"))
-    south = latitude if match.group("lat_hemi") == "N" else -latitude - 1
-    west = longitude if match.group("lon_hemi") == "E" else -longitude - 1
+    south = latitude if match.group("lat_hemi") == "N" else -latitude
+    west = longitude if match.group("lon_hemi") == "E" else -longitude
     return float(west), float(south), float(west + 1), float(south + 1)
 
 
