@@ -58,6 +58,8 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "TileDeactivated?.Invoke",
             "Shader.SetGlobalVector(",
             "_RegnarisWorldOrigin",
+            "prioritizedDesiredTiles.RemoveRange(maxResidentTiles, overflow)",
+            "desiredTiles.Remove(prioritizedDesiredTiles[index])",
         ),
         "Assets/Regnaris/Runtime/Terrain/TerrainTileView.cs": (
             "MaterialPropertyBlock",
