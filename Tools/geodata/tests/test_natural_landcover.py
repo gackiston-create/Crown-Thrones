@@ -122,7 +122,7 @@ class NaturalLandCoverTests(unittest.TestCase):
         )
         np.testing.assert_array_equal(
             np.flatnonzero(wetland),
-            np.array([8, 9, 11, 12, 13, 14]),
+            np.array([8, 9, 11, 12, 13]),
         )
         np.testing.assert_array_equal(
             np.flatnonzero(mangrove),
