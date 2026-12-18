@@ -79,6 +79,7 @@ class GenerateTilesTests(unittest.TestCase):
             self.assertEqual(len(manifest["sourceDatasets"]), 2)
             self.assertEqual(validate(manifest_path), [])
 
+            decoded_tiles = {}
             for record in manifest["tiles"]:
                 tile_path = output_path / record["path"]
                 self.assertTrue(tile_path.is_file())
@@ -97,11 +98,18 @@ class GenerateTilesTests(unittest.TestCase):
                 self.assertEqual(zlib.crc32(payload) & 0xFFFFFFFF, crc)
 
                 samples = np.frombuffer(payload, dtype="<f4")
+                decoded_tiles[(record["z"], record["x"], record["y"])] = samples.reshape(height, width)
                 finite = samples[np.isfinite(samples)]
                 self.assertGreater(finite.size, 0)
                 self.assertAlmostEqual(float(finite.min()), minimum, places=3)
                 self.assertAlmostEqual(float(finite.max()), maximum, places=3)
                 self.assertEqual(len(record["checksum"]), 64)
+
+            west = decoded_tiles[(1, 0, 0)]
+            east = decoded_tiles[(1, 1, 0)]
+            np.testing.assert_allclose(
+                west[:, -1], east[:, 0], rtol=0.0, atol=1e-3, equal_nan=True
+            )
 
 
 if __name__ == "__main__":
