@@ -49,7 +49,7 @@ class EtopoGlobalSourceTests(unittest.TestCase):
                 pass
 
             metadata = validate_geotiff(path)
-            self.assertEqual(metadata["crs"], "EPSG:4326")
+            self.assertEqual(metadata["crs"], "EPSG:9518")
             self.assertEqual(metadata["width"], 21600)
             self.assertEqual(metadata["height"], 10800)
 
