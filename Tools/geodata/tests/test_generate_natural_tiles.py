@@ -165,7 +165,6 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 hydrography=[],
                 wetlands=[],
                 snow_mask=[],
-            glwd=[],
                 glwd=[],
                 rivers=[],
                 river_min_zoom=4,
