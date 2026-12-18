@@ -231,7 +231,6 @@ class NaturalTileGenerationTests(unittest.TestCase):
             args = SimpleNamespace(
                 worldcover=[],
                 naturalness=[],
-            bare_ground_mask=[],
                 bare_ground_mask=[],
                 forest_management=[],
                 hydrography=[],
