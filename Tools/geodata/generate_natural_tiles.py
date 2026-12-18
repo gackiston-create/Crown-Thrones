@@ -36,9 +36,11 @@ from regnaris_geodata.natural_landcover import (
     NATURAL_WATER,
     SHRUBLAND,
     SNOW_ICE,
+    TUNDRA,
     WETLAND,
     map_worldcover_classes,
     map_glwd_classes,
+    map_tundra_mask,
     filter_river_mask_for_natural_water,
 )
 
@@ -52,6 +54,7 @@ CLASS_COLORS: dict[int, tuple[int, int, int, int]] = {
     int(WETLAND): (83, 129, 111, 255),
     int(MANGROVE): (47, 105, 83, 255),
     int(MOSS_LICHEN): (112, 132, 91, 255),
+    int(TUNDRA): (151, 158, 151, 255),
 }
 
 
@@ -488,6 +491,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     wetland_paths = resolve_rasters(args.wetlands, "wetlands")
     snow_paths = resolve_rasters(args.snow_mask, "snow mask")
     glwd_paths = resolve_rasters(args.glwd, "GLWD")
+    climate_paths = resolve_rasters(args.climate, "Köppen-Geiger climate")
     river_paths = [Path(value).resolve() for value in args.rivers]
     for path in river_paths:
         if not path.exists():
@@ -512,6 +516,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "wetlands": wetland_paths,
         "snow": snow_paths,
         "glwd": glwd_paths,
+        "climate": climate_paths,
     }
     vrt_paths = {}
 
@@ -551,6 +556,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             wetlands = [sources["wetlands"]] if "wetlands" in sources else []
             snow = [sources["snow"]] if "snow" in sources else []
             glwd = [sources["glwd"]] if "glwd" in sources else []
+            climate = [sources["climate"]] if "climate" in sources else []
 
             for dataset in sources.values():
                 if dataset.crs is None:
@@ -640,6 +646,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 "wetlands": args.wetlands,
                 "snow": args.snow_mask,
                 "glwd": args.glwd,
+                "climate": args.climate,
             }
             for label, values in manifest_inputs.items():
                 for value in values:
@@ -711,6 +718,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         has_permanent_water = bool(np.any(source_classes == 80))
                         has_wetlands = bool(np.any(source_classes == 90))
                         has_snow_ice = bool(np.any(source_classes == 70))
+                        has_moss_lichen = bool(np.any(source_classes == 100))
 
                         natural_mask = (
                             warp_group(natural, np.uint8, 0) > 0
@@ -755,6 +763,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         glwd_classes = (
                             warp_group(glwd, np.uint8, 0) if glwd else None
                         )
+                        climate_classes = (
+                            warp_group(climate, np.uint8, 0)
+                            if climate and has_moss_lichen else None
+                        )
 
                         classes = map_worldcover_classes(
                             source_classes,
@@ -771,6 +783,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
                         if river_mask.any():
                             classes[river_mask] = NATURAL_WATER
+                        tundra_mask = map_tundra_mask(
+                            source_classes,
+                            climate_classes,
+                        )
+                        classes[tundra_mask] = TUNDRA
                         if glwd_classes is not None:
                             water_classes, wetland_classes, mangrove_classes = (
                                 map_glwd_classes(glwd_classes)
@@ -866,6 +883,20 @@ def build_tiles(args: argparse.Namespace) -> Path:
         )
         source_years["glwd"] = 2020
 
+    if climate_paths:
+        source_datasets.append("Köppen-Geiger climate classification 1991-2020 at 1 km")
+        source_dois.append("10.1038/s41597-023-02549-6")
+        source_licenses.append("CC BY 4.0 (Köppen-Geiger climate classification)")
+        source_license_urls.append("https://creativecommons.org/licenses/by/4.0/")
+        source_attributions.append(
+            "Beck, H.E., McVicar, T.R., Vergopolan, N., Berg, A., Lutsko, N.J., "
+            "Dufour, A., Zeng, Z., Jiang, X., van Dijk, A.I.J.M., and Miralles, D.G. "
+            "(2023). High-resolution (1 km) Köppen-Geiger maps for 1901-2099 based on "
+            "constrained CMIP6 projections. Scientific Data, 10, 724. "
+            "https://doi.org/10.1038/s41597-023-02549-6"
+        )
+        source_years["climate"] = 2020
+
     if river_paths:
         source_datasets.append("HydroRIVERS v1.0")
         source_dois.append("10.1002/hyp.9740")
@@ -919,6 +950,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "riverDetail": "HydroRIVERS ORD_STRA >= 6 at zoom 4, >= 5 at zoom 5, and >= 4 at zoom 6",
             "wetlands": "GLWD classes 8-27 and 29-31 accepted; salt pans (32) and rice paddies (33) excluded",
             "mangroves": "GLWD class 28 accepted as natural mangrove",
+            "tundra": "WorldCover moss/lichen class 100 is mapped to tundra only with Köppen-Geiger polar classes ET (30) or EF (31)",
         },
         "sourceManifests": source_manifests,
         "maskSources": {
@@ -932,6 +964,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "riverMinimumZoom": args.river_min_zoom,
             "snow": [source_display_name(path) for path in snow_paths],
             "glwd": [source_display_name(path) for path in glwd_paths],
+            "climate": [source_display_name(path) for path in climate_paths],
         },
         "tiles": records,
     }
@@ -963,6 +996,8 @@ def parse_args() -> argparse.Namespace:
                         help="Natural inland water/wetland mask GeoTIFF or directory")
     parser.add_argument("--glwd", action="append", default=[],
                         help="GLWD v2 main-class raster or source manifest")
+    parser.add_argument("--climate", action="append", default=[],
+                        help="Köppen-Geiger categorical climate raster or COG URL")
     parser.add_argument("--snow-mask", action="append", default=[],
                         help="Snow/ice observation or climate mask GeoTIFF or directory")
     parser.add_argument("--output", required=True)
