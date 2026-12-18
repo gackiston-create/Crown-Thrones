@@ -81,3 +81,25 @@ The initial package target is a one-byte class index per sample, with a document
 7. validate class values, NoData coverage, tile-edge agreement, and package size.
 
 Do not mark vegetation or biome rendering complete until a derived dataset has passed these checks and has been visually tested in Unity.
+
+## Implemented tile-generation pipeline
+
+The first production preparation stage is implemented in `Tools/geodata/generate_natural_tiles.py`.
+
+Example:
+
+```bash
+python Tools/geodata/generate_natural_tiles.py \
+  --worldcover /data/worldcover-tiles \
+  --naturalness /data/natural-vegetation-mask \
+  --hydrography /data/natural-water-mask \
+  --snow-mask /data/snow-ice-mask \
+  --output BuildData/NaturalLandCover \
+  --zoom-min 0 --zoom-max 6 --resolution 257
+```
+
+All input masks are optional at the command level, but their absence is conservative: the corresponding vegetation, water, wetland, or snow classes remain transparent. The tool does not guess a mask. Cropland, built-up, unknown, and unverified classes remain transparent.
+
+Output uses PNG RGBA tiles with the same Web Mercator XYZ bounds as terrain. Alpha zero means NoData or excluded. Class colours and source attribution are recorded in the manifest. Categorical data uses nearest-neighbour reprojection only. Every tile has a SHA-256 checksum and class counts.
+
+This pipeline creates the data-preparation output. It does not yet mean that land cover is downloaded, generated, included in the Android package, or rendered by Unity. The next runtime integration stage must load and validate the PNG manifest and bind each tile texture to its matching terrain tile without creating seams or per-frame allocations.
