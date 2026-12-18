@@ -46,7 +46,7 @@ jobs:
 
   license-check:
     name: Check Unity license
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]'))
     runs-on: ubuntu-latest
     outputs:
       license_ready: ${{ steps.check.outputs.license_ready }}
@@ -69,7 +69,7 @@ jobs:
   unity-editmode:
     name: Unity EditMode tests
     needs: license-check
-    if: github.event_name == 'workflow_dispatch' && needs.license-check.outputs.license_ready == 'true'
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]'))) && needs.license-check.outputs.license_ready == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
@@ -98,7 +98,7 @@ jobs:
   android-development-build:
     name: Android Development APK
     needs: [license-check, unity-editmode]
-    if: github.event_name == 'workflow_dispatch' && inputs.build_android && needs.license-check.outputs.license_ready == 'true'
+    if: needs.license-check.outputs.license_ready == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.build_android) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]')))
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
