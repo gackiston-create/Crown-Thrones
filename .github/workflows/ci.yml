@@ -203,6 +203,15 @@ jobs:
           targetPlatform: Android
           buildMethod: Regnaris.Editor.CiBuild.BuildAndroid
           androidAppBundle: false
+      - name: Enforce final APK size limit
+        run: |
+          set -euo pipefail
+          size=$(stat -c%s Builds/Android/REGNARIS-development.apk)
+          echo "APK size: ${size} bytes"
+          test "${size}" -le 2000000000 || {
+            echo "::error::APK exceeds the 2 GB release limit."
+            exit 1
+          }
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
