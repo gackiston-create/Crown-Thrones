@@ -60,6 +60,31 @@ The map uses modified and filtered versions of the following datasets.
    Changes: filtered by stream order and masked over reservoirs, uncertain
    waterbodies, salt pans, and rice paddies.
 
+6. Human modification screening
+   Theobald, D.M., Oakleaf, J.R., Moncrieff, G., Voigt, M., Kiesecker, J.,
+   and Kennedy, C.M. (2025).
+   Global extent and change in human modification of terrestrial ecosystems
+   from 1990 to 2022. Scientific Data, 12, 489.
+   Dataset DOI: 10.5281/zenodo.14502573
+   Paper DOI: 10.1038/s41597-025-04892-2
+   License: CC BY 4.0.
+   https://creativecommons.org/licenses/by/4.0/
+   Changes: the all-threats score is used only as a conservative screen.
+   A score of exactly 0.0 is accepted as no detected human modification.
+   NoData is unknown and is never treated as natural.
+
+7. Climate classification
+   Beck, H.E., McVicar, T.R., Vergopolan, N., Berg, A., Lutsko, N.J.,
+   Dufour, A., Zeng, Z., Jiang, X., van Dijk, A.I.J.M., and Miralles, D.G.
+   (2023). High-resolution (1 km) Köppen-Geiger maps for 1901-2099 based
+   on constrained CMIP6 projections. Scientific Data, 10, 724.
+   DOI: 10.1038/s41597-023-02549-6
+   License: CC BY 4.0.
+   https://creativecommons.org/licenses/by/4.0/
+   Changes: used with observed WorldCover moss/lichen and bare-ground
+   classes to identify polar tundra and arid desert only where the human
+   modification screen also reports exactly 0.0.
+
 Only the listed natural classes and terrain data are used. Human-made map
 objects, settlements, roads, political borders, and place labels are not
 included in REGNARIS.
