@@ -13,7 +13,7 @@ FORBIDDEN_NAME = re.compile(
     r"(?<![a-z])(?:"
     r"cities|city|towns?|villages?|settlements?|hamlets?|buildings?|houses?|"
     r"roads?|highways?|streets?|railways?|railroads?|bridges?|ports?|harbou?rs?|"
-    r"airports?|runways?|farms?|plantations?|croplands?|fields?|factory|factories|"
+    r"airports?|runways?|farms?|plantations?|croplands?|crop[ _-]?fields?|farm[ _-]?fields?|factory|factories|"
     r"industrials?|mines?|quarries?|dams?|canals?|reservoirs?|"
     r"power[ _-]?lines?|power[ _-]?plants?|irrigation|pipelines?|substations?|"
     r"orchards?|pastures?|ranches?|grazing|wind[ _-]?farms?|solar[ _-]?farms?|"
