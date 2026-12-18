@@ -147,3 +147,17 @@ python Tools/geodata/download_worldcover_tiles.py \
 The bounding box order is west, south, east, north. Omit `--bbox` to select all source tiles. The downloader lists the public S3 bucket, filters tile footprints, checks file sizes, downloads in parallel, computes SHA-256, and writes `worldcover-source-manifest.json`. The full collection is about 117 GB. Do not download the full collection to a small runner disk without a storage and processing plan.
 
 Generate the natural land-cover pyramid from the downloaded directory with `generate_natural_tiles.py`. Source data attribution and CC BY 4.0 terms must remain in the derived manifest and distributed credits.
+
+
+### Download and rasterize HydroRIVERS
+
+Download the official global HydroRIVERS v1 Shapefile:
+
+```bash
+python Tools/geodata/download_hydrorivers.py \
+  --output BuildData/HydroRIVERS
+```
+
+The downloader checks the archive size and SHA-256, tests the ZIP, extracts only the Shapefile components, rejects unsafe archive paths, and records source metadata.
+
+Pass the extracted `.shp` file to `generate_natural_tiles.py` with `--rivers`. The generator rasterizes only the tile-intersecting river reaches. It processes reaches in bounded batches and starts at zoom 4 by default. HydroRIVERS is a mapped river network, not a complete inventory of small streams. Keep its official HydroSHEDS license and attribution with the game data.
