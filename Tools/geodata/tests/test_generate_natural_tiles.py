@@ -69,19 +69,21 @@ class NaturalTileGenerationTests(unittest.TestCase):
             ) as dataset:
                 dataset.write(data, 1)
 
-            class Args:
-                worldcover = [str(source)]
-                naturalness = []
-                hydrography = []
-                snow_mask = []
-                output = str(output)
-                dataset_id = "test-natural"
-                zoom_min = 0
-                zoom_max = 0
-                resolution = 17
-                max_tiles = 4
+            from types import SimpleNamespace
 
-            manifest_path = build_tiles(Args())
+            args = SimpleNamespace(
+                worldcover=[str(source)],
+                naturalness=[],
+                hydrography=[],
+                snow_mask=[],
+                output=str(output),
+                dataset_id="test-natural",
+                zoom_min=0,
+                zoom_max=0,
+                resolution=17,
+                max_tiles=4,
+            )
+            manifest_path = build_tiles(args)
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(manifest["tileScheme"], "XYZ")
             self.assertEqual(manifest["tileFormat"], "PNG RGBA")
