@@ -95,7 +95,9 @@ def build(args: argparse.Namespace) -> Path:
     metadata = get_record_file()
     expected_size = int(metadata["size"])
     expected_md5 = str(metadata["checksum"]).removeprefix("md5:")
-    download_url = str(metadata.get("links", {}).get("download") or metadata["links"]["self"])
+    download_url = (
+        f"https://zenodo.org/records/{RECORD_ID}/files/{FILE_NAME}?download=1"
+    )
     raster_path = output / FILE_NAME
 
     if not raster_path.is_file() or raster_path.stat().st_size != expected_size:
