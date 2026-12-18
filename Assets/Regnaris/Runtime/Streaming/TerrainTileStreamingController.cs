@@ -273,6 +273,7 @@ namespace Regnaris.Terrain
             foreach (int zoom in manifest.availableZooms)
                 availableZooms.Add(zoom);
 
+            var tileZooms = new HashSet<int>();
             foreach (WorldTerrainManifestTile record in manifest.tiles)
             {
                 if (record == null)
@@ -308,7 +309,12 @@ namespace Regnaris.Terrain
                 }
 
                 manifestTiles.Add(key, record);
+                tileZooms.Add(record.z);
             }
+
+            if (!tileZooms.SetEquals(availableZooms))
+                throw new InvalidDataException(
+                    "Terrain manifest zoom levels must match the zoom levels present in its tiles.");
 
             datasetRoot = Path.GetFullPath(root);
             manifestLoaded = true;
