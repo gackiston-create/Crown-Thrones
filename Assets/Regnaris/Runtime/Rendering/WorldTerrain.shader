@@ -56,6 +56,7 @@ Shader "Regnaris/WorldTerrain"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 float heightBlend : TEXCOORD2;
+                float4 shadowCoord : TEXCOORD3;
             };
 
             float Hash31(float3 p)
@@ -100,13 +101,14 @@ Shader "Regnaris/WorldTerrain"
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
                 output.heightBlend = saturate(input.positionOS.y * _HeightScale);
+                output.shadowCoord = GetShadowCoord(positionInputs);
                 return output;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
-                Light mainLight = GetMainLight();
+                Light mainLight = GetMainLight(input.shadowCoord);
                 half ndotl = saturate(dot(normalWS, mainLight.direction));
 
                 half3 lowToHigh = lerp(
