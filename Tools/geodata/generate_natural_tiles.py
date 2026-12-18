@@ -361,7 +361,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     if args.river_min_zoom < 0 or args.river_min_zoom > 14:
         raise ValueError("river-min-zoom must be between 0 and 14")
 
-    worldcover_paths = resolve_rasters(args.worldcover, "WorldCover", required=True)
+    worldcover_paths = resolve_rasters(args.worldcover, "WorldCover")
     natural_paths = resolve_rasters(args.naturalness, "naturalness")
     forest_management_paths = resolve_rasters(args.forest_management, "forest management")
     hydro_paths = resolve_rasters(args.hydrography, "hydrography")
@@ -371,6 +371,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
     for path in river_paths:
         if not path.exists():
             raise FileNotFoundError(f"river vector source does not exist: {path}")
+    if not worldcover_paths and not river_paths:
+        raise ValueError("at least one WorldCover raster or HydroRIVERS vector source is required")
 
     # Build lazy VRT mosaics. This keeps thousands of global source tiles
     # from exhausting file handles or memory during a world build.
@@ -402,7 +404,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 name: rasterio.open(path)
                 for name, path in vrt_paths.items()
             }
-            worldcover = [sources["worldcover"]]
+            worldcover = [sources["worldcover"]] if "worldcover" in sources else []
             natural = [sources["naturalness"]] if "naturalness" in sources else []
             forest_management = (
                 [sources["forest_management"]]
@@ -418,14 +420,32 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 if dataset.count < 1:
                     raise ValueError(f"raster has no bands: {dataset.name}")
 
-            # Build the overall coverage from the source land-cover rasters.
+            # Use WorldCover extent when present. A river-only build uses the
+            # combined geographic bounds of the HydroRIVERS vector sources.
             from rasterio.warp import transform_bounds
-            projected = transform_bounds(
-                worldcover[0].crs,
-                "EPSG:3857",
-                *worldcover[0].bounds,
-                densify_pts=41,
-            )
+            if worldcover:
+                projected = transform_bounds(
+                    worldcover[0].crs,
+                    "EPSG:3857",
+                    *worldcover[0].bounds,
+                    densify_pts=41,
+                )
+            else:
+                river_bounds = [
+                    transform_bounds(
+                        collection.crs_wkt or collection.crs,
+                        "EPSG:3857",
+                        *collection.bounds,
+                        densify_pts=41,
+                    )
+                    for collection in river_rasterizer.collections
+                ]
+                projected = (
+                    min(item[0] for item in river_bounds),
+                    min(item[1] for item in river_bounds),
+                    max(item[2] for item in river_bounds),
+                    max(item[3] for item in river_bounds),
+                )
 
             zoom_ranges = []
             tile_count = 0
@@ -476,8 +496,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                 merged[valid] = tile[valid]
                             return merged
 
-                        source_classes = warp_group(worldcover, np.uint8, 0)
-                        if not np.any(source_classes):
+                        source_classes = (
+                            warp_group(worldcover, np.uint8, 0)
+                            if worldcover else np.zeros(shape, dtype=np.uint8)
+                        )
+                        if not np.any(source_classes) and not river_paths:
                             continue
 
                         natural_mask = (
@@ -492,6 +515,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(hydro, np.uint8, 0) > 0
                             if hydro else np.zeros(shape, dtype=bool)
                         )
+                        river_mask = np.zeros(shape, dtype=bool)
                         if river_paths and zoom >= args.river_min_zoom:
                             river_mask = river_rasterizer.rasterize(
                                 (left, bottom, right, top),
@@ -518,6 +542,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             wetland_mask=wetland_mask,
                             climate_snow_mask=snow_mask,
                         )
+                        if river_mask.any():
+                            classes[river_mask] = NATURAL_WATER
                         if not np.any(classes):
                             continue
 
@@ -558,13 +584,31 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "schemaVersion": 1,
         "datasetId": args.dataset_id,
         "description": "Natural-only RGBA land-cover tiles aligned to REGNARIS XYZ terrain.",
-        "sourceDataset": "ESA WorldCover 2021 v200",
-        "sourceYear": 2021,
-        "sourceDoi": "10.5281/zenodo.7254221",
-        "sourceLicense": "CC BY 4.0",
+        "sourceDataset": (
+            "ESA WorldCover 2021 v200 + HydroRIVERS v1.0"
+            if worldcover_paths and river_paths else
+            "ESA WorldCover 2021 v200" if worldcover_paths else
+            "HydroRIVERS v1.0"
+        ),
+        "sourceYear": 2021 if worldcover_paths else 2013,
+        "sourceDoi": (
+            "10.5281/zenodo.7254221" if worldcover_paths else "10.1002/hyp.9740"
+        ),
+        "sourceLicense": (
+            "CC BY 4.0 (WorldCover) and HydroSHEDS License Agreement (HydroRIVERS)"
+            if worldcover_paths and river_paths else
+            "CC BY 4.0" if worldcover_paths else
+            "HydroSHEDS License Agreement"
+        ),
         "sourceAttribution": (
             "© ESA WorldCover project 2021 / Contains modified Copernicus "
+            "Sentinel data (2021) processed by ESA WorldCover consortium; "
+            "HydroRIVERS v1.0: Lehner and Grill (2013), doi:10.1002/hyp.9740."
+            if worldcover_paths and river_paths else
+            "© ESA WorldCover project 2021 / Contains modified Copernicus "
             "Sentinel data (2021) processed by ESA WorldCover consortium"
+            if worldcover_paths else
+            "HydroRIVERS v1.0: Lehner and Grill (2013), doi:10.1002/hyp.9740."
         ),
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
@@ -583,6 +627,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "snowAndIce": "requires independent climate or observation mask",
         },
         "maskSources": {
+            "worldcover": [path.name for path in worldcover_paths],
             "naturalness": [path.name for path in natural_paths],
             "forestManagement": [path.name for path in forest_management_paths],
             "hydrography": [path.name for path in hydro_paths],
@@ -603,7 +648,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--worldcover", action="append", required=True,
+    parser.add_argument("--worldcover", action="append", default=[],
                         help="WorldCover class GeoTIFF or directory; repeatable")
     parser.add_argument("--naturalness", action="append", default=[],
                         help="Independent natural vegetation mask GeoTIFF or directory")
