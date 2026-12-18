@@ -56,6 +56,8 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "event Action<TileKey> TileDeactivated",
             "TileActivated?.Invoke",
             "TileDeactivated?.Invoke",
+            "Shader.SetGlobalVector(",
+            "_RegnarisWorldOrigin",
         ),
         "Assets/Regnaris/Runtime/Terrain/TerrainTileView.cs": (
             "MaterialPropertyBlock",
@@ -69,6 +71,12 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "_NaturalMaskEnabled",
             "_NaturalMaskStrength",
             "naturalMask.a * _NaturalMaskEnabled * _NaturalMaskStrength",
+            "_RegnarisWorldOrigin",
+            "stablePositionWS",
+        ),
+        "Assets/Regnaris/Runtime/Rendering/WorldWater.shader": (
+            "_RegnarisWorldOrigin",
+            "stablePosition",
         ),
         "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
             "AddComponent<NaturalLandCoverTileLoader>",
