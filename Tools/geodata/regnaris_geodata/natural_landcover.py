@@ -22,6 +22,7 @@ def map_worldcover_classes(
     source: NDArray[np.integer],
     *,
     naturalness_mask: NDArray[np.bool_] | None = None,
+    forest_management_mask: NDArray[np.bool_] | None = None,
     hydrography_mask: NDArray[np.bool_] | None = None,
     climate_snow_mask: NDArray[np.bool_] | None = None,
 ) -> NDArray[np.uint8]:
@@ -29,7 +30,8 @@ def map_worldcover_classes(
 
     Cropland (40) and built-up (50) are always excluded. Tree cover,
     shrubland, grassland, and mangroves require an independent naturalness
-    mask. Permanent water and herbaceous wetland require a natural
+    mask. Forest cover requires a forest-management mask that marks only
+    naturally regenerating, unmanaged forest. Permanent water and herbaceous wetland require a natural
     hydrography mask. Snow/ice requires a climate or observation mask.
     Unknown and unverified pixels remain NoData.
     """
@@ -50,6 +52,7 @@ def map_worldcover_classes(
         return result
 
     natural = checked_mask(naturalness_mask, "naturalness_mask")
+    unmanaged_forest = checked_mask(forest_management_mask, "forest_management_mask")
     hydro = checked_mask(hydrography_mask, "hydrography_mask")
     snow = checked_mask(climate_snow_mask, "climate_snow_mask")
 
@@ -57,7 +60,7 @@ def map_worldcover_classes(
 
     # Natural vegetation is accepted only where an independent naturalness
     # layer excludes plantations and managed vegetation.
-    output[(values == 10) & natural] = FOREST
+    output[(values == 10) & unmanaged_forest] = FOREST
     output[(values == 20) & natural] = SHRUBLAND
     output[(values == 30) & natural] = GRASSLAND
     output[(values == 95) & natural] = MANGROVE
