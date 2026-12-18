@@ -743,39 +743,66 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "No natural land-cover tiles were produced. Check source coverage and masks."
         )
 
+    source_datasets: list[str] = []
+    source_dois: list[str] = []
+    source_licenses: list[str] = []
+    source_attributions: list[str] = []
+    source_years: dict[str, int] = {}
+
+    if worldcover_paths:
+        source_datasets.append("ESA WorldCover 2021 v200")
+        source_dois.append("10.5281/zenodo.7254221")
+        source_licenses.append("CC BY 4.0 (ESA WorldCover)")
+        source_attributions.append(
+            "© ESA WorldCover project 2021 / Contains modified Copernicus "
+            "Sentinel data (2021) processed by ESA WorldCover consortium"
+        )
+        source_years["worldcover"] = 2021
+
+    if forest_management_paths:
+        source_datasets.append(
+            "Global Forest Management Type Map at 100m Resolution for 2020"
+        )
+        source_dois.append("10.5281/zenodo.20396072")
+        source_licenses.append("CC BY 4.0 (Global Forest Management)")
+        source_attributions.append(
+            "De Keersmaecker, W., Zanaga, D., Van De Kerchove, R., Fritz, S., "
+            "Schepaschenko, D., Duerauer, M., Yashchun, O., Romanchuk, Z., See, L., "
+            "Lesiv, M., Carter, S., and Goldman, E. (2026). Global Forest Management "
+            "Type Map at 100m Resolution for 2020. Zenodo. "
+            "https://doi.org/10.5281/zenodo.20396072"
+        )
+        source_years["forestManagement"] = 2020
+
+    if river_paths:
+        source_datasets.append("HydroRIVERS v1.0")
+        source_dois.append("10.1002/hyp.9740")
+        source_licenses.append("HydroSHEDS License Agreement (HydroRIVERS)")
+        source_attributions.append(
+            "Lehner, B., Grill G. (2013). Global river hydrography and network routing: "
+            "baseline data and new approaches to study the world's large river systems. "
+            "Hydrological Processes, 27(15), 2171–2186. doi:10.1002/hyp.9740."
+        )
+        source_years["rivers"] = 2013
+
+    if not source_datasets:
+        raise RuntimeError("no natural source dataset was declared")
+
     manifest = {
         "schemaVersion": 1,
         "datasetId": args.dataset_id,
         "description": "Natural-only RGBA land-cover tiles aligned to REGNARIS XYZ terrain.",
-        "sourceDataset": (
-            "ESA WorldCover 2021 v200 + HydroRIVERS v1.0"
-            if worldcover_paths and river_paths else
-            "ESA WorldCover 2021 v200" if worldcover_paths else
-            "HydroRIVERS v1.0"
-        ),
-        "sourceYear": 2021 if worldcover_paths else 2013,
-        "sourceDoi": (
-            "10.5281/zenodo.7254221; 10.1002/hyp.9740" if worldcover_paths and river_paths else "10.5281/zenodo.7254221" if worldcover_paths else "10.1002/hyp.9740"
-        ),
-        "sourceLicense": (
-            "CC BY 4.0 (WorldCover) and HydroSHEDS License Agreement (HydroRIVERS)"
-            if worldcover_paths and river_paths else
-            "CC BY 4.0" if worldcover_paths else
-            "HydroSHEDS License Agreement"
-        ),
-        "sourceAttribution": (
-            "© ESA WorldCover project 2021 / Contains modified Copernicus "
-            "Sentinel data (2021) processed by ESA WorldCover consortium; "
-            "Lehner, B., Grill G. (2013). Global river hydrography and network routing: "
-            "baseline data and new approaches to study the world's large river systems. "
-            "Hydrological Processes, 27(15), 2171–2186. doi:10.1002/hyp.9740."
-            if worldcover_paths and river_paths else
-            "© ESA WorldCover project 2021 / Contains modified Copernicus "
-            "Sentinel data (2021) processed by ESA WorldCover consortium"
-            if worldcover_paths else
-            "Lehner, B., Grill G. (2013). Global river hydrography and network routing: "
-            "baseline data and new approaches to study the world's large river systems. "
-            "Hydrological Processes, 27(15), 2171–2186. doi:10.1002/hyp.9740."
+        "sourceDataset": " + ".join(source_datasets),
+        "sourceYear": max(source_years.values()),
+        "sourceYears": source_years,
+        "sourceDoi": "; ".join(source_dois),
+        "sourceLicense": "; ".join(source_licenses),
+        "sourceAttribution": "\\n".join(source_attributions),
+        "dataQuality": (
+            "The 100 m forest-management classification is experimental; "
+            "only class 11 (unmanaged naturally regenerating forest) is rendered."
+            if forest_management_paths else
+            "Natural classes are included only when their required evidence masks are present."
         ),
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
