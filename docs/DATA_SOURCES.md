@@ -158,3 +158,5 @@ The downloader queries the public Figshare API for the combined-class GeoTIFF ar
 The cloud downloader uses the canonical Zenodo download endpoint, resumes interrupted transfers with HTTP Range requests, and verifies the published MD5 before writing the source manifest. The large source raster is never packaged with the Android build.
 
 The current downloader selects the 100 m GeoTIFF from the Zenodo record metadata, uses the record's binary content endpoint, resumes interrupted HTTP Range transfers, and verifies the published MD5 before accepting the source.
+
+HydroRIVERS line pixels are suppressed wherever the GLWD v2 grid identifies reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), or rice paddies (33). This prevents river lines from restoring excluded human-made or uncertain water classes.
