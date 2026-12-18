@@ -134,3 +134,9 @@ Every generated natural dataset copies its source manifests into `source-manifes
 ## Natural forest evidence
 
 The generator accepts only ESA WorldCover tree-cover pixels (class 10) that overlap class 11 in the Global Forest Management Type Map at 100 m for 2020. Class 11 means naturally regenerating forest without visible signs of management, including primary forest. All managed, planted, plantation, rubber, oil-palm, tree-crop, agroforestry, and other-tree classes are excluded. The source is experimental and licensed CC BY 4.0. Its source manifest and checksum are preserved in each generated natural-world artifact. The 2.1 GB source raster is not packaged with the game.
+
+## GLWD v2 natural water and wetland layer
+
+The natural-world pipeline uses the GLWD v2 main-class grid at 15 arc-seconds (about 500 m at the equator), with coverage from 56° S to 84° N. It is licensed CC BY 4.0. The pipeline accepts natural freshwater lakes (class 01), saline lakes (02), large rivers (04), large estuarine rivers (05), and small streams (07). It accepts wetland classes 08-27 and 29-32, plus mangroves (28). It excludes reservoirs (03), uncertain other permanent waterbodies (06), and rice paddies (33). Antarctica is not covered by this source.
+
+The downloader queries the public Figshare API for the combined-class GeoTIFF archive, verifies the archive and extracted main-class raster, and writes a source manifest. The generator converts the selected GLWD classes into natural water, wetland, and mangrove texture classes. The original source archive and raster are not included in the Android package. Only derived RGBA tiles and source provenance are packaged.
