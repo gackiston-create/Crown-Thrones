@@ -132,3 +132,19 @@ The official global HydroRIVERS v1 Shapefile download is `https://data.hydroshed
 
 
 The indexed global File Geodatabase archive is `https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10.gdb.zip` (about 618 MB). The repository includes `Tools/geodata/download_hydrorivers_gdb.py`. This is the preferred source format for tile-by-tile spatial filtering. The natural river data job produces a river-only tile manifest. It does not need WorldCover and does not create cities, roads, dams, or other human-made features.
+
+
+## Global forest management mask
+
+- Dataset: Global Forest Management Type Map at 100 m resolution for 2020.
+- DOI: https://doi.org/10.5281/zenodo.20396072
+- Source record: https://zenodo.org/records/20396072
+- License: Creative Commons Attribution 4.0 International.
+- Resolution: 100 m.
+- Source status: experimental.
+- Source file: `global_forest_management_2020_100m_v1.tif` (about 2.1 GB).
+- The downloader verifies the file size and Zenodo MD5, then records a SHA-256 checksum.
+
+Only class 11 is accepted as natural forest. It represents naturally regenerating forest without visible signs of management, including primary forest. Classes 20, 31, 32, 33, 40, 50, 53, and 100 are excluded. This prevents managed forest, plantations, rubber, oil palm, tree crops, agroforestry, and other trees from being rendered as natural forest. The dataset is experimental, so this layer must remain identified as such in the output manifest.
+
+The full 2.1 GB source is not included in the Android package. It is used in the cloud pipeline to filter ESA WorldCover tree-cover pixels. Only the derived natural forest texture tiles are packaged.
