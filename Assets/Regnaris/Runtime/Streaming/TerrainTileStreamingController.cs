@@ -215,7 +215,7 @@ namespace Regnaris.Terrain
             waterSurface = GameObject.CreatePrimitive(PrimitiveType.Plane);
             waterSurface.name = "REGNARIS World Water Surface";
             waterSurface.transform.SetParent(tileRoot, false);
-            waterSurface.transform.localPosition = Vector3.zero;
+            waterSurface.transform.localPosition = GetWaterSurfaceLocalPosition();
 
             // Unity's built-in plane is 10 by 10 units.
             // One plane covers the projected world and moves with the local origin.
@@ -233,6 +233,15 @@ namespace Regnaris.Terrain
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        private Vector3 GetWaterSurfaceLocalPosition()
+        {
+            Vector3 position = worldFrame.ToUnity(new ProjectedCoordinate(0d, 0d));
+            // Keep the sea plane slightly below zero to avoid z-fighting with
+            // shoreline terrain samples at the mean sea level.
+            position.y -= 0.5f;
+            return position;
         }
 
         private void Update()
@@ -396,8 +405,7 @@ namespace Regnaris.Terrain
             // Reposition it relative to the new local origin as well.
             if (waterSurface != null)
             {
-                waterSurface.transform.localPosition = worldFrame.ToUnity(
-                    new ProjectedCoordinate(0d, 0d));
+                waterSurface.transform.localPosition = GetWaterSurfaceLocalPosition();
             }
 
             foreach (KeyValuePair<TileKey, GameObject> pair in residentTiles)
