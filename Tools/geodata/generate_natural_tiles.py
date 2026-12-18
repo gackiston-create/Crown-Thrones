@@ -128,8 +128,13 @@ def build_mosaic_vrt(source_paths: list[Path], vrt_path: Path) -> Path:
             if dataset.dtypes[0] != "uint8":
                 raise ValueError(f"categorical source must be uint8: {path}")
             transform = dataset.transform
-            if abs(transform.b) > 1e-12 or abs(transform.d) > 1e-12:
-                raise ValueError(f"rotated rasters are not supported in a VRT mosaic: {path}")
+            if (
+                abs(transform.b) > 1e-12
+                or abs(transform.d) > 1e-12
+                or transform.a <= 0
+                or transform.e >= 0
+            ):
+                raise ValueError(f"mosaic sources must be north-up rasters: {path}")
 
             if first_crs is None:
                 first_crs = dataset.crs
@@ -186,8 +191,14 @@ def build_mosaic_vrt(source_paths: list[Path], vrt_path: Path) -> Path:
 
     for item in metadata:
         source_bounds = item["bounds"]
-        x_offset = int(round((source_bounds.left - left) / pixel_width))
-        y_offset = int(round((top - source_bounds.top) / pixel_height))
+        x_offset_float = (source_bounds.left - left) / pixel_width
+        y_offset_float = (top - source_bounds.top) / pixel_height
+        x_offset = int(round(x_offset_float))
+        y_offset = int(round(y_offset_float))
+        if not math.isclose(x_offset_float, x_offset, abs_tol=0.01):
+            raise ValueError(f"source tile is not pixel-aligned in mosaic: {item['path']}")
+        if not math.isclose(y_offset_float, y_offset, abs_tol=0.01):
+            raise ValueError(f"source tile is not pixel-aligned in mosaic: {item['path']}")
         source = ET.SubElement(band, "SimpleSource")
         ET.SubElement(source, "SourceFilename", relativeToVRT="0").text = str(item["path"])
         ET.SubElement(source, "SourceBand").text = "1"
