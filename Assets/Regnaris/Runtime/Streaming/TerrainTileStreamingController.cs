@@ -434,6 +434,7 @@ namespace Regnaris.Terrain
             prioritizedDesiredTiles.Clear();
             if (!TryResolveAvailableZoom(requestedCenter, requestedZoom, out effectiveZoom))
             {
+                ClearActiveTileSet();
                 Debug.LogWarning(
                     "REGNARIS: no terrain tile covers the requested map area at any available zoom.",
                     this);
@@ -482,6 +483,17 @@ namespace Regnaris.Terrain
                 }
             }
 
+            // Failed tile records are only useful while their tiles are in view.
+            // Prune old failures so long world traversals do not grow this cache forever.
+            var staleFailures = new List<TileKey>();
+            foreach (TileKey failedKey in failedTiles.Keys)
+            {
+                if (!desiredTiles.Contains(failedKey))
+                    staleFailures.Add(failedKey);
+            }
+            foreach (TileKey staleKey in staleFailures)
+                failedTiles.Remove(staleKey);
+
             prioritizedDesiredTiles.Sort((left, right) =>
             {
                 int leftX = Math.Abs(left.X - center.X);
@@ -504,6 +516,30 @@ namespace Regnaris.Terrain
                     " tiles, above the resident tile limit " + maxResidentTiles + ".",
                     this);
             }
+        }
+
+        private void ClearActiveTileSet()
+        {
+            foreach (GameObject tileObject in stagedTiles.Values)
+            {
+                if (tileObject != null)
+                    Destroy(tileObject);
+            }
+            stagedTiles.Clear();
+
+            foreach (GameObject tileObject in residentTiles.Values)
+            {
+                if (tileObject != null)
+                {
+                    tileObject.SetActive(false);
+                    Destroy(tileObject);
+                }
+            }
+            residentTiles.Clear();
+
+            failedTiles.Clear();
+            activeZoom = -1;
+            effectiveZoom = -1;
         }
 
         private bool TryResolveAvailableZoom(
