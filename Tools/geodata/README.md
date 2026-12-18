@@ -167,13 +167,16 @@ Pass the extracted `.shp` file to `generate_natural_tiles.py` with `--rivers`. T
 
 ### Build a global natural-world overlay
 
-A river-only tile set does not need WorldCover input:
+A river-only tile set does not need WorldCover input, but it requires GLWD v2 to suppress river lines over reservoirs and other excluded water classes:
 
 ```bash
 python Tools/geodata/download_hydrorivers_gdb.py \
   --output BuildData/HydroRIVERS
 
+python Tools/geodata/download_glwd.py --output BuildData/GLWD
+
 python Tools/geodata/generate_natural_tiles.py \
+  --glwd BuildData/GLWD/glwd-source-manifest.json \
   --rivers BuildData/HydroRIVERS/HydroRIVERS_v10.gdb \
   --river-min-zoom 4 \
   --output BuildData/NaturalLandCover \
@@ -195,6 +198,7 @@ python Tools/geodata/download_worldcover_tiles.py \
 
 python Tools/geodata/generate_natural_tiles.py \
   --worldcover BuildData/WorldCover/worldcover-source-manifest.json \
+  --glwd BuildData/GLWD/glwd-source-manifest.json \
   --rivers BuildData/HydroRIVERS/HydroRIVERS_v10.gdb \
   --river-min-zoom 4 \
   --output BuildData/NaturalLandCover \
