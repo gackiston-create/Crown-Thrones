@@ -24,6 +24,7 @@ from regnaris_geodata.natural_landcover import (  # noqa: E402
     SNOW_ICE,
     WETLAND,
     map_worldcover_classes,
+    map_glwd_classes,
 )
 
 
@@ -108,6 +109,31 @@ class NaturalLandCoverTests(unittest.TestCase):
             map_worldcover_classes(
                 source, forest_management_mask=np.ones((1, 1), dtype=bool)
             )
+
+    def test_glwd_excludes_reservoirs_unknown_water_and_rice_paddies(self) -> None:
+        source = np.array(
+            [[0, 1, 2, 3, 4, 5, 6, 7, 8, 27, 28, 29, 30, 31, 32, 33, 99]],
+            dtype=np.uint8,
+        )
+        water, wetland, mangrove = map_glwd_classes(source)
+        np.testing.assert_array_equal(
+            np.flatnonzero(water),
+            np.array([1, 2, 4, 5, 7]),
+        )
+        np.testing.assert_array_equal(
+            np.flatnonzero(wetland),
+            np.array([8, 9, 11, 12, 13, 14]),
+        )
+        np.testing.assert_array_equal(
+            np.flatnonzero(mangrove),
+            np.array([10]),
+        )
+
+    def test_glwd_requires_two_dimensional_integer_classes(self) -> None:
+        with self.assertRaisesRegex(ValueError, "two-dimensional"):
+            map_glwd_classes(np.array([1, 2], dtype=np.uint8))
+        with self.assertRaisesRegex(ValueError, "integer data type"):
+            map_glwd_classes(np.array([[1.0, 2.0]], dtype=np.float32))
 
     def test_source_must_be_two_dimensional(self) -> None:
         with self.assertRaisesRegex(ValueError, "two-dimensional"):
