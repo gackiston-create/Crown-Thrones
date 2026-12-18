@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
 
 from generate_natural_tiles import (  # noqa: E402
+    build_mosaic_vrt,
     build_tiles,
     rasterize_river_sources,
     rgba_from_classes,
@@ -149,6 +150,37 @@ class NaturalTileGenerationTests(unittest.TestCase):
             )
             self.assertGreater(int(np.count_nonzero(mask)), 0)
             self.assertEqual(int(mask.max()), 1)
+
+    def test_vrt_mosaics_adjacent_source_tiles_without_loading_all(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = [root / "west.tif", root / "east.tif"]
+            for path, left, value in ((paths[0], 0, 10), (paths[1], 2, 20)):
+                with rasterio.open(
+                    path,
+                    "w",
+                    driver="GTiff",
+                    width=2,
+                    height=2,
+                    count=1,
+                    dtype="uint8",
+                    crs="EPSG:4326",
+                    transform=from_origin(left, 2, 1, 1),
+                    nodata=0,
+                ) as dataset:
+                    dataset.write(
+                        np.full((2, 2), value, dtype=np.uint8),
+                        1,
+                    )
+
+            vrt_path = build_mosaic_vrt(paths, root / "worldcover.vrt")
+            with rasterio.open(vrt_path) as mosaic:
+                self.assertEqual((mosaic.width, mosaic.height), (4, 2))
+                values = mosaic.read(1)
+            np.testing.assert_array_equal(
+                values,
+                np.array([[10, 10, 20, 20], [10, 10, 20, 20]], dtype=np.uint8),
+            )
 
     def test_generator_creates_aligned_xyz_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
