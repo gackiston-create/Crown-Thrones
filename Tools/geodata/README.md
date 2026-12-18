@@ -214,3 +214,5 @@ The natural-world pipeline uses the GLWD v2 main-class grid at 15 arc-seconds (a
 The downloader queries the public Figshare API for the combined-class GeoTIFF archive, verifies the archive and extracted main-class raster, and writes a source manifest. The generator converts the selected GLWD classes into natural water, wetland, and mangrove texture classes. The original source archive and raster are not included in the Android package. Only derived RGBA tiles and source provenance are packaged.
 
 HydroRIVERS line pixels are suppressed wherever the GLWD v2 grid identifies reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), or rice paddies (33). This prevents river lines from restoring excluded human-made or uncertain water classes.
+
+HydroRIVERS is filtered by Strahler stream order to match map scale: order 6 and above at zoom 4, order 5 and above at zoom 5, and order 4 and above at zoom 6. This reduces dense sub-pixel streams and keeps the global overlay readable.
