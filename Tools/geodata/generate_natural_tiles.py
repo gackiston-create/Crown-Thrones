@@ -503,10 +503,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         if len(records) % 100 == 0:
                             print(f"Generated {len(records)} natural land-cover tiles")
 
-        finally:
-            for dataset in sources.values():
-                dataset.close()
     finally:
+        for dataset in sources.values():
+            dataset.close()
         shutil.rmtree(vrt_directory, ignore_errors=True)
 
     if not records:
