@@ -23,6 +23,7 @@ REQUIRED_FILES = (
     "Tools/geodata/generate_natural_tiles.py",
     "Tools/geodata/download_worldcover_tiles.py",
     "Tools/geodata/download_hydrorivers.py",
+    "Tools/geodata/download_hydrorivers_gdb.py",
     "Tools/geodata/validate_natural_manifest.py",
     "docs/NATURAL_LANDCOVER_SPEC.md",
     "Assets/Regnaris/Editor/CiBuild.cs",
