@@ -56,3 +56,10 @@ Explicitly excluded:
 ## Polar coverage gap
 
 ESA WorldCover does not provide the required Antarctic land-cover coverage, and GLWD v2 covers only approximately 56°S to 84°N. The current natural overlay therefore does not contain a verified Antarctic ice-sheet mask. Antarctica remains elevation-only until a suitable open, licensed polar ice dataset is integrated. Do not infer permanent ice from elevation alone.
+
+### Antarctic ice source candidate
+
+The SCAR Antarctic Digital Database (ADD) v7.13 is a suitable candidate for a polar ice mask. The British Antarctic Survey states that the data are CC BY 4.0 and include Antarctic coastline polygons, ice-shelf fronts, grounding lines, and rock outcrop data. The intended mask must use only ice-covered land and ice-shelf polygons, then subtract rock outcrops and sea areas. Do not import ADD station, camp, place-name, or other human-presence layers. This source is not yet integrated.
+
+- Source: https://www.bas.ac.uk/project/add/
+- Data catalogue: https://lantern.data.bas.ac.uk/items/e74543c0-4c4e-4b41-aa33-5bb2f67df389/
