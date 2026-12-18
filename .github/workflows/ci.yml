@@ -175,6 +175,7 @@ jobs:
           python Tools/geodata/generate_natural_tiles.py \
             --worldcover BuildData/WorldCover/worldcover-source-manifest.json \
             --forest-management BuildData/ForestManagement/forest-management-source-manifest.json \
+            --glwd BuildData/GLWD/glwd-source-manifest.json \
             --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
             --river-min-zoom 4 \
             --output BuildData/NaturalLandCover \
