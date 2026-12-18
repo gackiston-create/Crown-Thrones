@@ -22,6 +22,7 @@ def map_worldcover_classes(
     source: NDArray[np.integer],
     *,
     naturalness_mask: NDArray[np.bool_] | None = None,
+    bare_ground_mask: NDArray[np.bool_] | None = None,
     forest_management_mask: NDArray[np.bool_] | None = None,
     hydrography_mask: NDArray[np.bool_] | None = None,
     wetland_mask: NDArray[np.bool_] | None = None,
@@ -54,6 +55,7 @@ def map_worldcover_classes(
         return result
 
     natural = checked_mask(naturalness_mask, "naturalness_mask")
+    bare = checked_mask(bare_ground_mask, "bare_ground_mask")
     unmanaged_forest = checked_mask(forest_management_mask, "forest_management_mask")
     hydro = checked_mask(hydrography_mask, "hydrography_mask")
     wetlands = checked_mask(wetland_mask, "wetland_mask")
@@ -68,8 +70,8 @@ def map_worldcover_classes(
     output[(values == 30) & natural] = GRASSLAND
     output[(values == 95) & natural] = MANGROVE
 
-    # Bare ground is a candidate surface class, not a human land-use class.
-    output[values == 60] = BARE_GROUND
+    # Bare ground can include mines or construction. Require natural geology evidence.
+    output[(values == 60) & bare] = BARE_GROUND
 
     # These classes need independent context to avoid false natural features.
     output[(values == 70) & snow] = SNOW_ICE
