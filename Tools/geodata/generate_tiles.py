@@ -86,7 +86,12 @@ def resolve_sources(input_values: str | list[str]) -> list[Path]:
         else:
             paths.append(candidate)
 
-    unique_paths = sorted(set(paths))
+    unique_paths: list[Path] = []
+    seen_paths: set[Path] = set()
+    for path in paths:
+        if path not in seen_paths:
+            seen_paths.add(path)
+            unique_paths.append(path)
     if not unique_paths:
         raise FileNotFoundError("No source GeoTIFF files were found.")
     for path in unique_paths:
