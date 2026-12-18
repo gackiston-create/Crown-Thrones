@@ -192,7 +192,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
 
     def test_hydrorivers_lines_rasterize_to_natural_water_mask(self) -> None:
         import fiona
-        from rasterio.transform import from_origin
+        from rasterio.transform import from_bounds, from_origin
 
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "rivers.geojson"
