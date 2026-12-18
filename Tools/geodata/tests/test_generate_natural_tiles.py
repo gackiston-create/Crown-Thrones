@@ -20,6 +20,7 @@ from generate_natural_tiles import (  # noqa: E402
     build_mosaic_vrt,
     build_tiles,
     rasterize_river_sources,
+    resolve_rasters,
     rgba_from_classes,
     write_png,
 )
@@ -31,6 +32,24 @@ from regnaris_geodata.natural_landcover import (  # noqa: E402
 
 
 class NaturalTileGenerationTests(unittest.TestCase):
+    def test_remote_worldcover_manifest_resolves_to_vsi_curl_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            manifest = Path(temporary) / "worldcover-source-manifest.json"
+            manifest.write_text(
+                json.dumps({
+                    "datasetId": "esa-worldcover-2021-v200",
+                    "tiles": [{
+                        "path": "N51E015_Map.tif",
+                        "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/N51E015_Map.tif",
+                    }],
+                }),
+                encoding="utf-8",
+            )
+            sources = resolve_rasters([str(manifest)], "WorldCover")
+            self.assertEqual(len(sources), 1)
+            self.assertTrue(sources[0].startswith("/vsicurl/https://"))
+            self.assertTrue(sources[0].endswith("N51E015_Map.tif"))
+
     def test_rgba_palette_keeps_nodata_transparent(self) -> None:
         classes = np.array([[NODATA, FOREST, BARE_GROUND]], dtype=np.uint8)
         rgba = rgba_from_classes(classes)
