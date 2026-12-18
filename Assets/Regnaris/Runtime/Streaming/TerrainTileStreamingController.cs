@@ -986,7 +986,7 @@ namespace Regnaris.Terrain
 
         private void SmoothResidentTileEdges()
         {
-            if (residentTiles.Count < 2 || manifestResolution < 2 || activeZoom < -1)
+            if (residentTiles.Count == 0 || manifestResolution < 2)
                 return;
 
             int intervals = manifestResolution - 1;
@@ -1071,7 +1071,7 @@ namespace Regnaris.Terrain
             Dictionary<SharedTerrainVertexKey, List<SharedTerrainVertexReference>> references)
         {
             long globalX = (((long)tile.X * intervals) + column) % worldSampleCount;
-            long globalY = ((long)tile.Y * intervals) + row;
+            long globalY = ((long)tile.Y * intervals) + (intervals - row);
             var key = new SharedTerrainVertexKey(globalX, globalY);
 
             if (sums.TryGetValue(key, out Vector3 sum))
