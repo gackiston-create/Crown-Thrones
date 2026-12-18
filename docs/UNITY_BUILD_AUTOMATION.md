@@ -4,15 +4,24 @@ This document prepares the REGNARIS project for Unity's managed cloud build serv
 
 ## Build target
 
-Create an Android build target in Unity Dashboard > Development > Build Automation.
+This route is **not yet verified** for the current project version. Do not select an older Editor version as a workaround.
+
+The project is pinned to Unity `6000.7.0f1`, released on December 9, 2026. The current public UBA supported-version page lists `6000.7 Beta`, but it does not list the final `6000.7.0f1` release. The Unity Dashboard version selector is the final check. Do not change the project's Editor version unless a deliberate migration is planned and tested.
+
+The public UBA platform matrix lists Android builds on Windows 11 24H2, macOS Sequoia, and macOS Tahoe. It does not list Ubuntu as an Android builder.
+
+When the Dashboard supports the exact project Editor version and the account has build access, configure:
 
 - Repository: `https://github.com/gackiston-create/Crown-Thrones`
 - Branch: `main`
 - Project subfolder: repository root
 - Unity Editor: `6000.7.0f1`
 - Target platform: Android
+- Builder OS: one of the supported Android builder OS versions above
 - Build output: APK, not AAB
 - Auto-build: disabled during initial setup
+
+Check the account's Unity DevOps subscription, build-minute allowance, concurrency and artifact-storage limits before starting a cloud build.
 
 ## Pre-export hook
 
@@ -28,7 +37,7 @@ The existing GameCI method remains available for GitHub Actions.
 
 ## Source control access
 
-Unity Build Automation connects to GitHub through its Source Control settings. The repository is public. Unity's current guide lists `public_repo` as the minimum classic-token scope for a public GitHub repository. Do not grant write access unless automatic builds or webhooks require it.
+Unity Build Automation connects to GitHub through its Source Control settings. The repository is public. Use the minimum read-only repository access supported by the Dashboard. For a classic PAT, Unity's guide lists `public_repo` as the minimum scope for a public repository. Do not grant write access unless the selected integration feature requires it.
 
 Keep automatic builds disabled until the first manual cloud build passes.
 
@@ -45,13 +54,19 @@ Do not treat an APK built without these files as the playable global-world build
 
 ## License and service limits
 
-Unity Build Automation is part of Unity DevOps. Its use is subject to the organization's current subscription, build-minute allowance, concurrency and artifact-storage limits. Check the Unity Dashboard usage page before enabling automatic builds.
+Unity Build Automation is a managed cloud build service. Access and usage depend on the subscription and the limits shown in the Unity Dashboard.
 
-The public Unity documentation confirms that UBA is a managed cloud build service. It does not clearly confirm whether a Unity Personal account can use it without a separate Editor activation step. A first manual build is required to verify this. This route is not yet a confirmed replacement for the GameCI Personal license setup.
+Unity's license documentation states that Unity Personal is activated through Unity Hub. Its manual and command-line activation guides do not provide a Personal activation file without Hub. The public UBA documentation does not clearly confirm that a Personal account can run this project through UBA without another activation step.
+
+For this reason, UBA is an option to verify, not a confirmed license workaround. Do not assume it solves the current GameCI blocker until the Dashboard accepts the project version and a real cloud build starts successfully.
 
 Official documentation:
 
 - https://docs.unity.com/en-us/build-automation
+- https://docs.unity.com/en-us/build-automation/reference/supported-unity-versions
+- https://docs.unity.com/en-us/build-automation/reference/supported-platforms-on-each-builder-os
 - https://docs.unity.com/en-us/build-automation/get-started-with-build-automation/connect-your-version-control-system
 - https://docs.unity.com/en-us/build-automation/advanced-build-configuration/run-custom-scripts-during-the-build-process
 - https://docs.unity.com/en-us/build-automation/pricing-and-usage
+- https://docs.unity.com/en-us/hub/manage-license
+- https://unity.com/releases/editor/whats-new/6000.7.0f1
