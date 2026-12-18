@@ -98,6 +98,26 @@ class ManifestValidationTests(unittest.TestCase):
         errors = self.validate_object(payload)
         self.assertTrue(any("must match" in error for error in errors))
 
+    def test_boolean_schema_version_is_rejected(self):
+        payload = self.make_manifest()
+        payload["schemaVersion"] = True
+        errors = self.validate_object(payload)
+        self.assertTrue(any("schemaVersion must be 1" in error for error in errors))
+
+    def test_tile_path_must_match_xyz_identity(self):
+        payload = self.make_manifest()
+        payload["availableZooms"] = [1]
+        payload["tiles"] = [self.make_tile(z=1, x=0, y=0, path="tiles/1/1/0.rght")]
+        errors = self.validate_object(payload)
+        self.assertTrue(any("match its XYZ identity" in error for error in errors))
+
+    def test_windows_path_separator_is_rejected(self):
+        payload = self.make_manifest()
+        payload["availableZooms"] = [0]
+        payload["tiles"] = [self.make_tile(path="tiles\\0\\0\\0.rght")]
+        errors = self.validate_object(payload)
+        self.assertTrue(any("forward slashes" in error for error in errors))
+
     def test_wrong_tile_format_is_rejected(self):
         payload = self.make_manifest()
         payload["tileFormat"] = "GEOTIFF"
