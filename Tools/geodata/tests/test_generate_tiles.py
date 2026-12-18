@@ -18,11 +18,22 @@ from rasterio.transform import from_origin
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
 
-from generate_tiles import HEADER, build_tiles  # noqa: E402
+from generate_tiles import HEADER, build_tiles, resolve_sources  # noqa: E402
 from validate_manifest import validate  # noqa: E402
 
 
 class GenerateTilesTests(unittest.TestCase):
+    def test_explicit_source_priority_is_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            base = root / "z-global-base.tif"
+            detail = root / "a-regional-detail.tif"
+            base.touch()
+            detail.touch()
+
+            sources = resolve_sources([str(base), str(detail)])
+            self.assertEqual(sources, [base.resolve(), detail.resolve()])
+
     def test_multiple_geotiffs_generate_valid_rght_and_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
