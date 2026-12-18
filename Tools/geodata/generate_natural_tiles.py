@@ -17,6 +17,7 @@ import sys
 import shutil
 import tempfile
 import xml.etree.ElementTree as ET
+import urllib.parse
 from pathlib import Path
 
 import numpy as np
@@ -59,18 +60,62 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def resolve_rasters(values: list[str], label: str, required: bool = False) -> list[Path]:
-    paths: list[Path] = []
+def source_display_name(source: str | Path) -> str:
+    value = str(source)
+    if value.startswith("/vsicurl/"):
+        value = value[len("/vsicurl/"):]
+    if value.startswith("http://") or value.startswith("https://"):
+        return Path(urllib.parse.urlparse(value).path).name
+    return Path(value).name
+
+
+def resolve_rasters(values: list[str], label: str, required: bool = False) -> list[str]:
+    paths: list[str] = []
     for value in values:
+        if value.startswith("http://") or value.startswith("https://"):
+            paths.append("/vsicurl/" + value)
+            continue
+
         candidate = Path(value).resolve()
         if candidate.is_dir():
-            paths.extend(sorted(candidate.glob("*.tif")))
-            paths.extend(sorted(candidate.glob("*.tiff")))
+            paths.extend(str(path.resolve()) for path in sorted(candidate.glob("*.tif")))
+            paths.extend(str(path.resolve()) for path in sorted(candidate.glob("*.tiff")))
+        elif candidate.suffix.lower() == ".json":
+            try:
+                source_manifest = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ValueError(f"{label} source manifest is invalid: {candidate}") from exc
+            if not isinstance(source_manifest, dict) or not isinstance(
+                source_manifest.get("tiles"), list
+            ):
+                raise ValueError(f"{label} source manifest has no tile list: {candidate}")
+
+            for tile in source_manifest["tiles"]:
+                if not isinstance(tile, dict):
+                    raise ValueError(f"{label} source manifest contains an invalid tile")
+                remote_url = tile.get("url")
+                if isinstance(remote_url, str) and remote_url.startswith("https://"):
+                    paths.append("/vsicurl/" + remote_url)
+                    continue
+
+                relative_path = tile.get("path")
+                if not isinstance(relative_path, str):
+                    raise ValueError(f"{label} source manifest tile has no URL or path")
+                relative = Path(relative_path)
+                if relative.is_absolute() or ".." in relative.parts:
+                    raise ValueError(f"{label} source manifest contains an unsafe path")
+                local_path = (candidate.parent / relative).resolve()
+                if candidate.parent.resolve() not in local_path.parents:
+                    raise ValueError(f"{label} source manifest path escapes its directory")
+                paths.append(str(local_path))
         else:
-            paths.append(candidate)
+            paths.append(str(candidate))
+
     unique = list(dict.fromkeys(paths))
     for path in unique:
-        if not path.is_file():
+        if path.startswith("/vsicurl/"):
+            continue
+        if not Path(path).is_file():
             raise FileNotFoundError(f"{label} raster does not exist: {path}")
     if required and not unique:
         raise FileNotFoundError(f"at least one {label} GeoTIFF is required")
@@ -109,7 +154,7 @@ def write_png(path: Path, rgba: np.ndarray) -> None:
     temporary.replace(path)
 
 
-def build_mosaic_vrt(source_paths: list[Path], vrt_path: Path) -> Path:
+def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
     """Create a lazy GDAL VRT mosaic without opening every source at once."""
     import rasterio
 
@@ -122,7 +167,11 @@ def build_mosaic_vrt(source_paths: list[Path], vrt_path: Path) -> Path:
     pixel_height = None
     nodata = None
     for path in source_paths:
-        with rasterio.open(path) as dataset:
+        source_reference = (
+            str(path) if str(path).startswith("/vsicurl/")
+            else str(Path(path).resolve())
+        )
+        with rasterio.open(source_reference) as dataset:
             if dataset.count < 1 or dataset.crs is None:
                 raise ValueError(f"mosaic source has no band or CRS: {path}")
             if dataset.dtypes[0] != "uint8":
@@ -153,7 +202,7 @@ def build_mosaic_vrt(source_paths: list[Path], vrt_path: Path) -> Path:
 
             block_y, block_x = dataset.block_shapes[0]
             metadata.append({
-                "path": path.resolve(),
+                "path": source_reference,
                 "width": dataset.width,
                 "height": dataset.height,
                 "bounds": dataset.bounds,
@@ -639,12 +688,12 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "snowAndIce": "requires independent climate or observation mask",
         },
         "maskSources": {
-            "worldcover": [path.name for path in worldcover_paths],
-            "naturalness": [path.name for path in natural_paths],
-            "forestManagement": [path.name for path in forest_management_paths],
-            "hydrography": [path.name for path in hydro_paths],
-            "wetlands": [path.name for path in wetland_paths],
-            "rivers": [path.name for path in river_paths],
+            "worldcover": [source_display_name(path) for path in worldcover_paths],
+            "naturalness": [source_display_name(path) for path in natural_paths],
+            "forestManagement": [source_display_name(path) for path in forest_management_paths],
+            "hydrography": [source_display_name(path) for path in hydro_paths],
+            "wetlands": [source_display_name(path) for path in wetland_paths],
+            "rivers": [source_display_name(path) for path in river_paths],
             "riverMinimumZoom": args.river_min_zoom,
             "snow": [path.name for path in snow_paths],
         },
