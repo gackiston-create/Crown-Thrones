@@ -59,8 +59,12 @@ def find_forbidden_names(root: Path = ASSET_ROOT) -> list[str]:
 
         for name in candidate_names(path, source):
             if FORBIDDEN_NAME.search(name):
+                try:
+                    display_path = path.relative_to(ROOT)
+                except ValueError:
+                    display_path = path
                 violations.append(
-                    f"human-made map object name '{name}' in {path.relative_to(ROOT)}"
+                    f"human-made map object name '{name}' in {display_path}"
                 )
     return violations
 
