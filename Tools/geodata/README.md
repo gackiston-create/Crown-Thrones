@@ -135,7 +135,7 @@ The generator and validator are covered by the Python test suite. Natural land-c
 
 ### Download ESA WorldCover source tiles
 
-The official public AWS bucket provides the 2021 v200 3 m? product at 10 m as 2,651 Cloud-Optimized GeoTIFF tiles. Download only the tiles that cover the required area:
+The official public AWS bucket provides the 2021 v200 10 m product as 2,651 Cloud-Optimized GeoTIFF tiles, each covering a 3 by 3 degree tile. Download only the tiles that cover the required area:
 
 ```bash
 python Tools/geodata/download_worldcover_tiles.py \
