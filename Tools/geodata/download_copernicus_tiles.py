@@ -16,8 +16,8 @@ from botocore.config import Config
 
 TILE_PATTERN = re.compile(
     r"^Copernicus_DSM_COG_(?P<resolution>10|30)_"
-    r"(?P<lat_hemi>[NS])(?P<lat>\\d{2})_00_"
-    r"(?P<lon_hemi>[EW])(?P<lon>\\d{3})_00_DEM$"
+    r"(?P<lat_hemi>[NS])(?P<lat>\d{2})_00_"
+    r"(?P<lon_hemi>[EW])(?P<lon>\d{3})_00_DEM$"
 )
 ATTRIBUTION = (
     "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 "
