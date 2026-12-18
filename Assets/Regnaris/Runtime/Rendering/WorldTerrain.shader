@@ -131,7 +131,8 @@ Shader "Regnaris/WorldTerrain"
                 terrainColor *= 1.0h + detail * _DetailStrength;
 
                 half3 ambient = SampleSH(normalWS);
-                half3 direct = terrainColor * mainLight.color * (0.20h + ndotl * 0.80h);
+                half directLighting = 0.20h + ndotl * mainLight.shadowAttenuation * 0.80h;
+                half3 direct = terrainColor * mainLight.color * directLighting;
                 half3 shaded = direct + terrainColor * ambient * 0.34h;
                 return half4(saturate(shaded), 1.0h);
             }
