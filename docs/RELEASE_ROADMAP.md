@@ -17,6 +17,7 @@ This file is the current release checklist. A green Python validation job is not
 - The WorldCover downloader selects public 3-degree COG tiles by geographic bounding box, verifies content length, and records SHA-256 provenance. The HydroRIVERS downloader verifies the global ZIP, safely extracts the Shapefile bundle, and records hashes.
 - The natural land-cover generator builds lazy VRT mosaics so it does not open thousands of source rasters at once. It rasterizes HydroRIVERS lines in bounded batches from zoom 4 and keeps wetlands separate from river/water masks.
 - The natural runtime contract is checked by CI: tile activation/deactivation events, texture ownership, shader sampling, and bootstrap wiring must all be present.
+- Natural textures use a bounded 48-entry LRU cache. Low-memory events reduce the inactive cache target to 8. Android terrain resident-tile limits are now 9/16/24 for low/balanced/high tiers.
 - The forest-management mask input accepts only class 11 (unmanaged, naturally regenerating forest). The source is experimental and has not been downloaded or validated visually.
 - Unity now has an optional natural land-cover tile loader. The terrain streamer exposes tile lifecycle events, each tile can own a mask texture, and the terrain shader blends the natural layer through per-renderer property blocks. This code has passed repository structure checks only; it has not been compiled by Unity.
 - The GitHub Actions artifact is `REGNARIS-world-terrain-data` from run `50287731302`. It expires on 2026-12-25.
