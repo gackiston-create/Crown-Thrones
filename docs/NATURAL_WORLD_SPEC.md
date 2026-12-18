@@ -39,6 +39,8 @@ Explicitly excluded:
 - NOAA ETOPO 2022 supplies global elevation and ocean bathymetry. It does not supply vegetation or ecological biome classes.
 - The current verified terrain artifact is a terrain base, not a complete natural-world dataset.
 - Forest, vegetation, snow/ice, wetlands, and inland hydrography layers are not yet integrated or validated.
+- The current base terrain shader uses neutral terrain colours. It does not infer forests or snow from elevation alone. Snow and vegetation rendering must wait for validated source masks.
+- ESA WorldCover 2021 v200 is the selected candidate land-cover source. Its class policy is documented separately; it is not yet downloaded, processed, or integrated.
 - Do not mark the natural-world map complete until each planned layer has source data, runtime integration, validation, and an in-engine visual test.
 
 ## Implementation order
