@@ -183,3 +183,20 @@ python Tools/geodata/validate_natural_manifest.py \
 ```
 
 The File Geodatabase is preferred over the Shapefile for repeated tile queries because it keeps its spatial index. The natural river data job in GitHub Actions builds this overlay and uploads `REGNARIS-natural-river-data`. The Android build downloads it into `Assets/StreamingAssets/NaturalLandCover`, where the runtime loader can read it.
+
+
+For the full global source, use `--remote-only` instead of downloading all 117 GB:
+
+```bash
+python Tools/geodata/download_worldcover_tiles.py \
+  --remote-only --output BuildData/WorldCover --max-tiles 3000
+
+python Tools/geodata/generate_natural_tiles.py \
+  --worldcover BuildData/WorldCover/worldcover-source-manifest.json \
+  --rivers BuildData/HydroRIVERS/HydroRIVERS_v10.gdb \
+  --river-min-zoom 4 \
+  --output BuildData/NaturalLandCover \
+  --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
+```
+
+Remote mode stores the public COG URLs, object sizes, and S3 ETags in the manifest. The generator builds lazy GDAL VRT mosaics and reads the COGs through HTTP range requests. It does not download the full WorldCover collection. Each derived tile is still written locally and receives its own SHA-256 checksum.
