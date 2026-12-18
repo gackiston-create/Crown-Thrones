@@ -17,6 +17,12 @@ REQUIRED_FILES = (
     "Assets/Regnaris/Runtime/Streaming/TileKey.cs",
     "Assets/Regnaris/Runtime/Terrain/HeightTileMeshBuilder.cs",
     "Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs",
+    "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs",
+    "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs.meta",
+    "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader",
+    "Tools/geodata/generate_natural_tiles.py",
+    "Tools/geodata/validate_natural_manifest.py",
+    "docs/NATURAL_LANDCOVER_SPEC.md",
     "Assets/Regnaris/Editor/CiBuild.cs",
     "Tools/geodata/validate_manifest.py",
 )
