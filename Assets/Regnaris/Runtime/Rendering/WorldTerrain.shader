@@ -49,6 +49,7 @@ Shader "Regnaris/WorldTerrain"
 
             TEXTURE2D(_NaturalMask);
             SAMPLER(sampler_NaturalMask);
+            float4 _RegnarisWorldOrigin;
 
             struct Attributes
             {
@@ -132,8 +133,10 @@ Shader "Regnaris/WorldTerrain"
 
                 half3 terrainColor = lerp(lowToHigh, _RockColor.rgb, rockBySlope * 0.82h);
 
-                float detailA = ValueNoise(input.positionWS * _DetailScale);
-                float detailB = ValueNoise(input.positionWS * (_DetailScale * 2.7));
+                float3 stablePositionWS = input.positionWS + float3(
+                    _RegnarisWorldOrigin.x, 0.0, _RegnarisWorldOrigin.y);
+                float detailA = ValueNoise(stablePositionWS * _DetailScale);
+                float detailB = ValueNoise(stablePositionWS * (_DetailScale * 2.7));
                 half detail = (half)((detailA - 0.5) * 0.65 + (detailB - 0.5) * 0.35);
                 terrainColor *= 1.0h + detail * _DetailStrength;
 
