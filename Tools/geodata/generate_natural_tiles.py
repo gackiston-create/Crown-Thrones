@@ -126,6 +126,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
     worldcover_paths = resolve_rasters(args.worldcover, "WorldCover", required=True)
     natural_paths = resolve_rasters(args.naturalness, "naturalness")
+    forest_management_paths = resolve_rasters(args.forest_management, "forest management")
     hydro_paths = resolve_rasters(args.hydrography, "hydrography")
     snow_paths = resolve_rasters(args.snow_mask, "snow mask")
 
@@ -133,13 +134,15 @@ def build_tiles(args: argparse.Namespace) -> Path:
     # water, wetland, and snow transparent rather than inventing natural features.
     with rasterio.Env():
         sources = [rasterio.open(path) for path in (
-            worldcover_paths + natural_paths + hydro_paths + snow_paths
+            worldcover_paths + natural_paths + forest_management_paths + hydro_paths + snow_paths
         )]
         try:
             worldcover = sources[:len(worldcover_paths)]
             natural_start = len(worldcover_paths)
             natural = sources[natural_start:natural_start + len(natural_paths)]
-            hydro_start = natural_start + len(natural_paths)
+            forest_start = natural_start + len(natural_paths)
+            forest_management = sources[forest_start:forest_start + len(forest_management_paths)]
+            hydro_start = forest_start + len(forest_management_paths)
             hydro = sources[hydro_start:hydro_start + len(hydro_paths)]
             snow = sources[hydro_start + len(hydro_paths):]
 
@@ -220,6 +223,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(natural, np.uint8, 0) > 0
                             if natural else None
                         )
+                        forest_management_mask = (
+                            warp_group(forest_management, np.uint8, 0) == 11
+                            if forest_management else None
+                        )
                         hydro_mask = (
                             warp_group(hydro, np.uint8, 0) > 0
                             if hydro else None
@@ -232,6 +239,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         classes = map_worldcover_classes(
                             source_classes,
                             naturalness_mask=natural_mask,
+                            forest_management_mask=forest_management_mask,
                             hydrography_mask=hydro_mask,
                             climate_snow_mask=snow_mask,
                         )
@@ -296,6 +304,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         },
         "maskSources": {
             "naturalness": [path.name for path in natural_paths],
+            "forestManagement": [path.name for path in forest_management_paths],
             "hydrography": [path.name for path in hydro_paths],
             "snow": [path.name for path in snow_paths],
         },
@@ -315,6 +324,8 @@ def parse_args() -> argparse.Namespace:
                         help="WorldCover class GeoTIFF or directory; repeatable")
     parser.add_argument("--naturalness", action="append", default=[],
                         help="Independent natural vegetation mask GeoTIFF or directory")
+    parser.add_argument("--forest-management", action="append", default=[],
+                        help="Forest management type GeoTIFF; only class 11 is accepted as unmanaged forest")
     parser.add_argument("--hydrography", action="append", default=[],
                         help="Natural inland water/wetland mask GeoTIFF or directory")
     parser.add_argument("--snow-mask", action="append", default=[],
