@@ -227,7 +227,8 @@ def build(args: argparse.Namespace) -> Path:
         f"size={expected_size:,} bytes",
         flush=True,
     )
-    raster_path = output / FILE_NAME
+    source_file_name = Path(str(metadata.get("key") or metadata.get("filename") or FILE_NAME)).name
+    raster_path = output / source_file_name
 
     if raster_path.is_file() and raster_path.stat().st_size == expected_size:
         sha256, md5 = hash_file(raster_path)
@@ -255,7 +256,7 @@ def build(args: argparse.Namespace) -> Path:
         "acceptedForestClass": 11,
         "classPolicy": CLASS_POLICY,
         "tiles": [{
-            "path": FILE_NAME,
+            "path": source_file_name,
             "size": raster_path.stat().st_size,
             "md5": md5,
             "sha256": sha256,
