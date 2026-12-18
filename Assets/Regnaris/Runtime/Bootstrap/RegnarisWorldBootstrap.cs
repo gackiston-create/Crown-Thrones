@@ -11,7 +11,7 @@ namespace Regnaris.Bootstrap
     /// </summary>
     public sealed class RegnarisWorldBootstrap : MonoBehaviour
     {
-        [SerializeField] private bool buildProceduralPreviewOnStart = true;
+        [SerializeField] private bool buildProceduralPreviewOnStart = false;
         [SerializeField, Range(17, 257)] private int previewResolution = 129;
         [SerializeField, Min(100f)] private float previewTileSize = 40075016.6856f;
         [SerializeField, Min(1f)] private float previewVerticalScale = 1150f;
@@ -54,6 +54,10 @@ namespace Regnaris.Bootstrap
 
         private void Start()
         {
+            EnsureDirectionalLight();
+
+            // The procedural mesh is a diagnostic fallback only. Never cover
+            // real streamed terrain with a synthetic world-sized preview.
             if (buildProceduralPreviewOnStart)
                 BuildProceduralPreview();
         }
@@ -69,7 +73,7 @@ namespace Regnaris.Bootstrap
             }
 
             int resolution = Mathf.Clamp(previewResolution, 17, 257);
-            if ((resolution & (resolution - 1)) != 0 && resolution != 129 && resolution != 257)
+            if (((resolution - 1) & (resolution - 2)) != 0)
                 resolution = 129;
 
             var samples = new float[resolution * resolution];
