@@ -35,7 +35,7 @@ WorldCover class values are categorical identifiers. Do not interpolate them as 
 | 80 | Permanent water bodies | Do not accept as natural water by itself. A source class can include engineered reservoirs. Require a natural hydrography mask. |
 | 90 | Herbaceous wetland | Wetland candidate. Validate with an independent wetland or hydrography source. |
 | 95 | Mangroves | Natural mangrove candidate. Keep the coastal and tidal context. |
-| 100 | Moss and lichen | Natural tundra / sparse vegetation candidate. Validate by climate zone. |
+| 100 | Moss and lichen | Natural tundra / sparse vegetation candidate. Map to tundra only where the Köppen-Geiger class is ET (30) or EF (31). |
 
 ## Runtime class identifiers
 
@@ -53,8 +53,9 @@ The Python preparation module is `Tools/geodata/regnaris_geodata/natural_landcov
 | 7 | Wetland |
 | 8 | Mangrove |
 | 9 | Moss / lichen |
+| 10 | Tundra |
 
-The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. WorldCover class 70 is observed snow/ice; an optional climate mask can filter it, and elevation alone must never create snow. It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
+The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. WorldCover class 70 is observed snow/ice; an optional climate mask can filter it, and elevation alone must never create snow. Moss and lichen become tundra only when the independent Köppen-Geiger raster reports polar tundra (ET, class 30) or frost (EF, class 31). It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
 
 ## Strict content rules
 
@@ -98,7 +99,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257
 ```
 
-All input masks are optional at the command level, but their absence is conservative: the corresponding vegetation, bare-ground, water, and wetland classes remain transparent. Observed WorldCover snow/ice remains available unless a climate mask filters it. The tool does not guess a mask. Cropland, built-up, unknown, and unverified classes remain transparent.
+All input masks are optional at the command level, but their absence is conservative: the corresponding vegetation, bare-ground, water, and wetland classes remain transparent. Tundra also remains unclassified unless both observed moss/lichen cover and polar climate evidence are present. Observed WorldCover snow/ice remains available unless a climate mask filters it. The tool does not guess a mask. Cropland, built-up, unknown, and unverified classes remain transparent.
 
 Output uses PNG RGBA tiles with the same Web Mercator XYZ bounds as terrain. Alpha zero means NoData or excluded. Class colours and source attribution are recorded in the manifest. Categorical data uses nearest-neighbour reprojection only. Every tile has a SHA-256 checksum and class counts.
 
@@ -144,3 +145,14 @@ The downloader queries the public Figshare API for the combined-class GeoTIFF ar
 HydroRIVERS is never accepted without a GLWD v2 mask. River pixels are suppressed wherever GLWD identifies reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), or rice paddies (33). This prevents river lines from restoring excluded human-made or uncertain water classes.
 
 HydroRIVERS is filtered by Strahler stream order to match map scale: order 6 and above at zoom 4, order 5 and above at zoom 5, and order 4 and above at zoom 6. This reduces dense sub-pixel streams and keeps the global overlay readable.
+
+## Köppen-Geiger climate evidence for tundra
+
+The natural-world pipeline can use the global 1 km Köppen-Geiger climate classification for 1991-2020 (Beck et al., 2023). The Stanford Natural Capital Alliance copy is a Cloud-Optimized GeoTIFF with internal overviews. It is licensed CC BY 4.0. The source classification uses integer IDs 1-31. Class 30 is ET (polar tundra) and class 31 is EF (polar frost).
+
+The generator accepts this source with `--climate`. It maps WorldCover class 100 (moss and lichen) to the REGNARIS tundra class only where the climate class is 30 or 31. Other moss/lichen pixels remain class 9. The climate layer does not turn all cold or high-altitude land into tundra. It does not create snow, ice, desert, or vegetation where the land-cover evidence is absent.
+
+Source: Beck, H.E., McVicar, T.R., Vergopolan, N., Berg, A., Lutsko, N.J., Dufour, A., Zeng, Z., Jiang, X., van Dijk, A.I.J.M., and Miralles, D.G. (2023). High-resolution (1 km) Köppen-Geiger maps for 1901-2099 based on constrained CMIP6 projections. *Scientific Data*, 10, 724. DOI: https://doi.org/10.1038/s41597-023-02549-6.
+
+The global COG used by CI is:
+`https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_geiger_climatezones/koppen_geiger_climatezones_1991_2020_1km.tif`
