@@ -10,6 +10,8 @@ Shader "Regnaris/WorldTerrain"
         _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.90
         _DetailScale ("Surface Detail Scale", Float) = 0.0012
         _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.055
+        _NaturalMask ("Natural Land Cover", 2D) = "black" {}
+        _NaturalMaskEnabled ("Natural Land Cover Enabled", Float) = 0
     }
 
     SubShader
@@ -40,12 +42,17 @@ Shader "Regnaris/WorldTerrain"
                 float _RockSlopeEnd;
                 float _DetailScale;
                 float _DetailStrength;
+                float _NaturalMaskEnabled;
             CBUFFER_END
+
+            TEXTURE2D(_NaturalMask);
+            SAMPLER(sampler_NaturalMask);
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
             };
 
             struct Varyings
@@ -55,6 +62,7 @@ Shader "Regnaris/WorldTerrain"
                 half3 normalWS : TEXCOORD1;
                 float heightBlend : TEXCOORD2;
                 float4 shadowCoord : TEXCOORD3;
+                float2 uv : TEXCOORD4;
             };
 
             float Hash31(float3 p)
@@ -100,6 +108,7 @@ Shader "Regnaris/WorldTerrain"
                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
                 output.heightBlend = saturate(input.positionOS.y * _HeightScale);
                 output.shadowCoord = GetShadowCoord(positionInputs);
+                output.uv = input.uv;
                 return output;
             }
 
@@ -125,6 +134,12 @@ Shader "Regnaris/WorldTerrain"
                 float detailB = ValueNoise(input.positionWS * (_DetailScale * 2.7));
                 half detail = (half)((detailA - 0.5) * 0.65 + (detailB - 0.5) * 0.35);
                 terrainColor *= 1.0h + detail * _DetailStrength;
+
+                half4 naturalMask = SAMPLE_TEXTURE2D(_NaturalMask, sampler_NaturalMask, input.uv);
+                terrainColor = lerp(
+                    terrainColor,
+                    naturalMask.rgb,
+                    saturate(naturalMask.a * _NaturalMaskEnabled));
 
                 half3 ambient = SampleSH(normalWS);
                 half directLighting = 0.20h + ndotl * mainLight.shadowAttenuation * 0.80h;
