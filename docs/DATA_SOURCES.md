@@ -162,3 +162,9 @@ The current downloader selects the 100 m GeoTIFF from the Zenodo record metadata
 HydroRIVERS line pixels are suppressed wherever the GLWD v2 grid identifies reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), or rice paddies (33). This prevents river lines from restoring excluded human-made or uncertain water classes.
 
 HydroRIVERS is filtered by Strahler stream order to match map scale: order 6 and above at zoom 4, order 5 and above at zoom 5, and order 4 and above at zoom 6. This reduces dense sub-pixel streams and keeps the global overlay readable.
+
+## Köppen-Geiger climate classification
+
+The natural-world generator accepts the 1991-2020 global Köppen-Geiger 1 km COG from the Stanford Natural Capital Alliance. It is CC BY 4.0 and is attributed to Beck et al. (2023), DOI 10.1038/s41597-023-02549-6. Climate classes 30 (ET) and 31 (EF) are used only with ESA WorldCover class 100 (moss/lichen) to identify tundra. Climate alone does not create tundra, snow, ice, or desert.
+
+COG: https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_geiger_climatezones/koppen_geiger_climatezones_1991_2020_1km.tif
