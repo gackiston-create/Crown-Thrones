@@ -60,6 +60,17 @@ class NaturalLandCoverTests(unittest.TestCase):
         )
         self.assertEqual(int(without_forest_evidence[0, 0]), int(NODATA))
 
+        human_modified = np.array([[False, True, True, True]], dtype=bool)
+        screened = map_worldcover_classes(
+            source,
+            naturalness_mask=human_modified,
+            forest_management_mask=natural,
+        )
+        np.testing.assert_array_equal(
+            screened,
+            np.array([[NODATA, SHRUBLAND, GRASSLAND, MANGROVE]], dtype=np.uint8),
+        )
+
     def test_worldcover_snow_is_observed_but_water_needs_hydrography(self) -> None:
         source = np.array([[70, 80, 90]], dtype=np.uint8)
         observed = map_worldcover_classes(source)
