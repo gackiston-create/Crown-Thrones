@@ -595,7 +595,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 if crs.is_geographic:
                     bottom = max(bottom, -max_mercator_latitude)
                     top = min(top, max_mercator_latitude)
-                if right <= left or top <= bottom:
+                if right < left or top < bottom:
                     return
                 bounds = transform_bounds(
                     crs,
@@ -606,7 +606,15 @@ def build_tiles(args: argparse.Namespace) -> Path:
                     top,
                     densify_pts=41,
                 )
-                if np.all(np.isfinite(bounds)) and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+                if np.all(np.isfinite(bounds)):
+                    left, bottom, right, top = bounds
+                    if right <= left or top <= bottom:
+                        bounds = (
+                            min(left, right) - 1.0,
+                            min(bottom, top) - 1.0,
+                            max(left, right) + 1.0,
+                            max(bottom, top) + 1.0,
+                        )
                     projected_sources.append(bounds)
 
             for group in (
