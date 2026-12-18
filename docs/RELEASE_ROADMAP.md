@@ -62,3 +62,5 @@ The verified ETOPO package supplies elevation and ocean bathymetry. It does not 
 - Keep source rasters and temporary mosaics out of the APK.
 - Keep the data package and runtime cache within the agreed mobile storage budget.
 - Preserve the exact Copernicus attribution and legal notice in the distributed game.
+
+- An independent `[natural]` trigger is available for the combined global natural data build. It avoids rebuilding the ETOPO terrain package when only natural layers change.
