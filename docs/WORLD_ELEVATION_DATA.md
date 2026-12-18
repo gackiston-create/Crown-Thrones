@@ -2,18 +2,20 @@
 
 ## Selected global source
 
-The first production candidate is **Copernicus DEM GLO-30, DGED**.
+Use a two-level source plan:
 
-- Coverage: global land coverage.
-- Grid spacing: 1 arc-second, approximately 30 m.
-- Horizontal CRS: WGS 84 (EPSG:4326).
-- Vertical reference: EGM2008.
-- Raster format: GeoTIFF or DTED.
-- Data type: Digital Surface Model (DSM), not a bare-earth DTM.
+- **Copernicus DEM GLO-90** is the global land-height base. It has worldwide coverage at 90 m.
+- **Copernicus DEM GLO-30 Public** supplies higher detail where its public tile coverage exists. A small subset of countries is not released in the public bucket. Do not treat it as complete global coverage.
 
-The DSM distinction matters. Copernicus GLO-30 can include the tops of buildings and vegetation. It is a strong global base for a strategy map, but it is not a perfect bare-earth terrain model. The rendering layer must not describe it as a pure ground-height model.
+Both products use WGS 84 geographic coordinates and EGM2008 heights. The public AWS buckets provide Cloud Optimized GeoTIFF tiles and allow anonymous access. No AWS account or CDSE login is needed for these public buckets. The bucket names are `copernicus-dem-90m` and `copernicus-dem-30m` in `eu-central-1`.
 
-The official data page says that GLO-30 has global coverage and is available to registered members of the general public. Bulk download uses temporary credentials through the Copernicus Data Space Ecosystem (CDSE). The user must accept the applicable licence before use.
+Both products are Digital Surface Models (DSM), not bare-earth DTMs. They can include the tops of buildings and vegetation. The rendering layer must not describe them as pure ground-height data.
+
+Official AWS Open Data registry:
+https://registry.opendata.aws/copernicus-dem/
+
+Dataset readme and tile naming:
+https://copernicus-dem-90m.s3.amazonaws.com/readme.html
 
 Official sources:
 - https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
