@@ -581,48 +581,73 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 if dataset.count < 1:
                     raise ValueError(f"raster has no bands: {dataset.name}")
 
-            # Prefer the global land-cover extent, then GLWD, then vector bounds.
+            # Use the union of every independent source extent. WorldCover
+            # excludes Antarctica, while other natural sources can extend farther.
+            from rasterio.crs import CRS
             from rasterio.warp import transform_bounds
-            if worldcover:
-                projected = transform_bounds(
-                    worldcover[0].crs,
+
+            projected_sources = []
+            max_mercator_latitude = 85.0511287798066
+
+            def append_projected_bounds(source_crs, source_bounds):
+                crs = CRS.from_user_input(source_crs)
+                left, bottom, right, top = map(float, source_bounds)
+                if crs.is_geographic:
+                    bottom = max(bottom, -max_mercator_latitude)
+                    top = min(top, max_mercator_latitude)
+                if right <= left or top <= bottom:
+                    return
+                bounds = transform_bounds(
+                    crs,
                     "EPSG:3857",
-                    *worldcover[0].bounds,
+                    left,
+                    bottom,
+                    right,
+                    top,
                     densify_pts=41,
                 )
-            elif glwd:
-                projected = transform_bounds(
-                    glwd[0].crs,
-                    "EPSG:3857",
-                    *glwd[0].bounds,
-                    densify_pts=41,
-                )
-            else:
-                river_bounds = [
-                    transform_bounds(
+                if np.all(np.isfinite(bounds)) and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+                    projected_sources.append(bounds)
+
+            for group in (
+                worldcover,
+                natural,
+                bare_ground,
+                forest_management,
+                hydro,
+                wetlands,
+                snow,
+                glwd,
+                climate,
+                human_modification,
+            ):
+                for dataset in group:
+                    append_projected_bounds(dataset.crs, dataset.bounds)
+
+            if river_rasterizer is not None:
+                for collection in river_rasterizer.collections:
+                    append_projected_bounds(
                         collection.crs_wkt or collection.crs,
-                        "EPSG:3857",
-                        *collection.bounds,
-                        densify_pts=41,
+                        collection.bounds,
                     )
-                    for collection in river_rasterizer.collections
-                ]
+
+            if not projected_sources:
+                raise ValueError("no valid geographic source bounds are available")
+
+            projected = (
+                min(item[0] for item in projected_sources),
+                min(item[1] for item in projected_sources),
+                max(item[2] for item in projected_sources),
+                max(item[3] for item in projected_sources),
+            )
+            if projected[2] <= projected[0] or projected[3] <= projected[1]:
+                left, bottom, right, top = projected
                 projected = (
-                    min(item[0] for item in river_bounds),
-                    min(item[1] for item in river_bounds),
-                    max(item[2] for item in river_bounds),
-                    max(item[3] for item in river_bounds),
+                    min(left, right) - 1.0,
+                    min(bottom, top) - 1.0,
+                    max(left, right) + 1.0,
+                    max(bottom, top) + 1.0,
                 )
-                if projected[2] <= projected[0] or projected[3] <= projected[1]:
-                    # A test or a narrow river source can have a zero-width or
-                    # zero-height envelope. Add a one-metre margin for tile selection.
-                    left, bottom, right, top = projected
-                    projected = (
-                        min(left, right) - 1.0,
-                        min(bottom, top) - 1.0,
-                        max(left, right) + 1.0,
-                        max(bottom, top) + 1.0,
-                    )
 
             zoom_ranges = []
             tile_count = 0
