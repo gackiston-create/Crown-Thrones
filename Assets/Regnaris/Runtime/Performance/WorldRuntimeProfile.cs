@@ -61,7 +61,7 @@ namespace Regnaris.Performance
                 QualitySettings.lodBias = 0.8f;
                 QualitySettings.shadowDistance = 35f;
                 QualitySettings.antiAliasing = 0;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 1, 9);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 1, 15);
             }
             else if (tier == RuntimePerformanceTier.Balanced)
             {
@@ -110,7 +110,7 @@ namespace Regnaris.Performance
         {
             // Release old streamed tiles before the device terminates the process.
             if (terrainStreamer != null)
-                terrainStreamer.ConfigureRuntimeBudget(1, 1, 1, 9);
+                terrainStreamer.ConfigureRuntimeBudget(1, 2, 1, 15);
 
             QualitySettings.lodBias = 0.6f;
             QualitySettings.shadowDistance = 20f;
