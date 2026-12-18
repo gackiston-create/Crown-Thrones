@@ -74,6 +74,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 zoom_max=0,
                 resolution=17,
                 max_tiles=1,
+                dataset_id="test-glwd-natural",
             )
             manifest_path = build_tiles(args)
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
