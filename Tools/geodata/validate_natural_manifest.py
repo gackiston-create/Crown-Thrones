@@ -80,7 +80,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "cropland": "excluded",
         "builtUp": "excluded",
         "unknown": "transparent",
-        "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
+        "forest": "requires unmanaged forest-management class 11 and GHM v3 all-threats score exactly 0.0",
         "bareGround": "WorldCover class 60 requires an independent natural geology mask or GHM v3 2022 all-threats score of exactly 0.0",
         "vegetation": "WorldCover classes 20, 30, and 95 require an independent naturalness mask or GHM v3 2022 all-threats score of exactly 0.0",
         "water": "requires GLWD natural water classes or an independent natural hydrography mask/HydroRIVERS geometry",
