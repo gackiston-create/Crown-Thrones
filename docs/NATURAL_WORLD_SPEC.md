@@ -1,0 +1,52 @@
+# REGNARIS natural-world specification
+
+## Non-negotiable content rule
+
+The rendered world contains natural features only. Do not add human settlements or infrastructure as map objects, overlays, labels, icons, or layers.
+
+Explicitly excluded:
+- Cities, towns, villages, settlements, houses, and all other buildings
+- Roads, highways, railways, bridges, ports, airports, and power lines
+- Farms, plantations, managed fields, industrial areas, mines, and quarries
+- Dams, canals, reservoirs created by people, and other engineered structures
+- Political borders, administrative boundaries, and labels for human places
+
+## Natural feature layers
+
+| Layer | Content | Data requirement |
+|---|---|---|
+| Elevation | Mountains, peaks, hills, ridges, valleys, plateaus, cliffs, plains, dunes | Global DEM / DTM |
+| Bathymetry | Ocean floor, trenches, shelves, seamounts | Global bathymetry |
+| Vegetation | Forest, woodland, shrubland, grassland, sparse vegetation | Natural land-cover classification |
+| Climate biomes | Desert, savanna, temperate, boreal, tropical, tundra | Climate normals plus ecological classification |
+| Snow and ice | Seasonal snow, permanent snow, glaciers, ice sheets, sea ice | Snow/ice observation products |
+| Inland water | Natural rivers, lakes, wetlands, marshes, floodplains | Hydrography and wetland inventories |
+| Coast and geology | Beaches, dunes, reefs, cliffs, exposed rock, volcanic landforms | Coastline, geology, and geomorphology datasets |
+
+## Rendering rules
+
+- Terrain geometry must come from validated elevation samples.
+- Forests and other vegetation must be placed only where natural land-cover data supports them.
+- Use biome-specific vegetation density and species silhouettes. Do not cover lakes, glaciers, bare rock, or desert surfaces with forest instances.
+- Snow must follow elevation, latitude, climate, and available snow/ice data. A height-only snow threshold is a visual fallback, not a global snow model.
+- Rivers and lakes must follow hydrographic source geometry. Do not invent a river network from random lines.
+- Procedural detail may add local texture, small rocks, grass, and visual variation. It must not invent major terrain forms or biome boundaries.
+- Human-made and agricultural land-cover classes must not render as human objects or cultivated patterns. Where source coverage is anthropogenic, show the natural terrain base with a documented biome estimate, or leave the biome layer neutral if no defensible estimate exists.
+- Keep a source record for every layer: dataset, version/date, resolution, licence, CRS, classification mapping, vertical datum where relevant, and NoData policy.
+
+## Current data status
+
+- NOAA ETOPO 2022 supplies global elevation and ocean bathymetry. It does not supply vegetation or ecological biome classes.
+- The current verified terrain artifact is a terrain base, not a complete natural-world dataset.
+- Forest, vegetation, snow/ice, wetlands, and inland hydrography layers are not yet integrated or validated.
+- Do not mark the natural-world map complete until each planned layer has source data, runtime integration, validation, and an in-engine visual test.
+
+## Implementation order
+
+1. Preserve and validate the global elevation/bathymetry base.
+2. Add natural land-cover and biome source data with explicit class mapping.
+3. Add hydrography, wetlands, coast, and inland water.
+4. Add snow and ice observations and climate-aware snow rendering.
+5. Add scalable vegetation instances and natural surface materials.
+6. Validate biome boundaries, coastlines, NoData, LOD transitions, memory use, and Android performance.
+7. Test the final scene on the target Android device before release.
