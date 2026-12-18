@@ -26,6 +26,12 @@ This file is the current release checklist. A green Python validation job is not
 - The terrain shader has not yet been compiled by the Unity Editor.
 - Device profiling on the target Android phone has not been done.
 
+## Natural-only world scope
+
+The map must contain natural features only. Do not implement or import city, village, settlement, building, road, rail, farm, industrial, or other human-infrastructure layers. Natural layers include terrain landforms, vegetation, forests, grasslands, deserts, tundra, wetlands, rivers, lakes, coasts, snow, ice, glaciers, and volcanic features.
+
+The verified ETOPO package supplies elevation and ocean bathymetry. It does not supply vegetation or biome data. A separate natural-land-cover and hydrography pipeline is required before forests, grasslands, wetlands, and inland water can be treated as data-backed features. Do not claim those features are complete until their source data is integrated and validated.
+
 ## Required order of work
 
 1. **Acquire and validate source data.** Download GLO-90 for broad global coverage and GLO-30 Public for higher detail where it is available. Keep the product version, vertical datum, attribution, and licence notices with the source files.
