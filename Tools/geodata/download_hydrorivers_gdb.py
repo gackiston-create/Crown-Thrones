@@ -110,10 +110,15 @@ def build(args: argparse.Namespace) -> Path:
             raise
 
     archive_sha = sha256_file(archive_path)
-    geodatabase = safe_extract_geodatabase(
-        archive_path,
-        output / "HydroRIVERS",
-    )
+    geodatabase_root = output / "HydroRIVERS"
+    existing_tables = list(geodatabase_root.rglob("*.gdbtable"))
+    if existing_tables:
+        geodatabase = existing_tables[0].parent
+    else:
+        geodatabase = safe_extract_geodatabase(
+            archive_path,
+            geodatabase_root,
+        )
 
     try:
         import fiona
