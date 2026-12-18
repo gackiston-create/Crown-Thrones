@@ -28,9 +28,6 @@ REQUIRED = {
     "policy",
     "tiles",
 }
-CLASS_IDS = set(range(1, 10))
-
-
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -53,7 +50,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
     if missing:
         return ["missing fields: " + ", ".join(missing)]
 
-    if manifest["schemaVersion"] != 1:
+    if isinstance(manifest["schemaVersion"], bool) or manifest["schemaVersion"] != 1:
         errors.append("schemaVersion must be 1")
     if manifest["coordinateReferenceSystem"] != "EPSG:3857":
         errors.append("coordinateReferenceSystem must be EPSG:3857")
@@ -61,6 +58,10 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         errors.append("tileScheme must be XYZ")
     if manifest["tileFormat"] != "PNG RGBA":
         errors.append("tileFormat must be PNG RGBA")
+    if not isinstance(manifest["sourceLicense"], str) or not manifest["sourceLicense"].strip():
+        errors.append("sourceLicense must be declared")
+    if not isinstance(manifest["sourceAttribution"], str) or not manifest["sourceAttribution"].strip():
+        errors.append("sourceAttribution must be declared")
     if manifest["resampling"] != "nearest":
         errors.append("categorical rasters must use nearest resampling")
     resolution = manifest["tileResolution"]
@@ -155,13 +156,6 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
                     )
                     alpha = rgba[:, :, 3]
                     visible = alpha > 0
-                    if np.any(~np.isin(rgba[:, :, 0][visible], [c[0] for c in (
-                        (43, 91, 48), (116, 128, 62), (151, 158, 91),
-                        (157, 139, 111), (226, 236, 241), (53, 111, 151),
-                        (83, 129, 111), (47, 105, 83), (112, 132, 91),
-                    )])):
-                        # Full RGB palette validation below catches all channels.
-                        pass
                     palette = {
                         (43, 91, 48, 255), (116, 128, 62, 255),
                         (151, 158, 91, 255), (157, 139, 111, 255),
