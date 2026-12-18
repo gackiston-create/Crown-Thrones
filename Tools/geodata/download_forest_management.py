@@ -47,14 +47,7 @@ def hash_file(path: Path) -> tuple[str, str]:
     return sha256.hexdigest(), md5.hexdigest()
 
 
-def get_record_file() -> dict[str, object]:
-    request = urllib.request.Request(
-        API_URL,
-        headers={"User-Agent": "REGNARIS-geodata/1.0"},
-    )
-    with urllib.request.urlopen(request, timeout=90) as response:
-        record = json.loads(response.read().decode("utf-8"))
-
+def select_record_file(record: dict[str, object]) -> dict[str, object]:
     files = record.get("files", [])
     if isinstance(files, dict):
         files = list(files.values())
@@ -84,6 +77,16 @@ def get_record_file() -> dict[str, object]:
         f"Could not identify one 100 m forest-management GeoTIFF in Zenodo record "
         f"{RECORD_ID}. Candidates={len(candidates)}. Available files={available_names}"
     )
+
+
+def get_record_file() -> dict[str, object]:
+    request = urllib.request.Request(
+        API_URL,
+        headers={"User-Agent": "REGNARIS-geodata/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=90) as response:
+        record = json.loads(response.read().decode("utf-8"))
+    return select_record_file(record)
 
 
 def get_download_url(file_info: dict[str, object]) -> str:
