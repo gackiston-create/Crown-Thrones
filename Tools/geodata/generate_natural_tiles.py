@@ -2,7 +2,8 @@
 """Build a natural-only RGBA PNG tile pyramid from categorical land-cover rasters.
 
 Input classes follow ESA WorldCover 2021 v200. Optional independent masks
-are required for vegetation naturalness, natural hydrography, and snow/ice.
+are required for forest management, vegetation naturalness, natural geology,
+natural hydrography, wetlands, and snow/ice.
 Unknown and unverified pixels stay transparent. The output uses the same
 Web Mercator XYZ tile bounds as REGNARIS terrain, but is a separate dataset.
 """
