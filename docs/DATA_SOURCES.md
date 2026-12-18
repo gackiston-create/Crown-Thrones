@@ -77,3 +77,28 @@ The current RGHT generator can reproject a source DEM and create compressed runt
 The target application budget is approximately 1.5 GB, with a 2 GB maximum target. This is a package budget, not permission to reduce source accuracy without measurement.
 
 Do not solve the size limit by silently dropping close-range terrain. Generate a multi-resolution pyramid, measure the compressed output, and preserve the best available source resolution in regions where the source data supports it. Keep raw source data separate from runtime data.
+
+
+## Natural land-cover source
+
+### ESA WorldCover 2021 v200
+
+- Provider: ESA WorldCover consortium.
+- Reference year: 2021.
+- Resolution: 10 m at the equator.
+- Coverage: global land, with known gaps in Antarctica and the far north.
+- Format: 3 x 3 degree Cloud-Optimized GeoTIFF tiles in EPSG:4326.
+- License: Creative Commons Attribution 4.0 International.
+- DOI: https://doi.org/10.5281/zenodo.7254221
+- Official access and attribution: https://esa-worldcover.org/en/data-access
+- Product manual: https://worldcover2021.esa.int/data/docs/WorldCover_PUM_V2.0.pdf
+
+Required attribution:
+
+"© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium"
+
+WorldCover has 11 classes. Cropland (40) and built-up (50) must be excluded. Tree cover (10) does not distinguish natural forest from plantations. Permanent water (80) can include engineered reservoirs. These classes must not be presented as confirmed natural features without additional validation. Snow/ice and wetland classes also require climate or hydrography checks.
+
+The source collection is about 117 GB. It must be reduced to a compact categorical pyramid before Android packaging. Class IDs must use nearest-neighbour or area-based categorical aggregation, never bilinear or cubic interpolation. Unknown and excluded classes remain NoData.
+
+The implementation rules and full class mapping are in [NATURAL_LANDCOVER_SPEC.md](NATURAL_LANDCOVER_SPEC.md). The source is a candidate for the natural land-cover layer. It is not yet integrated into the runtime dataset.
