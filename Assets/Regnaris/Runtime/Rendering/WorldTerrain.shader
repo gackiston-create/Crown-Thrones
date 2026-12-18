@@ -6,10 +6,10 @@ Shader "Regnaris/WorldTerrain"
         _HighColor ("High Elevation", Color) = (0.48, 0.43, 0.32, 1)
         _RockColor ("Exposed Rock", Color) = (0.38, 0.36, 0.32, 1)
         _SnowColor ("Summit Snow", Color) = (0.82, 0.85, 0.88, 1)
-        _HeightScale ("Height Blend Scale", Float) = 0.00055
+        _HeightScale ("Height Blend Scale", Float) = 0.00018
         _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.68
         _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.90
-        _DetailScale ("Surface Detail Scale", Float) = 0.00022
+        _DetailScale ("Surface Detail Scale", Float) = 0.0012
         _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.055
     }
 
