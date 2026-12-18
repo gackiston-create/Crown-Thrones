@@ -79,6 +79,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "cropland": "excluded",
         "builtUp": "excluded",
         "unknown": "transparent",
+        "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
         "vegetation": "requires independent naturalness mask",
         "waterAndWetland": "requires independent natural hydrography mask",
         "snowAndIce": "requires independent climate or observation mask",
