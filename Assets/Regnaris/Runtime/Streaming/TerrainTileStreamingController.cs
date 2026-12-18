@@ -573,12 +573,16 @@ namespace Regnaris.Terrain
                 return leftDistance.CompareTo(rightDistance);
             });
 
-            if (desiredTiles.Count > maxResidentTiles)
+            if (prioritizedDesiredTiles.Count > maxResidentTiles)
             {
-                Debug.LogError(
-                    "REGNARIS: requested view needs " + desiredTiles.Count +
-                    " tiles, above the resident tile limit " + maxResidentTiles + ".",
-                    this);
+                int overflow = prioritizedDesiredTiles.Count - maxResidentTiles;
+                for (int index = prioritizedDesiredTiles.Count - 1;
+                     index >= maxResidentTiles;
+                     index--)
+                {
+                    desiredTiles.Remove(prioritizedDesiredTiles[index]);
+                }
+                prioritizedDesiredTiles.RemoveRange(maxResidentTiles, overflow);
             }
         }
 
