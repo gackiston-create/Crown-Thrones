@@ -123,7 +123,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257
 ```
 
-The mask inputs are optional, but the output stays transparent for the related classes when a mask is missing. HydroRIVERS vector lines are rasterized from zoom 4 by default. This avoids loading the full global river network into low-zoom tiles. The forest-management input uses only class 11 (unmanaged, naturally regenerating forest). Do not use class 20 or plantation classes as natural forest.
+Vegetation, geology, and other evidence masks are optional. The output stays transparent for related classes when a mask is missing. GLWD v2 is mandatory when HydroRIVERS lines are used. HydroRIVERS vector lines are rasterized from zoom 4 by default. This avoids loading the full global river network into low-zoom tiles. The forest-management input uses only class 11 (unmanaged, naturally regenerating forest). Do not use class 20 or plantation classes as natural forest.
 
 Validate all output tiles:
 
@@ -162,7 +162,7 @@ python Tools/geodata/download_hydrorivers.py \
 
 The downloader checks the archive size and SHA-256, tests the ZIP, extracts only the Shapefile components, rejects unsafe archive paths, and records source metadata.
 
-Pass the extracted `.shp` file to `generate_natural_tiles.py` with `--rivers`. The generator rasterizes only the tile-intersecting river reaches. It processes reaches in bounded batches and starts at zoom 4 by default. HydroRIVERS is a mapped river network, not a complete inventory of small streams. Keep its official HydroSHEDS license and attribution with the game data.
+Pass the extracted `.shp` file to `generate_natural_tiles.py` with `--rivers` and a GLWD v2 source manifest with `--glwd`. The generator rejects HydroRIVERS-only input without the GLWD exclusion mask. It rasterizes only tile-intersecting reaches, processes them in bounded batches, and starts at zoom 4 by default. HydroRIVERS is a mapped river network, not a complete inventory of small streams. Keep its official HydroSHEDS license and attribution with the game data.
 
 
 ### Build a global natural-world overlay
