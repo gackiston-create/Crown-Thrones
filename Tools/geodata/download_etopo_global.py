@@ -7,7 +7,7 @@ import argparse
 import hashlib
 import json
 import sys
-import urllib.error
+import time
 import urllib.request
 from pathlib import Path
 
@@ -73,33 +73,44 @@ def download_source(output_dir: Path, overwrite: bool = False) -> Path:
         digest = sha256_file(destination)
     else:
         temporary = destination.with_suffix(destination.suffix + ".part")
-        request = urllib.request.Request(
-            SOURCE_URL,
-            headers={"User-Agent": "REGNARIS-geodata-builder/1.0"},
-        )
-        digest = hashlib.sha256()
-        try:
-            with urllib.request.urlopen(request, timeout=90) as response:
-                status = getattr(response, "status", 200)
-                if status != 200:
-                    raise RuntimeError(f"ETOPO server returned HTTP {status}.")
-                with temporary.open("wb") as stream:
-                    while True:
-                        chunk = response.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        stream.write(chunk)
-                        digest.update(chunk)
-                    stream.flush()
-            if temporary.stat().st_size < 100 * 1024 * 1024:
-                raise RuntimeError("ETOPO download is unexpectedly small.")
-            raster_info = validate_geotiff(temporary)
-            temporary.replace(destination)
-        except (OSError, urllib.error.URLError, RuntimeError, ValueError):
-            if temporary.exists():
-                temporary.unlink()
-            raise
-        digest = digest.hexdigest()
+        last_error = None
+        for attempt in range(3):
+            try:
+                request = urllib.request.Request(
+                    SOURCE_URL,
+                    headers={"User-Agent": "REGNARIS-geodata-builder/1.0"},
+                )
+                digest = hashlib.sha256()
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    status = getattr(response, "status", 200)
+                    if status != 200:
+                        raise RuntimeError(f"ETOPO server returned HTTP {status}.")
+                    with temporary.open("wb") as stream:
+                        while True:
+                            chunk = response.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            stream.write(chunk)
+                            digest.update(chunk)
+                        stream.flush()
+
+                if temporary.stat().st_size < 100 * 1024 * 1024:
+                    raise RuntimeError("ETOPO download is unexpectedly small.")
+
+                raster_info = validate_geotiff(temporary)
+                temporary.replace(destination)
+                digest = digest.hexdigest()
+                last_error = None
+                break
+            except Exception as exc:
+                last_error = exc
+                if temporary.exists():
+                    temporary.unlink()
+                if attempt < 2:
+                    time.sleep(3 * (attempt + 1))
+
+        if last_error is not None:
+            raise RuntimeError(f"Could not acquire a valid ETOPO source: {last_error}") from last_error
 
     manifest = {
         "dataset": "ETOPO 2022 60 Arc-Second Global Relief Model",
