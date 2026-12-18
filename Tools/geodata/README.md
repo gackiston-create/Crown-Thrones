@@ -12,6 +12,22 @@ Raster row zero is the north edge. The Unity mesh builder converts this to
 south-to-north scene coordinates and preserves the same edge sample positions
 between neighbouring tiles.
 
+## Download public Copernicus source tiles
+
+The public AWS mirrors do not require AWS credentials. Download a bounded area first. The bounding box order is west, south, east, north, in degrees. A box can cross the antimeridian when west is greater than east.
+
+```bash
+python Tools/geodata/download_copernicus_tiles.py \
+  --bbox 5 47 10 52 \
+  --resolution 90 \
+  --output /tmp/copernicus-source \
+  --max-tiles 100
+```
+
+Use `--resolution 30` for the public GLO-30 bucket. GLO-30 has some unreleased country tiles. GLO-90 is the global fallback. Both products are DSM data and can include buildings and vegetation.
+
+The downloader writes `copernicus-source-manifest.json` with source paths and SHA-256 hashes. Keep this file with the source archive.
+
 ## Generate terrain tiles
 
 Install dependencies:
@@ -31,7 +47,7 @@ python Tools/geodata/generate_tiles.py \
   --zoom-max 4
 ```
 
-The source raster must have a correct CRS. The vertical datum label must
+The `--input` option can be repeated or can point to a directory of GeoTIFF files. The generator processes source files per output tile. It does not need a large intermediate mosaic. The source rasters must have a correct CRS. The vertical datum label must
 describe the source data. Use --vertical-unit-scale 0.3048 for elevation
 values in international feet. Do not use a unit multiplier to compensate
 for an unknown vertical datum.
