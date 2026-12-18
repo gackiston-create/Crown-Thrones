@@ -74,6 +74,11 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "AddComponent<NaturalLandCoverTileLoader>",
             "naturalLandCover.Configure(streaming)",
         ),
+        "Assets/Regnaris/Runtime/Performance/WorldRuntimeProfile.cs": (
+            "ConfigureRuntimeBudget(1, 2, 1, 15)",
+            "ConfigureRuntimeBudget(1, 4, 2, 16)",
+            "ConfigureRuntimeBudget(1, 6, 3, 24)",
+        ),
     }
 
     errors: list[str] = []
