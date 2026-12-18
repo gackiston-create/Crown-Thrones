@@ -106,6 +106,67 @@ def write_png(path: Path, rgba: np.ndarray) -> None:
     temporary.replace(path)
 
 
+def rasterize_river_sources(
+    source_paths: list[Path],
+    bounds: tuple[float, float, float, float],
+    transform,
+    shape: tuple[int, int],
+) -> np.ndarray:
+    """Rasterize HydroRIVERS-like line sources into a binary natural-water mask."""
+    if not source_paths:
+        return np.zeros(shape, dtype=np.uint8)
+
+    try:
+        import fiona
+        from rasterio.features import rasterize
+        from rasterio.warp import transform_bounds, transform_geom
+    except ImportError as exc:
+        raise RuntimeError(
+            "River vector processing requires Fiona. Install geodata requirements."
+        ) from exc
+
+    west, south, east, north = bounds
+    geometries = []
+    for path in source_paths:
+        with fiona.open(path) as collection:
+            source_crs = collection.crs_wkt or collection.crs
+            if not source_crs:
+                raise ValueError(f"river vector has no CRS: {path}")
+
+            source_bounds = transform_bounds(
+                "EPSG:3857",
+                source_crs,
+                west,
+                south,
+                east,
+                north,
+                densify_pts=21,
+            )
+            for feature in collection.filter(bbox=source_bounds):
+                geometry = feature.get("geometry")
+                if geometry is None:
+                    continue
+                projected = transform_geom(
+                    source_crs,
+                    "EPSG:3857",
+                    geometry,
+                    precision=-1,
+                )
+                geometries.append((projected, 1))
+
+    if not geometries:
+        return np.zeros(shape, dtype=np.uint8)
+
+    return rasterize(
+        geometries,
+        out_shape=shape,
+        transform=transform,
+        fill=0,
+        all_touched=True,
+        dtype="uint8",
+    )
+
+
 def build_tiles(args: argparse.Namespace) -> Path:
     try:
         import rasterio
@@ -129,6 +190,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
     forest_management_paths = resolve_rasters(args.forest_management, "forest management")
     hydro_paths = resolve_rasters(args.hydrography, "hydrography")
     snow_paths = resolve_rasters(args.snow_mask, "snow mask")
+    river_paths = [Path(value).resolve() for value in args.rivers]
+    for path in river_paths:
+        if not path.exists():
+            raise FileNotFoundError(f"river vector source does not exist: {path}")
 
     # The masks are explicit inputs. Without them, the mapper keeps vegetation,
     # water, wetland, and snow transparent rather than inventing natural features.
@@ -229,8 +294,18 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
                         hydro_mask = (
                             warp_group(hydro, np.uint8, 0) > 0
-                            if hydro else None
+                            if hydro else np.zeros(shape, dtype=bool)
                         )
+                        if river_paths:
+                            river_mask = rasterize_river_sources(
+                                river_paths,
+                                (left, bottom, right, top),
+                                transform,
+                                shape,
+                            ) > 0
+                            hydro_mask |= river_mask
+                        if not hydro and not river_paths:
+                            hydro_mask = None
                         snow_mask = (
                             warp_group(snow, np.uint8, 0) > 0
                             if snow else None
@@ -307,6 +382,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "naturalness": [path.name for path in natural_paths],
             "forestManagement": [path.name for path in forest_management_paths],
             "hydrography": [path.name for path in hydro_paths],
+            "rivers": [path.name for path in river_paths],
             "snow": [path.name for path in snow_paths],
         },
         "tiles": records,
@@ -327,6 +403,8 @@ def parse_args() -> argparse.Namespace:
                         help="Independent natural vegetation mask GeoTIFF or directory")
     parser.add_argument("--forest-management", action="append", default=[],
                         help="Forest management type GeoTIFF; only class 11 is accepted as unmanaged forest")
+    parser.add_argument("--rivers", action="append", default=[],
+                        help="HydroRIVERS vector dataset (Shapefile or GeoPackage); repeatable")
     parser.add_argument("--hydrography", action="append", default=[],
                         help="Natural inland water/wetland mask GeoTIFF or directory")
     parser.add_argument("--snow-mask", action="append", default=[],
