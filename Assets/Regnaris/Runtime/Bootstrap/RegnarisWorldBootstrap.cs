@@ -140,6 +140,9 @@ namespace Regnaris.Bootstrap
             var light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.1f;
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.78f;
+            light.shadowResolution = LightShadowResolution.Medium;
             lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
         }
 
