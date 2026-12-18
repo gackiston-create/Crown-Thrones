@@ -18,7 +18,7 @@ on:
         type: boolean
         default: false
       build_natural_data:
-        description: Download and build the global natural river overlay
+        description: Download and build global natural-world layers
         required: true
         type: boolean
         default: false
