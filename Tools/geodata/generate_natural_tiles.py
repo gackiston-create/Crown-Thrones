@@ -745,12 +745,12 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         has_snow_ice = bool(np.any(source_classes == 70))
                         has_moss_lichen = bool(np.any(source_classes == 100))
                         has_naturalness_candidates = bool(
-                            np.any(np.isin(source_classes, (20, 30, 60, 95)))
+                            np.any(np.isin(source_classes, (10, 20, 30, 60, 95)))
                         )
 
                         natural_mask = (
                             warp_group(natural, np.uint8, 0) > 0
-                            if natural and has_shrub_grass_or_mangrove else None
+                            if natural and (has_tree_cover or has_shrub_grass_or_mangrove) else None
                         )
                         bare_ground_mask = (
                             warp_group(bare_ground, np.uint8, 0) > 0
