@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build runtime RGHT float32 tiles from a source elevation raster.
+"""Build runtime RGHT float32 tiles from one or more source elevation rasters.
 
 Each file has a 32-byte little-endian header followed by row-major float32
 samples. Raster row zero is the tile's north edge. Adjacent tile samples are
@@ -15,6 +15,7 @@ import math
 import struct
 import sys
 import zlib
+from contextlib import ExitStack
 from pathlib import Path
 
 from regnaris_geodata.mercator import (
@@ -60,17 +61,9 @@ def write_rght_tile(path: Path, samples, overwrite: bool) -> tuple[float, float]
     compressed_payload = compressor.compress(payload) + compressor.flush()
 
     height, width = values.shape
-
     header = HEADER.pack(
-        MAGIC,
-        FORMAT_VERSION,
-        1,
-        width,
-        height,
-        minimum,
-        maximum,
-        float("nan"),
-        checksum,
+        MAGIC, FORMAT_VERSION, 1, width, height,
+        minimum, maximum, float("nan"), checksum,
     )
 
     temporary_path = path.with_suffix(path.suffix + ".tmp")
@@ -78,9 +71,28 @@ def write_rght_tile(path: Path, samples, overwrite: bool) -> tuple[float, float]
         stream.write(header)
         stream.write(compressed_payload)
         stream.flush()
-
     temporary_path.replace(path)
     return minimum, maximum
+
+
+def resolve_sources(input_values: str | list[str]) -> list[Path]:
+    values = input_values if isinstance(input_values, list) else [input_values]
+    paths: list[Path] = []
+    for value in values:
+        candidate = Path(value).resolve()
+        if candidate.is_dir():
+            paths.extend(sorted(candidate.glob("*.tif")))
+            paths.extend(sorted(candidate.glob("*.tiff")))
+        else:
+            paths.append(candidate)
+
+    unique_paths = sorted(set(paths))
+    if not unique_paths:
+        raise FileNotFoundError("No source GeoTIFF files were found.")
+    for path in unique_paths:
+        if not path.is_file():
+            raise FileNotFoundError(f"source DEM does not exist: {path}")
+    return unique_paths
 
 
 def build_tiles(args: argparse.Namespace) -> Path:
@@ -110,10 +122,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
     if args.threads < 1:
         raise ValueError("threads must be positive")
 
-    source_path = Path(args.input).resolve()
+    source_paths = resolve_sources(args.input)
     output_dir = Path(args.output).resolve()
-    if not source_path.is_file():
-        raise FileNotFoundError(f"source DEM does not exist: {source_path}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     resampling = {
@@ -122,19 +132,32 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "cubic": Resampling.cubic,
     }[args.resampling]
 
-    with rasterio.open(source_path) as source:
-        if source.count < 1:
-            raise ValueError("source DEM has no raster bands")
-        if source.crs is None:
-            raise ValueError("source DEM has no CRS. Define its CRS before tiling.")
+    with ExitStack() as stack:
+        sources = [stack.enter_context(rasterio.open(path)) for path in source_paths]
+        projected_source_bounds = []
 
-        projected_bounds = transform_bounds(
-            source.crs,
-            "EPSG:3857",
-            *source.bounds,
-            densify_pts=41,
+        for source in sources:
+            if source.count < 1:
+                raise ValueError(f"source DEM has no raster bands: {source.name}")
+            if source.crs is None:
+                raise ValueError(
+                    f"source DEM has no CRS. Define its CRS before tiling: {source.name}"
+                )
+            projected_source_bounds.append(
+                transform_bounds(
+                    source.crs,
+                    "EPSG:3857",
+                    *source.bounds,
+                    densify_pts=41,
+                )
+            )
+
+        projected_bounds = (
+            min(bounds[0] for bounds in projected_source_bounds),
+            min(bounds[1] for bounds in projected_source_bounds),
+            max(bounds[2] for bounds in projected_source_bounds),
+            max(bounds[3] for bounds in projected_source_bounds),
         )
-
         if projected_bounds[0] >= projected_bounds[2]:
             raise ValueError(
                 "source bounds cross the antimeridian or are invalid; split the source first"
@@ -157,8 +180,6 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
         tile_records = []
         tile_resolution = args.resolution
-        pixel_scale = source.scales[0] if source.scales else 1.0
-        pixel_offset = source.offsets[0] if source.offsets else 0.0
 
         for zoom, tile_range in zoom_ranges:
             x_min, y_min, x_max, y_max = tile_range
@@ -169,17 +190,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         tile_x, tile_y, zoom
                     )
                     pixel_size = (right - left) / (tile_resolution - 1)
-
-                    # GDAL treats pixel coordinates as pixel centres. This
-                    # transform places the first and last samples on the exact
-                    # tile boundaries, so adjacent tile borders share points.
                     transform = Affine(
-                        pixel_size,
-                        0.0,
-                        left - (pixel_size * 0.5),
-                        0.0,
-                        -pixel_size,
-                        top + (pixel_size * 0.5),
+                        pixel_size, 0.0, left - (pixel_size * 0.5),
+                        0.0, -pixel_size, top + (pixel_size * 0.5),
                     )
 
                     destination = np.full(
@@ -188,28 +201,50 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         dtype=np.float32,
                     )
 
-                    reproject(
-                        source=rasterio.band(source, 1),
-                        destination=destination,
-                        src_transform=source.transform,
-                        src_crs=source.crs,
-                        src_nodata=source.nodata,
-                        dst_transform=transform,
-                        dst_crs="EPSG:3857",
-                        dst_nodata=np.nan,
-                        resampling=resampling,
-                        init_dest_nodata=True,
-                        num_threads=args.threads,
-                    )
+                    for source, source_bounds in zip(sources, projected_source_bounds):
+                        source_left, source_bottom, source_right, source_top = source_bounds
+                        if (
+                            source_right <= left or source_left >= right
+                            or source_top <= bottom or source_bottom >= top
+                        ):
+                            continue
+
+                        source_samples = np.full(
+                            (tile_resolution, tile_resolution),
+                            np.nan,
+                            dtype=np.float32,
+                        )
+                        reproject(
+                            source=rasterio.band(source, 1),
+                            destination=source_samples,
+                            src_transform=source.transform,
+                            src_crs=source.crs,
+                            src_nodata=source.nodata,
+                            dst_transform=transform,
+                            dst_crs="EPSG:3857",
+                            dst_nodata=np.nan,
+                            resampling=resampling,
+                            init_dest_nodata=True,
+                            num_threads=args.threads,
+                        )
+
+                        valid = np.isfinite(source_samples)
+                        if not valid.any():
+                            continue
+
+                        pixel_scale = source.scales[0] if source.scales else 1.0
+                        pixel_offset = source.offsets[0] if source.offsets else 0.0
+                        if pixel_scale != 1.0 or pixel_offset != 0.0:
+                            source_samples[valid] = (
+                                source_samples[valid] * np.float32(pixel_scale)
+                                + np.float32(pixel_offset)
+                            )
+                        # Later valid source cells replace earlier overlap values.
+                        destination[valid] = source_samples[valid]
 
                     if not np.isfinite(destination).any():
                         continue
 
-                    if pixel_scale != 1.0 or pixel_offset != 0.0:
-                        destination = (
-                            destination.astype(np.float32) * np.float32(pixel_scale)
-                            + np.float32(pixel_offset)
-                        )
                     if args.vertical_unit_scale != 1.0:
                         destination *= np.float32(args.vertical_unit_scale)
 
@@ -247,7 +282,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "schemaVersion": 1,
         "datasetId": args.dataset_id,
         "description": "Generated REGNARIS RGHT Web Mercator XYZ elevation tiles.",
-        "sourceDataset": source_path.name,
+        "sourceDataset": source_paths[0].name if len(source_paths) == 1 else "multiple GeoTIFF sources",
+        "sourceDatasets": [path.name for path in source_paths],
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
         "tileFormat": "RGHT",
@@ -276,7 +312,12 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, help="Source DEM raster")
+    parser.add_argument(
+        "--input",
+        required=True,
+        action="append",
+        help="Source DEM GeoTIFF. Repeat for multiple files or pass a directory.",
+    )
     parser.add_argument("--output", required=True, help="Output dataset directory")
     parser.add_argument("--dataset-id", default="regnaris-world-terrain")
     parser.add_argument(
