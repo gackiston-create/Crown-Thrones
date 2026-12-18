@@ -73,7 +73,7 @@ namespace Regnaris.Terrain
         [SerializeField, Range(16, 512)] private int jobBatchSize = 128;
         [SerializeField] private float verticalScale = 1f;
         [SerializeField] private HybridProjectionCamera hybridCamera;
-        [SerializeField, Range(0, 30)] private int initialDataZoom = 2;
+        [SerializeField, Range(0, 30)] private int initialDataZoom = 0;
         [SerializeField, Range(-85, 85)] private float initialLatitude;
         [SerializeField, Range(-180, 180)] private float initialLongitude;
         private Material ownedTerrainMaterial;
@@ -153,7 +153,7 @@ namespace Regnaris.Terrain
         public void Configure(
             HybridProjectionCamera camera,
             Material material,
-            int firstZoom = 2,
+            int firstZoom = 0,
             float latitude = 0f,
             float longitude = 0f)
         {
