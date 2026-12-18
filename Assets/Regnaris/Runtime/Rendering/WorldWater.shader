@@ -33,6 +33,7 @@ Shader "Regnaris/WorldWater"
             #pragma target 2.0
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            float4 _RegnarisWorldOrigin;
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShallowColor;
@@ -65,9 +66,10 @@ Shader "Regnaris/WorldWater"
 
             half4 Frag(Varyings input) : SV_Target
             {
-                float phaseA = (input.positionWS.x + input.positionWS.z * 0.73) *
+                float2 stablePosition = input.positionWS.xz + _RegnarisWorldOrigin.xy;
+                float phaseA = (stablePosition.x + stablePosition.y * 0.73) *
                                _WaveScale + _Time.y * _WaveSpeed;
-                float phaseB = (input.positionWS.z - input.positionWS.x * 0.41) *
+                float phaseB = (stablePosition.y - stablePosition.x * 0.41) *
                                (_WaveScale * 1.7) - _Time.y * (_WaveSpeed * 0.68);
 
                 half ripple = (sin(phaseA) + cos(phaseB)) * 0.5h;
