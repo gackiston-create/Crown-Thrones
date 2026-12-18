@@ -135,6 +135,67 @@ class NaturalTileGenerationTests(unittest.TestCase):
             self.assertNotIn("3", counts)
             self.assertNotIn("33", counts)
 
+    def test_forest_only_tile_uses_ghm_zero_screen(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            worldcover = root / "worldcover.tif"
+            forest_management = root / "forest-management.tif"
+            human_modification = root / "ghm.tif"
+            transform = from_bounds(-180, -85, 180, 85, 4, 4)
+
+            with rasterio.open(
+                worldcover, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="uint8", crs="EPSG:4326",
+                transform=transform, nodata=0,
+            ) as dataset:
+                dataset.write(np.full((4, 4), 10, dtype=np.uint8), 1)
+            with rasterio.open(
+                forest_management, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="uint8", crs="EPSG:4326",
+                transform=transform, nodata=0,
+            ) as dataset:
+                dataset.write(np.full((4, 4), 11, dtype=np.uint8), 1)
+            with rasterio.open(
+                human_modification, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="float32", crs="EPSG:4326",
+                transform=transform, nodata=-9999.0,
+            ) as dataset:
+                dataset.write(np.zeros((4, 4), dtype=np.float32), 1)
+
+            from types import SimpleNamespace
+            def build(output: Path) -> dict:
+                args = SimpleNamespace(
+                    worldcover=[str(worldcover)],
+                    naturalness=[],
+                    bare_ground_mask=[],
+                    forest_management=[str(forest_management)],
+                    hydrography=[],
+                    wetlands=[],
+                    snow_mask=[],
+                    glwd=[],
+                    human_modification=[str(human_modification)],
+                    climate=[],
+                    rivers=[],
+                    river_min_zoom=0,
+                    output=str(output),
+                    dataset_id="test-forest-ghm",
+                    zoom_min=0,
+                    zoom_max=0,
+                    resolution=17,
+                    max_tiles=1,
+                )
+                manifest_path = build_tiles(args)
+                return json.loads(manifest_path.read_text(encoding="utf-8"))
+
+            accepted = build(root / "accepted")
+            self.assertIn("1", accepted["tiles"][0]["classCounts"])
+
+            with rasterio.open(human_modification, "r+") as dataset:
+                dataset.write(np.full((4, 4), 0.1, dtype=np.float32), 1)
+
+            rejected = build(root / "rejected")
+            self.assertNotIn("1", rejected["tiles"][0]["classCounts"])
+
     def test_koppen_polar_climate_turns_observed_lichen_into_tundra(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
