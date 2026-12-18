@@ -12,12 +12,12 @@ REGNARIS is a mobile-first grand-strategy world project. Its map foundation uses
 - GPU work: HLSL and compute shaders, where supported
 - Target: Android, ARM64
 - Data preparation: Python, with GDAL/rasterio and PROJ as geospatial tools
-- Source control and automation: GitLab
+- Source control: GitHub; automation: GitHub Actions
 
 ## Current repository state
 This is a clean foundation. It is not yet a playable game and does not contain production global terrain data.
 
-The committed foundation includes geographic coordinate types, Web Mercator XYZ addressing, a height-tile mesh builder, asynchronous Burst vertex generation, a hybrid orthographic-to-perspective camera, touch and Editor mouse controls, a terrain tile streaming controller, a world-scale water surface, a camera input controller, device-based performance tiers, a procedural preview, a raster-to-runtime-tile data preparation tool, an RGHT binary reader, manifest validation, Unity EditMode tests, and GitLab CI definitions.
+The committed foundation includes geographic coordinate types, Web Mercator XYZ addressing, a height-tile mesh builder, asynchronous Burst vertex generation, a hybrid orthographic-to-perspective camera, touch and Editor mouse controls, a terrain tile streaming controller, a world-scale water surface, a camera input controller, device-based performance tiers, a procedural preview, a raster-to-runtime-tile data preparation tool, an RGHT binary reader, manifest validation, Unity EditMode tests, and CI definitions.
 
 ## Open the project
 1. Install Unity 6000.7.0f1.
@@ -59,9 +59,9 @@ Do not commit generated Unity folders. Large source rasters and binary assets us
 ## CI
 The runtime reads RGHT tiles from Application.persistentDataPath/WorldData. Runtime tile resolution is limited to 513 samples per side.
 
-The default pipeline runs Python tests, validates the world data manifest, and checks the Unity project structure.
+The GitHub Actions workflow runs Python tests, validates the world data manifest, and checks the Unity project structure on pushes and pull requests. A manual workflow run can also execute Unity EditMode tests and build an Android APK.
 
-The Android build job is manual. It requires a GitLab Runner tagged unity-android with Unity 6000.7.0f1, Android Build Support, and an activated Unity license.
+To enable Unity jobs, add a valid Unity license to the repository Actions secrets as UNITY_LICENSE. Start the REGNARIS CI workflow from the Actions tab. Select build_android to create the development APK. The build artifact is retained for 7 days.
 
 ## Status
 Active development. This is the initial project foundation, not a feature-complete map or APK.
