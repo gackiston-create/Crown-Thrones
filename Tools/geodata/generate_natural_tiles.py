@@ -318,25 +318,14 @@ class RiverRasterizer:
         transform,
         shape: tuple[int, int],
     ) -> np.ndarray:
+        from rasterio.crs import CRS
         from rasterio.features import rasterize
-        from rasterio.warp import transform_bounds, transform_geom
+        from rasterio.transform import from_bounds
+        from rasterio.warp import reproject, transform_bounds
+        from rasterio.enums import Resampling
 
         west, south, east, north = bounds
         output = np.zeros(shape, dtype=np.uint8)
-        batch: list[tuple[dict, int]] = []
-
-        def flush_batch() -> None:
-            if not batch:
-                return
-            output[:] |= rasterize(
-                batch,
-                out_shape=shape,
-                transform=transform,
-                fill=0,
-                all_touched=True,
-                dtype="uint8",
-            )
-            batch.clear()
 
         for collection in self.collections:
             source_crs = collection.crs_wkt or collection.crs
@@ -352,21 +341,74 @@ class RiverRasterizer:
                 north,
                 densify_pts=21,
             )
+            source_west, source_south, source_east, source_north = source_bounds
+            if source_east <= source_west or source_north <= source_south:
+                continue
+
+            source_height, target_width = shape
+            source_width = target_width
+            if CRS.from_user_input(source_crs).is_geographic:
+                angular_ratio = (
+                    (source_east - source_west) /
+                    (source_north - source_south)
+                )
+                source_width = max(
+                    target_width,
+                    int(math.ceil(source_height * angular_ratio)),
+                )
+
+            source_shape = (source_height, source_width)
+            source_transform = from_bounds(
+                source_west,
+                source_south,
+                source_east,
+                source_north,
+                source_width,
+                source_height,
+            )
+            source_mask = np.zeros(source_shape, dtype=np.uint8)
+            batch: list[dict] = []
+
+            def flush_batch() -> None:
+                if not batch:
+                    return
+                source_mask[:] |= rasterize(
+                    ((geometry, 1) for geometry in batch),
+                    out_shape=source_shape,
+                    transform=source_transform,
+                    fill=0,
+                    all_touched=True,
+                    dtype="uint8",
+                )
+                batch.clear()
+
             for feature in collection.filter(bbox=source_bounds):
                 geometry = feature.get("geometry")
                 if geometry is None:
                     continue
-                projected = transform_geom(
-                    source_crs,
-                    "EPSG:3857",
-                    geometry,
-                    precision=-1,
-                )
-                batch.append((projected, 1))
+                batch.append(geometry)
                 if len(batch) >= 8192:
                     flush_batch()
 
-        flush_batch()
+            flush_batch()
+            if not np.any(source_mask):
+                continue
+
+            warped = np.zeros(shape, dtype=np.uint8)
+            reproject(
+                source=source_mask,
+                destination=warped,
+                src_transform=source_transform,
+                src_crs=source_crs,
+                src_nodata=0,
+                dst_transform=transform,
+                dst_crs="EPSG:3857",
+                dst_nodata=0,
+                resampling=Resampling.max,
+                init_dest_nodata=True,
+            )
+            output |= warped
+
         return output
 
     def close(self) -> None:
