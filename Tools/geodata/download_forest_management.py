@@ -60,6 +60,18 @@ def get_record_file() -> dict[str, object]:
     raise RuntimeError(f"Zenodo record {RECORD_ID} does not contain {FILE_NAME}")
 
 
+def get_download_url(file_info: dict[str, object]) -> str:
+    links = file_info.get("links", {})
+    if isinstance(links, dict):
+        for key in ("content", "download"):
+            value = links.get(key)
+            if isinstance(value, str) and value.startswith("https://"):
+                return value
+    return (
+        f"https://zenodo.org/api/records/{RECORD_ID}/files/{FILE_NAME}/content"
+    )
+
+
 def download_file(
     url: str,
     destination: Path,
@@ -178,9 +190,7 @@ def build(args: argparse.Namespace) -> Path:
     metadata = get_record_file()
     expected_size = int(metadata["size"])
     expected_md5 = str(metadata["checksum"]).removeprefix("md5:")
-    download_url = str(metadata.get("links", {}).get("download") or "")
-    if not download_url:
-        raise RuntimeError("Zenodo record has no direct download URL")
+    download_url = get_download_url(metadata)
     raster_path = output / FILE_NAME
 
     if raster_path.is_file() and raster_path.stat().st_size == expected_size:
