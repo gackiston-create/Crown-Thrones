@@ -39,11 +39,20 @@ class NaturalLandCoverTests(unittest.TestCase):
         np.testing.assert_array_equal(blocked, np.zeros_like(source))
 
         natural = np.ones(source.shape, dtype=bool)
-        accepted = map_worldcover_classes(source, naturalness_mask=natural)
+        accepted = map_worldcover_classes(
+            source,
+            naturalness_mask=natural,
+            forest_management_mask=natural,
+        )
         np.testing.assert_array_equal(
             accepted,
             np.array([[FOREST, SHRUBLAND, GRASSLAND, MANGROVE]], dtype=np.uint8),
         )
+
+        without_forest_evidence = map_worldcover_classes(
+            source, naturalness_mask=natural
+        )
+        self.assertEqual(int(without_forest_evidence[0, 0]), int(NODATA))
 
     def test_water_wetland_and_snow_require_independent_masks(self) -> None:
         source = np.array([[70, 80, 90]], dtype=np.uint8)
@@ -79,6 +88,10 @@ class NaturalLandCoverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "boolean"):
             map_worldcover_classes(
                 source, naturalness_mask=np.ones(source.shape, dtype=np.uint8)
+            )
+        with self.assertRaisesRegex(ValueError, "forest_management_mask"):
+            map_worldcover_classes(
+                source, forest_management_mask=np.ones((1, 1), dtype=bool)
             )
 
     def test_source_must_be_two_dimensional(self) -> None:
