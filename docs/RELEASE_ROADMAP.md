@@ -64,3 +64,5 @@ The verified ETOPO package supplies elevation and ocean bathymetry. It does not 
 - Preserve the exact Copernicus attribution and legal notice in the distributed game.
 
 - An independent `[natural]` trigger is available for the combined global natural data build. It avoids rebuilding the ETOPO terrain package when only natural layers change.
+
+- The natural-only trigger now runs the natural data job without starting another ETOPO build.
