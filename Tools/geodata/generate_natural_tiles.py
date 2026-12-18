@@ -412,6 +412,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
     worldcover_paths = resolve_rasters(args.worldcover, "WorldCover")
     natural_paths = resolve_rasters(args.naturalness, "naturalness")
+    bare_ground_paths = resolve_rasters(args.bare_ground_mask, "bare-ground mask")
     forest_management_paths = resolve_rasters(args.forest_management, "forest management")
     hydro_paths = resolve_rasters(args.hydrography, "hydrography")
     wetland_paths = resolve_rasters(args.wetlands, "wetlands")
@@ -429,6 +430,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     source_paths_by_name = {
         "worldcover": worldcover_paths,
         "naturalness": natural_paths,
+        "bare_ground": bare_ground_paths,
         "forest_management": forest_management_paths,
         "hydrography": hydro_paths,
         "wetlands": wetland_paths,
@@ -463,6 +465,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             }
             worldcover = [sources["worldcover"]] if "worldcover" in sources else []
             natural = [sources["naturalness"]] if "naturalness" in sources else []
+            bare_ground = [sources["bare_ground"]] if "bare_ground" in sources else []
             forest_management = (
                 [sources["forest_management"]]
                 if "forest_management" in sources else []
@@ -574,6 +577,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(natural, np.uint8, 0) > 0
                             if natural else None
                         )
+                        bare_ground_mask = (
+                            warp_group(bare_ground, np.uint8, 0) > 0
+                            if bare_ground else None
+                        )
                         forest_management_mask = (
                             warp_group(forest_management, np.uint8, 0) == 11
                             if forest_management else None
@@ -604,6 +611,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         classes = map_worldcover_classes(
                             source_classes,
                             naturalness_mask=natural_mask,
+                            bare_ground_mask=bare_ground_mask,
                             forest_management_mask=forest_management_mask,
                             hydrography_mask=hydro_mask,
                             wetland_mask=wetland_mask,
@@ -690,6 +698,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "builtUp": "excluded",
             "unknown": "transparent",
             "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
+            "bareGround": "requires independent natural geology or landform mask",
             "vegetation": "requires independent naturalness mask",
             "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
             "wetland": "requires independent natural wetland inventory",
@@ -698,6 +707,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "maskSources": {
             "worldcover": [source_display_name(path) for path in worldcover_paths],
             "naturalness": [source_display_name(path) for path in natural_paths],
+            "bareGround": [source_display_name(path) for path in bare_ground_paths],
             "forestManagement": [source_display_name(path) for path in forest_management_paths],
             "hydrography": [source_display_name(path) for path in hydro_paths],
             "wetlands": [source_display_name(path) for path in wetland_paths],
@@ -721,6 +731,8 @@ def parse_args() -> argparse.Namespace:
                         help="WorldCover class GeoTIFF or directory; repeatable")
     parser.add_argument("--naturalness", action="append", default=[],
                         help="Independent natural vegetation mask GeoTIFF or directory")
+    parser.add_argument("--bare-ground-mask", action="append", default=[],
+                        help="Independent natural geology/landform mask GeoTIFF or directory")
     parser.add_argument("--forest-management", action="append", default=[],
                         help="Forest management type GeoTIFF; only class 11 is accepted as unmanaged forest")
     parser.add_argument("--river-min-zoom", type=int, default=4,
