@@ -37,6 +37,25 @@ WorldCover class values are categorical identifiers. Do not interpolate them as 
 | 95 | Mangroves | Natural mangrove candidate. Keep the coastal and tidal context. |
 | 100 | Moss and lichen | Natural tundra / sparse vegetation candidate. Validate by climate zone. |
 
+## Runtime class identifiers
+
+The Python preparation module is `Tools/geodata/regnaris_geodata/natural_landcover.py`. It maps the source IDs to compact one-byte runtime IDs:
+
+| Runtime ID | Class |
+|---:|---|
+| 0 | NoData or excluded |
+| 1 | Forest |
+| 2 | Shrubland |
+| 3 | Grassland |
+| 4 | Bare ground |
+| 5 | Snow / ice |
+| 6 | Natural water |
+| 7 | Wetland |
+| 8 | Mangrove |
+| 9 | Moss / lichen |
+
+The mapping function blocks tree cover, shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks permanent water and wetland unless a hydrography mask is supplied. It blocks snow/ice unless a climate or observation mask is supplied. It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
+
 ## Strict content rules
 
 - Cropland and built-up classes are always removed from rendered output.
