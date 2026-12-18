@@ -135,12 +135,13 @@ class NaturalTileGenerationTests(unittest.TestCase):
             self.assertNotIn("3", counts)
             self.assertNotIn("33", counts)
 
-    def test_forest_only_tile_uses_ghm_zero_screen(self) -> None:
+    def test_forest_tile_uses_ghm_zero_screen(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             worldcover = root / "worldcover.tif"
             forest_management = root / "forest-management.tif"
             human_modification = root / "ghm.tif"
+            glwd = root / "glwd.tif"
             transform = from_bounds(-180, -85, 180, 85, 4, 4)
 
             with rasterio.open(
@@ -155,6 +156,14 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 transform=transform, nodata=0,
             ) as dataset:
                 dataset.write(np.full((4, 4), 11, dtype=np.uint8), 1)
+            water_classes = np.zeros((4, 4), dtype=np.uint8)
+            water_classes[0, 0] = 1
+            with rasterio.open(
+                glwd, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="uint8", crs="EPSG:4326",
+                transform=transform, nodata=0,
+            ) as dataset:
+                dataset.write(water_classes, 1)
             with rasterio.open(
                 human_modification, "w", driver="GTiff", width=4, height=4,
                 count=1, dtype="float32", crs="EPSG:4326",
@@ -172,7 +181,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
                     hydrography=[],
                     wetlands=[],
                     snow_mask=[],
-                    glwd=[],
+                    glwd=[str(glwd)],
                     human_modification=[str(human_modification)],
                     climate=[],
                     rivers=[],
@@ -193,11 +202,9 @@ class NaturalTileGenerationTests(unittest.TestCase):
             with rasterio.open(human_modification, "r+") as dataset:
                 dataset.write(np.full((4, 4), 0.1, dtype=np.float32), 1)
 
-            with self.assertRaisesRegex(
-                RuntimeError,
-                "No natural land-cover tiles were produced",
-            ):
-                build(root / "rejected")
+            rejected = build(root / "rejected")
+            self.assertNotIn("1", rejected["tiles"][0]["classCounts"])
+            self.assertIn("6", rejected["tiles"][0]["classCounts"])
 
     def test_koppen_polar_climate_turns_observed_lichen_into_tundra(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
