@@ -140,6 +140,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     with ExitStack() as stack:
         sources = [stack.enter_context(rasterio.open(path)) for path in source_paths]
         projected_source_bounds = []
+        source_horizontal_crs = []
 
         for source in sources:
             if source.count < 1:
@@ -148,9 +149,26 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 raise ValueError(
                     f"source DEM has no CRS. Define its CRS before tiling: {source.name}"
                 )
+
+            horizontal_crs = source.crs
+            source_wkt = source.crs.to_wkt().upper()
+            if (
+                source.crs.to_epsg() != 4326
+                and (
+                    "WGS 84" in source_wkt
+                    or "WGS_1984" in source_wkt
+                    or "WGS84" in source_wkt
+                )
+            ):
+                # ETOPO carries a vertical datum in its compound CRS. The
+                # raster values remain EGM2008 metres; only the horizontal
+                # reprojection uses the WGS84 geographic component.
+                horizontal_crs = rasterio.crs.CRS.from_epsg(4326)
+
+            source_horizontal_crs.append(horizontal_crs)
             projected_source_bounds.append(
                 transform_bounds(
-                    source.crs,
+                    horizontal_crs,
                     "EPSG:3857",
                     *source.bounds,
                     densify_pts=41,
@@ -206,7 +224,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         dtype=np.float32,
                     )
 
-                    for source, source_bounds in zip(sources, projected_source_bounds):
+                    for source, source_crs, source_bounds in zip(
+                        sources, source_horizontal_crs, projected_source_bounds
+                    ):
                         source_left, source_bottom, source_right, source_top = source_bounds
                         if (
                             source_right < left or source_left > right
@@ -223,7 +243,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             source=rasterio.band(source, 1),
                             destination=source_samples,
                             src_transform=source.transform,
-                            src_crs=source.crs,
+                            src_crs=source_crs,
                             src_nodata=source.nodata,
                             dst_transform=transform,
                             dst_crs="EPSG:3857",
