@@ -155,7 +155,7 @@ jobs:
       - name: Cache global forest-management source
         uses: actions/cache@v4
         with:
-          path: BuildData/ForestManagement/global_forest_management_2020_100m_v1.tif
+          path: BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
       - name: Download global forest-management source
         run: python Tools/geodata/download_forest_management.py --output BuildData/ForestManagement
