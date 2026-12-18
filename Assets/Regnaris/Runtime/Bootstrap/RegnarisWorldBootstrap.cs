@@ -39,6 +39,12 @@ namespace Regnaris.Bootstrap
                 0f,
                 0f);
 
+            NaturalLandCoverTileLoader naturalLandCover =
+                GetComponent<NaturalLandCoverTileLoader>();
+            if (naturalLandCover == null)
+                naturalLandCover = gameObject.AddComponent<NaturalLandCoverTileLoader>();
+            naturalLandCover.Configure(streaming);
+
             HybridMapInputController input =
                 GetComponent<HybridMapInputController>();
 
