@@ -132,6 +132,19 @@ def main() -> int:
         except json.JSONDecodeError as exc:
             errors.append(f"Packages/manifest.json is invalid JSON: {exc}")
 
+    workflow_path = ROOT / ".github/workflows/ci.yml"
+    if workflow_path.is_file():
+        workflow_text = workflow_path.read_text(encoding="utf-8")
+        required_pipeline_tokens = (
+            "Create remote Köppen-Geiger climate source manifest",
+            "--climate BuildData/Climate/koppen-geiger-source-manifest.json",
+            "--human-modification BuildData/HumanModification/ghm-source-manifest.json",
+            "--glwd BuildData/GLWD/glwd-source-manifest.json",
+        )
+        for token in required_pipeline_tokens:
+            if token not in workflow_text:
+                errors.append(f"natural data workflow is missing: {token}")
+
     data_manifest = ROOT / "Data/Manifests/world-terrain.json"
     if data_manifest.is_file():
         try:
