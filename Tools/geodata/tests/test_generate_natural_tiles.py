@@ -32,6 +32,59 @@ from regnaris_geodata.natural_landcover import (  # noqa: E402
 
 
 class NaturalTileGenerationTests(unittest.TestCase):
+    def test_glwd_classes_keep_natural_water_and_wetlands_only(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "worldcover.tif"
+            glwd = root / "glwd-main-class.tif"
+            output = root / "output"
+            transform = from_bounds(-180, -85, 180, 85, 4, 4)
+            with rasterio.open(
+                source, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="uint8", crs="EPSG:4326", transform=transform,
+                nodata=0,
+            ) as dataset:
+                dataset.write(np.zeros((4, 4), dtype=np.uint8), 1)
+            glwd_classes = np.array(
+                [[1, 3, 7, 28], [29, 33, 6, 2], [4, 5, 8, 27], [10, 11, 12, 13]],
+                dtype=np.uint8,
+            )
+            glwd_transform = from_bounds(-180, -85, 180, 85, 4, 4)
+            with rasterio.open(
+                glwd, "w", driver="GTiff", width=4, height=4,
+                count=1, dtype="uint8", crs="EPSG:4326", transform=glwd_transform,
+                nodata=0,
+            ) as dataset:
+                dataset.write(glwd_classes, 1)
+
+            from types import SimpleNamespace
+            args = SimpleNamespace(
+                worldcover=[str(source)],
+                naturalness=[],
+                bare_ground_mask=[],
+                forest_management=[],
+                hydrography=[],
+                wetlands=[],
+                snow_mask=[],
+                glwd=[str(glwd)],
+                rivers=[],
+                river_min_zoom=0,
+                output=str(output),
+                zoom_min=0,
+                zoom_max=0,
+                resolution=17,
+                max_tiles=1,
+            )
+            manifest_path = build_tiles(args)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            counts = manifest["tiles"][0]["classCounts"]
+            self.assertIn("6", counts)
+            self.assertIn("7", counts)
+            self.assertIn("8", counts)
+            self.assertNotIn("3", counts)
+            self.assertNotIn("10", counts)
+            self.assertNotIn("33", counts)
+
     def test_remote_worldcover_manifest_resolves_to_vsi_curl_sources(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             manifest = Path(temporary) / "worldcover-source-manifest.json"
