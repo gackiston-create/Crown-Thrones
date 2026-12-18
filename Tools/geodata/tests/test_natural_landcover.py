@@ -25,6 +25,7 @@ from regnaris_geodata.natural_landcover import (  # noqa: E402
     WETLAND,
     map_worldcover_classes,
     map_glwd_classes,
+    filter_river_mask_for_natural_water,
 )
 
 
@@ -128,6 +129,28 @@ class NaturalLandCoverTests(unittest.TestCase):
             np.flatnonzero(mangrove),
             np.array([10]),
         )
+
+    def test_river_lines_are_removed_from_excluded_glwd_water_classes(self) -> None:
+        river = np.ones((1, 7), dtype=bool)
+        glwd = np.array([[0, 1, 3, 6, 32, 33, 4]], dtype=np.uint8)
+        filtered = filter_river_mask_for_natural_water(river, glwd)
+        np.testing.assert_array_equal(
+            filtered,
+            np.array([[True, True, False, False, False, False, True]]),
+        )
+
+    def test_river_mask_is_unchanged_without_glwd_source(self) -> None:
+        river = np.array([[True, False, True]], dtype=bool)
+        np.testing.assert_array_equal(
+            filter_river_mask_for_natural_water(river, None),
+            river,
+        )
+
+    def test_river_and_glwd_mask_dimensions_must_match(self) -> None:
+        river = np.ones((2, 2), dtype=bool)
+        glwd = np.ones((1, 2), dtype=np.uint8)
+        with self.assertRaisesRegex(ValueError, "matching dimensions"):
+            filter_river_mask_for_natural_water(river, glwd)
 
     def test_glwd_requires_two_dimensional_integer_classes(self) -> None:
         with self.assertRaisesRegex(ValueError, "two-dimensional"):
