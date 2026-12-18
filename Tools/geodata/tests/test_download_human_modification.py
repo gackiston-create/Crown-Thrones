@@ -37,6 +37,31 @@ class HumanModificationSourceTests(unittest.TestCase):
         self.assertEqual(selected["size"], 9_300_000_000)
         self.assertEqual(selected["md5"], "0123456789abcdef0123456789abcdef")
 
+    def test_accepts_zenodo_download_link_when_content_link_is_absent(self) -> None:
+        selected = select_file({
+            "files": [{
+                "key": FILE_NAME,
+                "size": 9_300_000_000,
+                "checksum": "md5:0123456789abcdef0123456789abcdef",
+                "links": {"download": "https://zenodo.org/ghm-download"},
+            }]
+        })
+        self.assertEqual(selected["url"], "https://zenodo.org/ghm-download")
+
+    def test_builds_public_record_download_url_when_links_are_missing(self) -> None:
+        selected = select_file({
+            "files": [{
+                "key": FILE_NAME,
+                "size": 9_300_000_000,
+                "checksum": "md5:0123456789abcdef0123456789abcdef",
+                "links": {},
+            }]
+        })
+        self.assertEqual(
+            selected["url"],
+            f"https://zenodo.org/records/14502573/files/{FILE_NAME}?download=1",
+        )
+
     def test_rejects_missing_or_ambiguous_source(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "found 0"):
             select_file({"files": []})
