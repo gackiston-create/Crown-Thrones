@@ -496,6 +496,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
     snow_paths = resolve_rasters(args.snow_mask, "snow mask")
     glwd_paths = resolve_rasters(args.glwd, "GLWD")
     climate_paths = resolve_rasters(args.climate, "Köppen-Geiger climate")
+    human_modification_paths = resolve_rasters(
+        args.human_modification,
+        "global human modification",
+    )
     river_paths = [Path(value).resolve() for value in args.rivers]
     for path in river_paths:
         if not path.exists():
@@ -521,6 +525,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "snow": snow_paths,
         "glwd": glwd_paths,
         "climate": climate_paths,
+        "human_modification": human_modification_paths,
     }
     vrt_paths = {}
 
@@ -561,6 +566,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
             snow = [sources["snow"]] if "snow" in sources else []
             glwd = [sources["glwd"]] if "glwd" in sources else []
             climate = [sources["climate"]] if "climate" in sources else []
+            human_modification = (
+                [sources["human_modification"]]
+                if "human_modification" in sources else []
+            )
 
             for dataset in sources.values():
                 if dataset.crs is None:
@@ -651,6 +660,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 "snow": args.snow_mask,
                 "glwd": args.glwd,
                 "climate": args.climate,
+                "humanModification": args.human_modification,
             }
             for label, values in manifest_inputs.items():
                 for value in values:
@@ -687,7 +697,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
                         shape = (resolution, resolution)
 
-                        def warp_group(group: list, dtype, fill):
+                        def warp_group(group: list, dtype, fill, resampling=None):
                             merged = np.full(shape, fill, dtype=dtype)
                             for dataset in group:
                                 tile = np.full(shape, fill, dtype=dtype)
@@ -700,10 +710,17 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                     dst_transform=transform,
                                     dst_crs="EPSG:3857",
                                     dst_nodata=fill,
-                                    resampling=transform_resampling,
+                                    resampling=(
+                                        transform_resampling
+                                        if resampling is None else resampling
+                                    ),
                                     init_dest_nodata=True,
                                 )
-                                valid = tile != fill
+                                valid = (
+                                    np.isfinite(tile)
+                                    if np.issubdtype(tile.dtype, np.floating) and np.isnan(fill)
+                                    else tile != fill
+                                )
                                 merged[valid] = tile[valid]
                             return merged
 
@@ -723,6 +740,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         has_wetlands = bool(np.any(source_classes == 90))
                         has_snow_ice = bool(np.any(source_classes == 70))
                         has_moss_lichen = bool(np.any(source_classes == 100))
+                        has_naturalness_candidates = bool(
+                            np.any(np.isin(source_classes, (20, 30, 60, 95)))
+                        )
 
                         natural_mask = (
                             warp_group(natural, np.uint8, 0) > 0
@@ -732,6 +752,20 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(bare_ground, np.uint8, 0) > 0
                             if bare_ground and has_bare_ground else None
                         )
+                        if human_modification_score is not None:
+                            no_detected_human_modification = (
+                                np.isfinite(human_modification_score)
+                                & (human_modification_score <= 0.0)
+                            )
+                            if natural_mask is None:
+                                natural_mask = no_detected_human_modification
+                            else:
+                                natural_mask |= no_detected_human_modification
+                            if has_bare_ground:
+                                if bare_ground_mask is None:
+                                    bare_ground_mask = no_detected_human_modification
+                                else:
+                                    bare_ground_mask |= no_detected_human_modification
                         forest_management_mask = (
                             warp_group(forest_management, np.uint8, 0) == 11
                             if forest_management and has_tree_cover else None
@@ -769,7 +803,17 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
                         climate_classes = (
                             warp_group(climate, np.uint8, 0)
-                            if climate and has_moss_lichen else None
+                            if climate and (has_moss_lichen or has_bare_ground) else None
+                        )
+                        human_modification_score = (
+                            warp_group(
+                                human_modification,
+                                np.float32,
+                                np.nan,
+                                Resampling.average,
+                            )
+                            if human_modification and has_naturalness_candidates
+                            else None
                         )
 
                         classes = map_worldcover_classes(
@@ -969,6 +1013,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "snow": [source_display_name(path) for path in snow_paths],
             "glwd": [source_display_name(path) for path in glwd_paths],
             "climate": [source_display_name(path) for path in climate_paths],
+            "humanModification": [
+                source_display_name(path) for path in human_modification_paths
+            ],
         },
         "tiles": records,
     }
@@ -1002,6 +1049,8 @@ def parse_args() -> argparse.Namespace:
                         help="GLWD v2 main-class raster or source manifest")
     parser.add_argument("--climate", action="append", default=[],
                         help="Köppen-Geiger categorical climate raster or COG URL")
+    parser.add_argument("--human-modification", action="append", default=[],
+                        help="GHM v3 2022 all-threats float32 COG or source manifest")
     parser.add_argument("--snow-mask", action="append", default=[],
                         help="Snow/ice observation or climate mask GeoTIFF or directory")
     parser.add_argument("--output", required=True)
