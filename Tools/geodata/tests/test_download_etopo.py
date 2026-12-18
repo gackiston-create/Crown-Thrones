@@ -39,7 +39,7 @@ class EtopoGlobalSourceTests(unittest.TestCase):
                 width=21600,
                 height=10800,
                 count=1,
-                dtype="int16",
+                dtype="float32",
                 crs="EPSG:4326",
                 transform=from_origin(-180.0, 90.0, 1.0 / 60.0, 1.0 / 60.0),
                 nodata=-99999,
@@ -63,7 +63,7 @@ class EtopoGlobalSourceTests(unittest.TestCase):
                 width=64,
                 height=64,
                 count=1,
-                dtype="int16",
+                dtype="float32",
                 crs="EPSG:4326",
                 transform=from_origin(0.0, 1.0, 1.0 / 60.0, 1.0 / 60.0),
             ):
