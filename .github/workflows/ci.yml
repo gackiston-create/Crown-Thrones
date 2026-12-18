@@ -116,7 +116,7 @@ jobs:
           name: REGNARIS-world-terrain-data
           path: BuildData/WorldData
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
           compression-level: 0
 
   natural-river-data:
@@ -234,7 +234,7 @@ jobs:
           name: REGNARIS-natural-world-data
           path: BuildData/NaturalLandCover
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
           compression-level: 0
 
   license-check:
@@ -351,4 +351,4 @@ jobs:
           name: REGNARIS-development-APK
           path: Builds/Android/REGNARIS-development.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
