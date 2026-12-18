@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "datasetId": "regnaris-world-terrain",
-  "description": "Initial empty manifest. Production tiles are added only after raster validation and packaging.",
+  "description": "Empty bootstrap manifest. Production terrain data has not been downloaded or packaged.",
   "coordinateReferenceSystem": "EPSG:3857",
   "tileScheme": "XYZ",
   "tileFormat": "RGHT",
@@ -11,5 +11,11 @@
   "sampleEncoding": "float32",
   "tileResolution": 257,
   "availableZooms": [],
-  "tiles": []
+  "tiles": [],
+  "datasetStatus": "pending-source-data",
+  "sourceDataset": "Copernicus DEM GLO-30 DGED (planned; not yet acquired)",
+  "datasetType": "DSM",
+  "sourceVerticalDatum": "EGM2008",
+  "sourceAttribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+  "sourceLicense": "Copernicus WorldDEM-30 licence"
 }
