@@ -13,7 +13,11 @@ This file is the current release checklist. A green Python validation job is not
 - The geodata integration test creates two adjacent synthetic GeoTIFFs, generates a tile pyramid, checks RGHT integrity, validates the manifest, and checks a shared tile edge.
 - The global ETOPO build produced 5,461 RGHT tiles. The verified data package is 1,199,593,691 bytes and passed the 1.5 GB budget.
 - The GitHub Actions artifact is `REGNARIS-world-terrain-data` from run `50287731302`. It expires on 2026-12-25.
-- Python CI has passed 38 tests.
+- Latest verified Python CI passed 47 geodata tests and 3 natural-only policy tests.
+- The natural-only asset validator scans Unity assets for human-made scene-object names.
+- The RGHT generator rejects known Copernicus DSM source manifests so surface features are not silently treated as bare-earth terrain.
+- A tested WorldCover class mapper excludes cropland and built-up classes and requires independent masks for vegetation, water, wetlands, and snow. The source download, raster tiling, and Unity rendering stages are not yet implemented.
+- The global camera view now stays top-down in the orthographic phase and tilts toward the perspective angle during close zoom. The terrain shader no longer invents snow from elevation alone.
 - The synthetic preview is disabled by default. It must not cover real streamed terrain.
 
 ## Important gaps
