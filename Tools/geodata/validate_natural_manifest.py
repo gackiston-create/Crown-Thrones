@@ -91,6 +91,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "riverDetail": "HydroRIVERS ORD_STRA >= 6 at zoom 4, >= 5 at zoom 5, and >= 4 at zoom 6",
         "wetlands": "GLWD classes 8-27 and 29-31 accepted; salt pans (32) and rice paddies (33) excluded",
         "mangroves": "GLWD class 28 accepted as natural mangrove",
+        "tundra": "WorldCover moss/lichen class 100 is mapped to tundra only with Köppen-Geiger polar classes ET (30) or EF (31)",
     }
     if not isinstance(policy, dict) or any(
         policy.get(key) != value for key, value in expected_policy.items()
@@ -206,7 +207,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
                         (151, 158, 91, 255), (157, 139, 111, 255),
                         (226, 236, 241, 255), (53, 111, 151, 255),
                         (83, 129, 111, 255), (47, 105, 83, 255),
-                        (112, 132, 91, 255),
+                        (112, 132, 91, 255), (151, 158, 151, 255),
                     }
                     if visible.any():
                         observed = np.unique(rgba[visible].reshape(-1, 4), axis=0)
