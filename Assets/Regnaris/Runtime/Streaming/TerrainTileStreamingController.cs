@@ -7,6 +7,7 @@ using Regnaris.CameraSystem;
 using Regnaris.Geography;
 using Regnaris.Streaming;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace Regnaris.Terrain
 {
@@ -250,14 +251,21 @@ namespace Regnaris.Terrain
             string root = Path.Combine(Application.persistentDataPath, dataDirectoryName);
             string manifestPath = Path.Combine(root, manifestFileName);
 
-            if (!File.Exists(manifestPath))
+            string streamingManifestPath = Path.Combine(
+                Application.streamingAssetsPath,
+                dataDirectoryName,
+                manifestFileName);
+
+            string json;
+            if (File.Exists(manifestPath))
             {
-                throw new FileNotFoundException(
-                    "Copy world-terrain.json and its tile folder into " + root,
-                    manifestPath);
+                json = await Task.Run(() => File.ReadAllText(manifestPath));
+            }
+            else
+            {
+                json = await ReadStreamingTextAssetAsync(streamingManifestPath);
             }
 
-            string json = await Task.Run(() => File.ReadAllText(manifestPath));
             if (disposed)
                 return;
 
@@ -639,7 +647,7 @@ namespace Regnaris.Terrain
 
                     readTasks.Add(
                         key,
-                        Task.Run(() => ReadTileAndHash(filePath, maximumFileBytes)));
+                        ReadTileAsync(filePath, record.path, maximumFileBytes));
                 }
                 catch (Exception exception)
                 {
@@ -648,7 +656,66 @@ namespace Regnaris.Terrain
             }
         }
 
-        private static TerrainTileReadResult ReadTileAndHash(string path, long maximumFileBytes)
+        private async Task<TerrainTileReadResult> ReadTileAsync(
+            string localPath,
+            string relativePath,
+            long maximumFileBytes)
+        {
+            if (File.Exists(localPath))
+                return await Task.Run(() => ReadTileAndHash(localPath, maximumFileBytes));
+
+            string streamingPath = Path.Combine(
+                Application.streamingAssetsPath,
+                dataDirectoryName,
+                relativePath.Replace('/', Path.DirectorySeparatorChar))
+                .Replace('\\', '/');
+
+            using (UnityWebRequest request = UnityWebRequest.Get(streamingPath))
+            {
+                await AwaitWebRequestAsync(request);
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    throw new IOException(
+                        "Could not read packaged terrain tile " + relativePath +
+                        ": " + request.error);
+                }
+
+                byte[] bytes = request.downloadHandler.data;
+                return await Task.Run(() =>
+                    HashTileBytes(bytes, maximumFileBytes, relativePath));
+            }
+        }
+
+        private async Task<string> ReadStreamingTextAssetAsync(string path)
+        {
+            if (File.Exists(path))
+                return await Task.Run(() => File.ReadAllText(path));
+
+            using (UnityWebRequest request = UnityWebRequest.Get(path.Replace('\\', '/')))
+            {
+                await AwaitWebRequestAsync(request);
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    throw new FileNotFoundException(
+                        "Terrain manifest was not found in persistent data or StreamingAssets.",
+                        path);
+                }
+
+                return request.downloadHandler.text;
+            }
+        }
+
+        private static Task AwaitWebRequestAsync(UnityWebRequest request)
+        {
+            var completion = new TaskCompletionSource<bool>();
+            UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+            operation.completed += _ => completion.TrySetResult(true);
+            return completion.Task;
+        }
+
+        private static TerrainTileReadResult ReadTileAndHash(
+            string path,
+            long maximumFileBytes)
         {
             var fileInfo = new FileInfo(path);
             if (!fileInfo.Exists)
@@ -661,7 +728,22 @@ namespace Regnaris.Terrain
                     "Terrain tile file size is outside the permitted range.");
             }
 
-            byte[] bytes = File.ReadAllBytes(path);
+            return HashTileBytes(File.ReadAllBytes(path), maximumFileBytes, path);
+        }
+
+        private static TerrainTileReadResult HashTileBytes(
+            byte[] bytes,
+            long maximumFileBytes,
+            string sourceName)
+        {
+            if (bytes == null ||
+                bytes.Length < HeightTileFileReader.HeaderSize ||
+                bytes.Length > maximumFileBytes)
+            {
+                throw new InvalidDataException(
+                    "Terrain tile file size is outside the permitted range: " + sourceName);
+            }
+
             using (SHA256 algorithm = SHA256.Create())
             {
                 byte[] digest = algorithm.ComputeHash(bytes);
