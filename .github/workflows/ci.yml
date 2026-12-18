@@ -1,0 +1,79 @@
+name: REGNARIS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_android:
+        description: Build the Android APK
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Python and project validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run geodata unit tests
+        run: python -m unittest discover -s Tools/geodata/tests -v
+      - name: Validate terrain manifest
+        run: python Tools/geodata/validate_manifest.py Data/Manifests/world-terrain.json
+      - name: Validate Unity project structure
+        run: python Tools/ci/validate_project.py
+
+  unity-editmode:
+    name: Unity EditMode tests
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run Unity EditMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: .
+          unityVersion: 6000.7.0f1
+          testMode: EditMode
+          artifactsPath: artifacts/editmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+
+  android-development-build:
+    name: Android Development APK
+    if: github.event_name == 'workflow_dispatch' && inputs.build_android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          REGNARIS_BUILD_PATH: Builds/Android/REGNARIS-development.apk
+        with:
+          projectPath: .
+          unityVersion: 6000.7.0f1
+          targetPlatform: Android
+          buildMethod: Regnaris.Editor.CiBuild.BuildAndroid
+          androidAppBundle: false
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-development-APK
+          path: Builds/Android/REGNARIS-development.apk
+          if-no-files-found: error
+          retention-days: 7
