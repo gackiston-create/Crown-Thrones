@@ -12,19 +12,19 @@ This file is the current release checklist. A green Python validation job is not
 - The Unity runtime can load the manifest and tiles from Android StreamingAssets when no persistent copy exists.
 - The geodata integration test creates two adjacent synthetic GeoTIFFs, generates a tile pyramid, checks RGHT integrity, validates the manifest, and checks a shared tile edge.
 - The global ETOPO build produced 5,461 RGHT tiles. The verified data package is 1,199,593,691 bytes and passed the 1.5 GB budget.
-- The ESA WorldCover source downloader can list the public S3 collection, select 3-by-3-degree tiles by bounding box, verify download size, and record SHA-256 provenance. The complete source collection is about 117 GB and has not been downloaded.
+- The ESA WorldCover source index selects public 3-by-3-degree COG tiles by bounding box. The full source collection is about 117 GB; the pipeline uses remote HTTP range reads and does not download the full collection.
 - The natural land-cover generator creates aligned RGBA PNG XYZ tiles with nearest-neighbour categorical resampling, strict NoData transparency, source attribution, copied source manifests, class counts, and SHA-256 checksums. A separate validator checks policy, paths, PNG dimensions, palette, source-manifest hashes, and tile hashes.
 - The WorldCover downloader selects public 3-degree COG tiles by geographic bounding box, verifies content length, and records SHA-256 provenance. The HydroRIVERS downloader verifies the global ZIP, safely extracts the Shapefile bundle, and records hashes.
 - The natural land-cover generator builds lazy VRT mosaics so it does not open thousands of source rasters at once. It reads ESA WorldCover COGs through remote HTTP range requests, uses the experimental 100 m forest-management map to accept only unmanaged class 11, and rasterizes HydroRIVERS lines in bounded batches from zoom 4. Wetlands remain separate from river/water masks.
 - The natural runtime contract is checked by CI: tile activation/deactivation events, texture ownership, shader sampling, and bootstrap wiring must all be present.
 - Natural textures use a bounded 48-entry LRU cache. Low-memory events reduce the inactive cache target to 8. Android terrain resident-tile limits are now 9/16/24 for low/balanced/high tiers.
-- The forest-management mask input accepts only class 11 (unmanaged, naturally regenerating forest). The source is experimental and has not been downloaded or validated visually.
+- The forest-management downloader verifies the 2.1 GB Zenodo source against its published MD5 and records SHA-256 provenance. The current global natural-data run is downloading this experimental source; the final raster and mask have not yet passed validation or visual review.
 - Unity now has an optional natural land-cover tile loader. The terrain streamer exposes tile lifecycle events, each tile can own a mask texture, and the terrain shader blends the natural layer through per-renderer property blocks. This code has passed repository structure checks only; it has not been compiled by Unity.
 - The GitHub Actions artifact is `REGNARIS-world-terrain-data` from run `50287731302`. It expires on 2026-12-25.
-- Latest verified Python CI passed 47 geodata tests and 3 natural-only policy tests.
+- Latest verified Python CI passed 75 geodata tests and 5 natural-only policy tests.
 - The natural-only asset validator scans Unity assets for human-made scene-object names.
 - The RGHT generator rejects known Copernicus DSM source manifests so surface features are not silently treated as bare-earth terrain.
-- A tested WorldCover class mapper excludes cropland and built-up classes and requires independent masks for vegetation, water, wetlands, and snow. The source download, raster tiling, and Unity rendering stages are not yet implemented.
+- The tested WorldCover mapper always excludes cropland and built-up classes. It accepts unmanaged forest only with forest-management class 11, keeps observed snow/ice, and requires independent evidence for shrubland, grassland, mangrove, bare ground, inland water, and wetlands. The global tile generator supports WorldCover, forest-management, and HydroRIVERS inputs. The combined artifact is still in its first build.
 - The global camera view now stays top-down in the orthographic phase and tilts toward the perspective angle during close zoom. The terrain shader no longer invents snow from elevation alone.
 - The synthetic preview is disabled by default. It must not cover real streamed terrain.
 
