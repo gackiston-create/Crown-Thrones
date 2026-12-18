@@ -122,13 +122,13 @@ The 10 m regional files are separate products. They are not the source used by t
 - HydroRIVERS v1 is a global vector river network. Its stated coverage includes rivers with catchments of at least 10 km² or mean flow of at least 0.1 m³/s. It is free for commercial and non-commercial use under the HydroSHEDS license. Review and include the official license and attribution before distribution: https://www.hydrosheds.org/products/hydrorivers
 - HydroLAKES v1 provides global lake shoreline polygons for lakes of at least 10 ha. It is CC BY 4.0. It is not used by the current natural-only pipeline. Its `Lake_type=1` value is the default and can include unidentified small human-made reservoirs, so it cannot certify every included polygon as natural. See the official technical documentation: https://data.hydrosheds.org/file/technical-documentation/HydroLAKES_TechDoc_v10.pdf
 
-HydroRIVERS and HydroLAKES are source candidates only. Their geometry has not yet been converted to the REGNARIS natural-water mask. Reservoirs, dams, and other engineered water features must not be rendered.
+HydroRIVERS v1 is the active river-line source in the global natural-world pipeline. It is always combined with the GLWD v2 mask. River lines are removed over reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), and rice paddies (33). HydroLAKES is not used because its default lake type can include unidentified human-made reservoirs.
 
 
 Official public tile access: `https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/`. The source is delivered as 2,651 3-by-3-degree Cloud-Optimized GeoTIFF tiles. The source collection is about 117 GB. The repository now includes `Tools/geodata/download_worldcover_tiles.py` to list the public bucket, select tiles by geographic bounding box, download with size checks, and write SHA-256 provenance metadata. See `Tools/geodata/README.md`.
 
 
-The official global HydroRIVERS v1 Shapefile download is `https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10_shp.zip` (544 MB). The repository includes `Tools/geodata/download_hydrorivers.py` for verified download and safe extraction. The natural tile generator can rasterize river reaches into matching XYZ tiles. The river overlay begins at zoom 4 by default to limit low-zoom processing cost.
+The official global HydroRIVERS v1 Shapefile download is `https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10_shp.zip` (544 MB). The repository includes `Tools/geodata/download_hydrorivers.py` for verified download and safe extraction. The active workflow uses the indexed File Geodatabase below. The generator rasterizes tile-intersecting river reaches from zoom 4 by default.
 
 
 The indexed global File Geodatabase archive is `https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10.gdb.zip` (about 618 MB). The repository includes `Tools/geodata/download_hydrorivers_gdb.py`. This is the preferred source format for tile-by-tile spatial filtering. The natural river data job produces a river-only tile manifest. It does not need WorldCover and does not create cities, roads, dams, or other human-made features.
