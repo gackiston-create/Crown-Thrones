@@ -113,7 +113,9 @@ The natural land-cover pipeline creates transparent RGBA PNG tiles that use the 
 ```bash
 python Tools/geodata/generate_natural_tiles.py \
   --worldcover /path/to/esa-worldcover-tiles \
-  --forest-management /path/to/global-forest-management-2020.tif \
+  --forest-management /path/to/forest-management-source-manifest.json \
+  --glwd /path/to/glwd-source-manifest.json \
+  --rivers /path/to/HydroRIVERS_v10.gdb \
   --naturalness /path/to/natural-shrub-grass-mask.tif \
   --hydrography /path/to/natural-hydrography-mask.tif \
   --snow-mask /path/to/snow-ice-observation-mask.tif \
@@ -130,7 +132,7 @@ python Tools/geodata/validate_natural_manifest.py \
   /path/to/regnaris-natural-data/natural-landcover.json --verify-files
 ```
 
-The generator and validator are covered by the Python test suite. Natural land-cover tiles are not included in the Android build yet. The runtime loader expects the validated output under `Assets/StreamingAssets/NaturalLandCover` or the matching persistent-data directory.
+The generator and validator are covered by the Python test suite. The Android workflow is wired to download `REGNARIS-natural-world-data` into `Assets/StreamingAssets/NaturalLandCover` before the Unity build. The first combined global artifact has not completed yet. The runtime loader also supports the matching persistent-data directory.
 
 
 ### Download ESA WorldCover source tiles
@@ -163,7 +165,7 @@ The downloader checks the archive size and SHA-256, tests the ZIP, extracts only
 Pass the extracted `.shp` file to `generate_natural_tiles.py` with `--rivers`. The generator rasterizes only the tile-intersecting river reaches. It processes reaches in bounded batches and starts at zoom 4 by default. HydroRIVERS is a mapped river network, not a complete inventory of small streams. Keep its official HydroSHEDS license and attribution with the game data.
 
 
-### Build a global river-only overlay
+### Build a global natural-world overlay
 
 A river-only tile set does not need WorldCover input:
 
@@ -175,14 +177,14 @@ python Tools/geodata/generate_natural_tiles.py \
   --rivers BuildData/HydroRIVERS/HydroRIVERS_v10.gdb \
   --river-min-zoom 4 \
   --output BuildData/NaturalLandCover \
-  --dataset-id regnaris-natural-rivers-hydrorivers-v1 \
+  --dataset-id regnaris-natural-world-v1 \
   --zoom-min 4 --zoom-max 6 --resolution 257 --max-tiles 6000
 
 python Tools/geodata/validate_natural_manifest.py \
   BuildData/NaturalLandCover/natural-landcover.json --verify-files
 ```
 
-The File Geodatabase is preferred over the Shapefile for repeated tile queries because it keeps its spatial index. The natural river data job in GitHub Actions builds this overlay and uploads `REGNARIS-natural-world-data`. The Android build downloads it into `Assets/StreamingAssets/NaturalLandCover`, where the runtime loader can read it.
+The File Geodatabase is preferred over the Shapefile for repeated tile queries because it keeps its spatial index. The global natural-world job combines ESA WorldCover, the unmanaged-forest mask, GLWD v2, and HydroRIVERS. It uploads `REGNARIS-natural-world-data`. The Android build downloads the artifact into `Assets/StreamingAssets/NaturalLandCover`, where the runtime loader can read it.
 
 
 For the full global source, use `--remote-only` instead of downloading all 117 GB:
