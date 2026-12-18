@@ -61,21 +61,21 @@ namespace Regnaris.Performance
                 QualitySettings.lodBias = 0.8f;
                 QualitySettings.shadowDistance = 35f;
                 QualitySettings.antiAliasing = 0;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 1, 16);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 1, 9);
             }
             else if (tier == RuntimePerformanceTier.Balanced)
             {
                 QualitySettings.lodBias = 1.0f;
                 QualitySettings.shadowDistance = 60f;
                 QualitySettings.antiAliasing = 2;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 4, 2, 32);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 4, 2, 16);
             }
             else
             {
                 QualitySettings.lodBias = 1.25f;
                 QualitySettings.shadowDistance = 90f;
                 QualitySettings.antiAliasing = 2;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 6, 3, 64);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 6, 3, 24);
             }
 
             // Do not request compute-only paths on hardware that reports no support.
