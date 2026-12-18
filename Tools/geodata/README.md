@@ -161,3 +161,25 @@ python Tools/geodata/download_hydrorivers.py \
 The downloader checks the archive size and SHA-256, tests the ZIP, extracts only the Shapefile components, rejects unsafe archive paths, and records source metadata.
 
 Pass the extracted `.shp` file to `generate_natural_tiles.py` with `--rivers`. The generator rasterizes only the tile-intersecting river reaches. It processes reaches in bounded batches and starts at zoom 4 by default. HydroRIVERS is a mapped river network, not a complete inventory of small streams. Keep its official HydroSHEDS license and attribution with the game data.
+
+
+### Build a global river-only overlay
+
+A river-only tile set does not need WorldCover input:
+
+```bash
+python Tools/geodata/download_hydrorivers_gdb.py \
+  --output BuildData/HydroRIVERS
+
+python Tools/geodata/generate_natural_tiles.py \
+  --rivers BuildData/HydroRIVERS/HydroRIVERS_v10.gdb \
+  --river-min-zoom 4 \
+  --output BuildData/NaturalLandCover \
+  --dataset-id regnaris-natural-rivers-hydrorivers-v1 \
+  --zoom-min 4 --zoom-max 6 --resolution 257 --max-tiles 6000
+
+python Tools/geodata/validate_natural_manifest.py \
+  BuildData/NaturalLandCover/natural-landcover.json --verify-files
+```
+
+The File Geodatabase is preferred over the Shapefile for repeated tile queries because it keeps its spatial index. The natural river data job in GitHub Actions builds this overlay and uploads `REGNARIS-natural-river-data`. The Android build downloads it into `Assets/StreamingAssets/NaturalLandCover`, where the runtime loader can read it.
