@@ -575,7 +575,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             output = Path(args.output).resolve()
             output.mkdir(parents=True, exist_ok=True)
             source_manifest_directory = output / "source-manifests"
-            source_manifests: dict[str, list[dict[str, str]]] = {}
+            source_manifests: dict[str, list[dict[str, object]]] = {}
 
             def preserve_source_manifest(label: str, manifest_source: Path) -> None:
                 if not manifest_source.is_file():
@@ -587,7 +587,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 source_manifests.setdefault(label, []).append({
                     "path": (Path("source-manifests") / destination_name).as_posix(),
                     "sha256": sha256_file(destination),
-                    "provenanceOnly": "true",
+                    "provenanceOnly": True,
                 })
 
             manifest_inputs = {
