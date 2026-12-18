@@ -18,7 +18,7 @@ namespace Regnaris.CameraSystem
         [SerializeField, Range(20f, 80f)] private float perspectiveFieldOfView = 48f;
         [SerializeField, Range(0f, 1f)] private float perspectiveStartZoom = 0.78f;
         [SerializeField, Range(0f, 1f)] private float perspectiveFullZoom = 0.98f;
-        [SerializeField, Range(1, 24)] private int maximumTileZoom = 11;
+        [SerializeField, Range(0, 24)] private int maximumTileZoom = 11;
         [SerializeField, Range(0f, 89f)] private float cameraPitch = 62f;
         [SerializeField] private float cameraYaw;
         [SerializeField, Min(0.01f)] private float minimumNearClip = 0.1f;
@@ -41,7 +41,7 @@ namespace Regnaris.CameraSystem
         public float CurrentHalfHeight =>
             EvaluateHalfHeight(zoom01);
 
-        public int MaximumTileZoom => Mathf.Clamp(maximumTileZoom, 1, 24);
+        public int MaximumTileZoom => Mathf.Clamp(maximumTileZoom, 0, 24);
 
         public int EstimatedTileZoom =>
             Mathf.Clamp(Mathf.RoundToInt(zoom01 * MaximumTileZoom), 0, MaximumTileZoom);
@@ -60,7 +60,7 @@ namespace Regnaris.CameraSystem
 
         public void ConfigureTileZoomRange(int maximumAvailableZoom)
         {
-            maximumTileZoom = Mathf.Clamp(maximumAvailableZoom, 1, 24);
+            maximumTileZoom = Mathf.Clamp(maximumAvailableZoom, 0, 24);
             localOrthographicHalfHeight =
                 globalOrthographicHalfHeight / Mathf.Pow(2f, maximumTileZoom);
             localOrthographicHalfHeight = Mathf.Max(0.1f, localOrthographicHalfHeight);
@@ -70,7 +70,7 @@ namespace Regnaris.CameraSystem
         public void SetZoomForTileLevel(int tileZoom)
         {
             tileZoom = Mathf.Clamp(tileZoom, 0, MaximumTileZoom);
-            SetZoom((float)tileZoom / MaximumTileZoom);
+            SetZoom(MaximumTileZoom == 0 ? 0f : (float)tileZoom / MaximumTileZoom);
         }
 
         private void Awake()
