@@ -127,7 +127,7 @@ The generator reads class 11 as the unmanaged forest mask. It does not infer a f
 
 The generator builds temporary lazy GDAL VRT mosaics from the source GeoTIFFs. It opens source metadata sequentially and lets GDAL read only the required blocks during tile reprojection. This avoids opening all 2,651 WorldCover files at once. All rasters in one source group must use the same CRS, uint8 type, pixel size, north-up orientation, and NoData value. Source origins must align to the pixel grid. The temporary VRT files are deleted after the build.
 
-The WorldCover source downloader also supports remote-only manifests. It records public S3 COG URLs, object sizes, and ETags without downloading the 117 GB source collection. The generator resolves those URLs through GDAL `/vsicurl/` and uses HTTP range reads with COG overviews. Derived RGBA tiles remain local and are verified by SHA-256. The GitHub Actions natural-data job now uses this path together with the indexed HydroRIVERS geodatabase.
+The WorldCover source downloader also supports remote-only manifests. It records public S3 COG URLs, object sizes, and ETags without downloading the 117 GB source collection. The generator resolves those URLs through GDAL `/vsicurl/` and uses HTTP range reads with COG overviews. Derived RGBA tiles remain local and are verified by SHA-256. The GitHub Actions natural-data job combines this path with the unmanaged-forest mask, GLWD v2, and the indexed HydroRIVERS geodatabase.
 
 Every generated natural dataset copies its source manifests into `source-manifests/` and records their SHA-256 hashes in `sourceManifests`. The output validator checks each copied manifest. This preserves the remote COG URLs, S3 ETags, source archive hash, source licence, and source attribution with the generated tiles.
 
@@ -141,4 +141,4 @@ The natural-world pipeline uses the GLWD v2 main-class grid at 15 arc-seconds (a
 
 The downloader queries the public Figshare API for the combined-class GeoTIFF archive, verifies the archive and extracted main-class raster, and writes a source manifest. The generator converts the selected GLWD classes into natural water, wetland, and mangrove texture classes. The original source archive and raster are not included in the Android package. Only derived RGBA tiles and source provenance are packaged.
 
-HydroRIVERS line pixels are suppressed wherever the GLWD v2 grid identifies reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), or rice paddies (33). This prevents river lines from restoring excluded human-made or uncertain water classes.
+HydroRIVERS is never accepted without a GLWD v2 mask. River pixels are suppressed wherever GLWD identifies reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), or rice paddies (33). This prevents river lines from restoring excluded human-made or uncertain water classes.
