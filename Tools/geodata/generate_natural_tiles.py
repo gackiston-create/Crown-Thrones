@@ -770,7 +770,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         if human_modification_score is not None:
                             no_detected_human_modification = (
                                 np.isfinite(human_modification_score)
-                                & (human_modification_score <= 0.0)
+                                & (human_modification_score == 0.0)
                             )
                             if natural_mask is None:
                                 natural_mask = no_detected_human_modification
