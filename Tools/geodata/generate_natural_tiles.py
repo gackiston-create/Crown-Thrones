@@ -678,21 +678,31 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         if not np.any(source_classes) and not river_paths and not glwd_paths:
                             continue
 
+                        has_shrub_grass_or_mangrove = bool(
+                            np.any(np.isin(source_classes, (20, 30, 95)))
+                        )
+                        has_bare_ground = bool(np.any(source_classes == 60))
+                        has_tree_cover = bool(np.any(source_classes == 10))
+                        has_permanent_water = bool(np.any(source_classes == 80))
+                        has_wetlands = bool(np.any(source_classes == 90))
+                        has_snow_ice = bool(np.any(source_classes == 70))
+
                         natural_mask = (
                             warp_group(natural, np.uint8, 0) > 0
-                            if natural else None
+                            if natural and has_shrub_grass_or_mangrove else None
                         )
                         bare_ground_mask = (
                             warp_group(bare_ground, np.uint8, 0) > 0
-                            if bare_ground else None
+                            if bare_ground and has_bare_ground else None
                         )
                         forest_management_mask = (
                             warp_group(forest_management, np.uint8, 0) == 11
-                            if forest_management else None
+                            if forest_management and has_tree_cover else None
                         )
                         hydro_mask = (
                             warp_group(hydro, np.uint8, 0) > 0
-                            if hydro else np.zeros(shape, dtype=bool)
+                            if hydro and has_permanent_water
+                            else np.zeros(shape, dtype=bool)
                         )
                         river_mask = np.zeros(shape, dtype=bool)
                         if river_paths and zoom >= args.river_min_zoom:
@@ -706,11 +716,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             hydro_mask = None
                         wetland_mask = (
                             warp_group(wetlands, np.uint8, 0) > 0
-                            if wetlands else None
+                            if wetlands and has_wetlands else None
                         )
                         snow_mask = (
                             warp_group(snow, np.uint8, 0) > 0
-                            if snow else None
+                            if snow and has_snow_ice else None
                         )
                         glwd_classes = (
                             warp_group(glwd, np.uint8, 0) if glwd else None
