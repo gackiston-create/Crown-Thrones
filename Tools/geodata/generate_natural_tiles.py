@@ -301,12 +301,12 @@ class RiverRasterizer:
         try:
             for path in source_paths:
                 if path.is_dir() and path.suffix.lower() == ".gdb":
-                    layers = fiona.listlayers(path)
+                    layers = fiona.listlayers(str(path))
                     if not layers:
                         raise ValueError(f"river geodatabase has no layers: {path}")
-                    collection = fiona.open(path, layer=layers[0])
+                    collection = fiona.open(str(path), layer=layers[0])
                 else:
-                    collection = fiona.open(path)
+                    collection = fiona.open(str(path))
                 self.collections.append(collection)
         except Exception:
             self.close()
