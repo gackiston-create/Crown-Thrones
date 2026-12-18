@@ -98,10 +98,19 @@ def download_source(output_dir: Path, overwrite: bool = False) -> Path:
                     headers={"User-Agent": "REGNARIS-geodata-builder/1.0"},
                 )
                 digest = hashlib.sha256()
-                with urllib.request.urlopen(request, timeout=120) as response:
+                with urllib.request.urlopen(request, timeout=180) as response:
                     status = getattr(response, "status", 200)
                     if status != 200:
                         raise RuntimeError(f"ETOPO server returned HTTP {status}.")
+                    content_length = response.headers.get("Content-Length")
+                    expected_bytes = int(content_length) if content_length else None
+                    print(
+                        "Downloading global ETOPO 60s source: "
+                        + (f"{expected_bytes:,} bytes" if expected_bytes else "size unknown"),
+                        flush=True,
+                    )
+                    downloaded_bytes = 0
+                    next_report = 64 * 1024 * 1024
                     with temporary.open("wb") as stream:
                         while True:
                             chunk = response.read(1024 * 1024)
@@ -109,7 +118,20 @@ def download_source(output_dir: Path, overwrite: bool = False) -> Path:
                                 break
                             stream.write(chunk)
                             digest.update(chunk)
+                            downloaded_bytes += len(chunk)
+                            if downloaded_bytes >= next_report:
+                                print(
+                                    f"ETOPO download: {downloaded_bytes:,} bytes",
+                                    flush=True,
+                                )
+                                next_report += 64 * 1024 * 1024
                         stream.flush()
+
+                    if expected_bytes is not None and downloaded_bytes != expected_bytes:
+                        raise RuntimeError(
+                            f"Incomplete ETOPO download: {downloaded_bytes} of {expected_bytes} bytes."
+                        )
+                    print(f"ETOPO source downloaded: {downloaded_bytes:,} bytes", flush=True)
 
                 if temporary.stat().st_size < 100 * 1024 * 1024:
                     raise RuntimeError("ETOPO download is unexpectedly small.")
