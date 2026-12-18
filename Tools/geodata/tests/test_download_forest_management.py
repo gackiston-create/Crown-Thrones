@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
 from download_forest_management import (  # noqa: E402
     CLASS_POLICY,
     download_file,
+    get_download_url,
     hash_file,
 )
 
@@ -41,6 +42,17 @@ class FakeResponse:
 
 
 class ForestManagementDownloadTests(unittest.TestCase):
+    def test_download_url_uses_zenodo_content_endpoint(self) -> None:
+        self.assertEqual(
+            get_download_url({"links": {"self": "https://example.test/metadata"}}),
+            "https://zenodo.org/api/records/20396072/files/"
+            "global_forest_management_2020_100m_v1.tif/content",
+        )
+        self.assertEqual(
+            get_download_url({"links": {"content": "https://example.test/content"}}),
+            "https://example.test/content",
+        )
+
     def test_hash_file_returns_sha256_and_md5(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "forest.tif"
