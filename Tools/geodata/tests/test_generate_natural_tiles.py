@@ -16,7 +16,12 @@ from rasterio.transform import from_origin
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
 
-from generate_natural_tiles import build_tiles, rgba_from_classes, write_png  # noqa: E402
+from generate_natural_tiles import (  # noqa: E402
+    build_tiles,
+    rasterize_river_sources,
+    rgba_from_classes,
+    write_png,
+)
 from regnaris_geodata.natural_landcover import (  # noqa: E402
     BARE_GROUND,
     FOREST,
@@ -107,6 +112,41 @@ class NaturalTileGenerationTests(unittest.TestCase):
             self.assertNotIn("5", counts)
             self.assertNotIn("6", counts)
             self.assertNotIn("7", counts)
+
+    def test_hydrorivers_lines_rasterize_to_natural_water_mask(self) -> None:
+        import fiona
+        from rasterio.transform import from_origin
+
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "rivers.geojson"
+            schema = {
+                "geometry": "LineString",
+                "properties": {"reach_id": "int"},
+            }
+            with fiona.open(
+                path,
+                "w",
+                driver="GeoJSON",
+                crs="EPSG:4326",
+                schema=schema,
+            ) as collection:
+                collection.write({
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [(-10.0, 0.0), (10.0, 0.0)],
+                    },
+                    "properties": {"reach_id": 1},
+                })
+
+            transform = from_origin(-1500000, 1500000, 187500, 187500)
+            mask = rasterize_river_sources(
+                [path],
+                (-1500000, -1500000, 1500000, 1500000),
+                transform,
+                (16, 16),
+            )
+            self.assertGreater(int(np.count_nonzero(mask)), 0)
+            self.assertEqual(int(mask.max()), 1)
 
     def test_generator_creates_aligned_xyz_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
