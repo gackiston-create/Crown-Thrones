@@ -42,9 +42,49 @@ jobs:
       - name: Validate Unity project structure
         run: python Tools/ci/validate_project.py
 
+  license-check:
+    name: Check Unity license
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      license_ready: ${{ steps.check.outputs.license_ready }}
+    steps:
+      - name: Check for Unity Personal license
+        id: check
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then
+            echo "license_ready=true" >> "$GITHUB_OUTPUT"
+            echo "Unity license is available."
+          else
+            echo "license_ready=false" >> "$GITHUB_OUTPUT"
+            echo "Unity license is not set. A manual activation request will be created."
+          fi
+
+  request-unity-activation:
+    name: Prepare Unity activation request
+    needs: license-check
+    if: needs.license-check.outputs.license_ready == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Unity activation request
+        id: activation
+        uses: game-ci/unity-request-activation-file@v2
+        with:
+          unityVersion: 6000.7.0f1
+      - name: Upload activation request
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Unity-Activation-Request
+          path: ${{ steps.activation.outputs.filePath }}
+          if-no-files-found: error
+          retention-days: 7
+
   unity-editmode:
     name: Unity EditMode tests
-    if: github.event_name == 'workflow_dispatch'
+    needs: license-check
+    if: github.event_name == 'workflow_dispatch' && needs.license-check.outputs.license_ready == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
@@ -57,16 +97,6 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tarball/main" \
             | tar -xz --strip-components=1
-      - name: Check Unity license secrets
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "$UNITY_LICENSE" || { echo "::error::Missing UNITY_LICENSE secret"; exit 1; }
-          test -n "$UNITY_EMAIL" || { echo "::error::Missing UNITY_EMAIL secret"; exit 1; }
-          test -n "$UNITY_PASSWORD" || { echo "::error::Missing UNITY_PASSWORD secret"; exit 1; }
       - name: Run Unity EditMode tests
         uses: game-ci/unity-test-runner@v4
         env:
@@ -82,7 +112,8 @@ jobs:
 
   android-development-build:
     name: Android Development APK
-    if: github.event_name == 'workflow_dispatch' && inputs.build_android
+    needs: [license-check, unity-editmode]
+    if: github.event_name == 'workflow_dispatch' && inputs.build_android && needs.license-check.outputs.license_ready == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
