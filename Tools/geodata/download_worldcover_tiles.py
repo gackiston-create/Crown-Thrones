@@ -49,8 +49,8 @@ def intersects_bbox(
     return not (right < west and left > east)
 
 
-def list_worldcover_keys() -> list[str]:
-    keys: list[str] = []
+def list_worldcover_keys() -> list[dict[str, object]]:
+    keys: list[dict[str, object]] = []
     token: str | None = None
     while True:
         params = {"list-type": "2", "prefix": PREFIX}
@@ -65,7 +65,9 @@ def list_worldcover_keys() -> list[str]:
         for item in root.findall("s3:Contents", namespace):
             key = item.findtext("s3:Key", default="", namespaces=namespace)
             if key.endswith("_Map.tif"):
-                keys.append(key)
+                size = int(item.findtext("s3:Size", default="0", namespaces=namespace))
+                etag = item.findtext("s3:ETag", default="", namespaces=namespace).strip('"')
+                keys.append({"key": key, "size": size, "etag": etag})
 
         truncated = root.findtext("s3:IsTruncated", default="false", namespaces=namespace)
         if truncated.lower() != "true":
@@ -75,7 +77,8 @@ def list_worldcover_keys() -> list[str]:
         )
         if not token:
             raise RuntimeError("S3 listing is truncated but has no continuation token")
-    return sorted(set(keys))
+    unique = {str(item["key"]): item for item in keys}
+    return [unique[key] for key in sorted(unique)]
 
 
 def download_one(key: str, output: Path) -> dict[str, object]:
@@ -166,10 +169,11 @@ def build(args: argparse.Namespace) -> Path:
 
     keys = list_worldcover_keys()
     selected = []
-    for key in keys:
+    for item in keys:
+        key = str(item["key"])
         bounds = parse_tile_bounds(Path(key).name)
         if bounds is not None and intersects_bbox(bounds, bbox):
-            selected.append(key)
+            selected.append(item)
 
     if not selected:
         raise RuntimeError("No WorldCover tiles intersect the requested area")
@@ -183,26 +187,40 @@ def build(args: argparse.Namespace) -> Path:
     records: list[dict[str, object]] = []
     failures: list[str] = []
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
-        futures = {
-            executor.submit(download_one, key, output): key for key in selected
-        }
-        for future in concurrent.futures.as_completed(futures):
-            key = futures[future]
-            try:
-                record = future.result()
-                records.append(record)
-                print(
-                    f"{record['status']}: {record['path']} "
-                    f"({record['size']} bytes)"
-                )
-            except Exception as exc:
-                failures.append(f"{key}: {exc}")
+    if args.remote_only:
+        for item in selected:
+            key = str(item["key"])
+            url = BUCKET + "/" + urllib.parse.quote(key, safe="/")
+            records.append({
+                "key": key,
+                "path": Path(key).name,
+                "url": url,
+                "size": int(item["size"]),
+                "etag": item["etag"],
+                "status": "remote",
+            })
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
+            futures = {
+                executor.submit(download_one, str(item["key"]), output): str(item["key"])
+                for item in selected
+            }
+            for future in concurrent.futures.as_completed(futures):
+                key = futures[future]
+                try:
+                    record = future.result()
+                    records.append(record)
+                    print(
+                        f"{record['status']}: {record['path']} "
+                        f"({record['size']} bytes)"
+                    )
+                except Exception as exc:
+                    failures.append(f"{key}: {exc}")
 
-    if failures:
-        raise RuntimeError(
-            "WorldCover downloads failed:\n" + "\n".join(failures)
-        )
+        if failures:
+            raise RuntimeError(
+                "WorldCover downloads failed:\n" + "\n".join(failures)
+            )
 
     records.sort(key=lambda item: str(item["path"]))
     manifest = {
@@ -223,7 +241,8 @@ def build(args: argparse.Namespace) -> Path:
     temporary = output / "worldcover-source-manifest.json.tmp"
     temporary.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     temporary.replace(manifest_path)
-    print(f"Downloaded {len(records)} WorldCover tiles: {manifest_path}")
+    action = "Indexed remote" if args.remote_only else "Downloaded"
+    print(f"{action} {len(records)} WorldCover tiles: {manifest_path}")
     return manifest_path
 
 
@@ -239,6 +258,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--max-tiles", type=int, default=3000)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--remote-only", action="store_true",
+                        help="Write a remote COG manifest without downloading the source tiles")
     return parser.parse_args()
 
 
@@ -248,7 +269,7 @@ def main() -> int:
     except Exception as exc:
         print(f"WorldCover download failed: {exc}", file=sys.stderr)
         return 1
-    print(f"WorldCover download complete: {manifest}")
+    print(f"WorldCover source preparation complete: {manifest}")
     return 0
 
 
