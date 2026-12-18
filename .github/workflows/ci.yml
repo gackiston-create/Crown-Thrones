@@ -12,6 +12,11 @@ on:
         required: true
         type: boolean
         default: false
+      build_world_data:
+        description: Download and build the global terrain dataset
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +48,66 @@ jobs:
         run: python Tools/geodata/validate_manifest.py Data/Manifests/world-terrain.json
       - name: Validate Unity project structure
         run: python Tools/ci/validate_project.py
+
+  world-terrain-data:
+    name: Build global terrain dataset
+    if: (github.event_name == 'workflow_dispatch' && (inputs.build_world_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]')))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tarball/main" \
+            | tar -xz --strip-components=1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install geospatial pipeline dependencies
+        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Download global ETOPO 2022 source
+        run: python Tools/geodata/download_etopo_global.py --output BuildData/Source
+      - name: Generate global RGHT terrain pyramid
+        run: |
+          python Tools/geodata/generate_tiles.py \
+            --input BuildData/Source \
+            --output BuildData/WorldData \
+            --dataset-id regnaris-etopo2022-global \
+            --dataset-type DTM \
+            --vertical-datum EGM2008 \
+            --source-attribution "NOAA NCEI ETOPO 2022 60 Arc-Second Global Relief Model" \
+            --source-license "CC0 1.0 Universal" \
+            --source-doi "10.25921/fd45-gt74" \
+            --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
+            --zoom-min 0 \
+            --zoom-max 6 \
+            --resolution 257 \
+            --threads 4 \
+            --max-tiles 6000
+      - name: Validate generated global terrain
+        run: python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json
+      - name: Enforce mobile terrain data budget
+        run: |
+          set -euo pipefail
+          size=$(du -sb BuildData/WorldData | cut -f1)
+          echo "Generated terrain size: ${size} bytes"
+          test "${size}" -le 1500000000 || {
+            echo "::error::Terrain data exceeds the 1.5 GB package budget."
+            exit 1
+          }
+      - name: Upload global terrain data
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-world-terrain-data
+          path: BuildData/WorldData
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
 
   license-check:
     name: Check Unity license
@@ -97,7 +162,7 @@ jobs:
 
   android-development-build:
     name: Android Development APK
-    needs: [license-check, unity-editmode]
+    needs: [license-check, unity-editmode, world-terrain-data]
     if: needs.license-check.outputs.license_ready == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.build_android) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]')))
     runs-on: ubuntu-latest
     steps:
@@ -111,6 +176,11 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tarball/main" \
             | tar -xz --strip-components=1
+      - name: Download generated global terrain data
+        uses: actions/download-artifact@v4
+        with:
+          name: REGNARIS-world-terrain-data
+          path: Assets/StreamingAssets/WorldData
       - name: Check Unity license secrets
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
