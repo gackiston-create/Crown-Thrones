@@ -482,7 +482,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     vrt_paths = {}
 
     # The masks are explicit inputs. Without them, the mapper keeps vegetation,
-    # water, wetland, and snow transparent rather than inventing natural features.
+    # water and wetland transparent unless independently verified; observed WorldCover snow is retained.
     sources = {}
     river_rasterizer = None
     try:
@@ -824,7 +824,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "vegetation": "requires independent naturalness mask",
             "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
             "wetland": "requires independent natural wetland inventory",
-            "snowAndIce": "requires independent climate or observation mask",
+            "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
         },
         "sourceManifests": source_manifests,
         "maskSources": {
