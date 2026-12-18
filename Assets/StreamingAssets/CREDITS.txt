@@ -29,8 +29,9 @@ The map uses modified and filtered versions of the following datasets.
    DOI: 10.5281/zenodo.20396072
    License: CC BY 4.0.
    https://creativecommons.org/licenses/by/4.0/
-   Changes: only class 11 (unmanaged naturally regenerating forest) is used,
-   and it is intersected with ESA WorldCover tree-cover class 10.
+   Changes: only class 11 (unmanaged naturally regenerating forest) is used.
+   It is intersected with ESA WorldCover tree-cover class 10 and GHM v3
+   all-threats score exactly 0.0. NoData is excluded.
 
 4. Inland water and wetlands
    Lehner, B., Anand, M., Fluet-Chouinard, E., Tan, F., Aires, F., Allen, G.H.,
