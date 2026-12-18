@@ -16,6 +16,7 @@ NATURAL_WATER = np.uint8(6)
 WETLAND = np.uint8(7)
 MANGROVE = np.uint8(8)
 MOSS_LICHEN = np.uint8(9)
+TUNDRA = np.uint8(10)
 
 
 def map_worldcover_classes(
@@ -107,6 +108,31 @@ def map_glwd_classes(
     wetland = np.isin(values, tuple(range(8, 28)) + (29, 30, 31))
     mangrove = values == 28
     return water, wetland, mangrove
+
+
+
+def map_tundra_mask(
+    worldcover: NDArray[np.integer],
+    koppen_geiger: NDArray[np.integer] | None,
+) -> NDArray[np.bool_]:
+    """Identify tundra only where observed moss/lichen meets polar climate.
+
+    WorldCover class 100 is moss and lichen. Köppen-Geiger classes 30 (ET)
+    and 31 (EF) identify tundra and frost climates in the Beck et al. 2023
+    1-km classification. No tundra is inferred when climate evidence is absent.
+    """
+    landcover = np.asarray(worldcover)
+    if landcover.ndim != 2 or not np.issubdtype(landcover.dtype, np.integer):
+        raise ValueError("WorldCover classes must be a two-dimensional integer array")
+    if koppen_geiger is None:
+        return np.zeros(landcover.shape, dtype=bool)
+
+    climate = np.asarray(koppen_geiger)
+    if climate.ndim != 2 or not np.issubdtype(climate.dtype, np.integer):
+        raise ValueError("Köppen-Geiger classes must be a two-dimensional integer array")
+    if climate.shape != landcover.shape:
+        raise ValueError("WorldCover and Köppen-Geiger masks must have matching dimensions")
+    return (landcover == 100) & np.isin(climate, (30, 31))
 
 
 def filter_river_mask_for_natural_water(
