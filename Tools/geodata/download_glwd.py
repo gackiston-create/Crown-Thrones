@@ -39,12 +39,14 @@ CLASS_POLICY = {
 }
 
 
-def hash_file(path: Path) -> str:
-    digest = hashlib.sha256()
+def hash_file(path: Path) -> tuple[str, str]:
+    sha256 = hashlib.sha256()
+    md5 = hashlib.md5()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+            sha256.update(chunk)
+            md5.update(chunk)
+    return sha256.hexdigest(), md5.hexdigest()
 
 
 def get_article() -> dict[str, object]:
@@ -158,9 +160,12 @@ def build(args: argparse.Namespace) -> Path:
     ):
         download_file(download_url, archive_path, expected_size)
 
-    archive_sha256 = hash_file(archive_path)
+    archive_sha256, archive_md5 = hash_file(archive_path)
+    expected_md5 = str(file_info.get("computed_md5", "")).lower()
+    if expected_md5 and archive_md5.lower() != expected_md5:
+        raise IOError("GLWD archive MD5 does not match the Figshare record")
     raster_path = extract_main_class(archive_path, output)
-    raster_sha256 = hash_file(raster_path)
+    raster_sha256, _ = hash_file(raster_path)
 
     manifest = {
         "schemaVersion": 1,
@@ -180,6 +185,7 @@ def build(args: argparse.Namespace) -> Path:
             "name": archive_path.name,
             "size": archive_path.stat().st_size,
             "sha256": archive_sha256,
+            "md5": archive_md5,
         },
         "tiles": [{
             "path": raster_path.name,
