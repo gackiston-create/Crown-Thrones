@@ -319,6 +319,7 @@ class RiverRasterizer:
         bounds: tuple[float, float, float, float],
         transform,
         shape: tuple[int, int],
+        min_strahler_order: int = 1,
     ) -> np.ndarray:
         from rasterio.crs import CRS
         from rasterio.features import rasterize
@@ -384,7 +385,15 @@ class RiverRasterizer:
                 )
                 batch.clear()
 
-            for feature in collection.filter(bbox=source_bounds):
+            filter_options = {"bbox": source_bounds}
+            if min_strahler_order > 1:
+                filter_options["where"] = f"ORD_STRA >= {int(min_strahler_order)}"
+
+            for feature in collection.filter(**filter_options):
+                properties = feature.get("properties") or {}
+                order = properties.get("ORD_STRA", 1)
+                if order is None or int(order) < min_strahler_order:
+                    continue
                 geometry = feature.get("geometry")
                 if geometry is None:
                     continue
@@ -706,10 +715,15 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
                         river_mask = np.zeros(shape, dtype=bool)
                         if river_paths and zoom >= args.river_min_zoom:
+                            min_strahler_order = {
+                                4: 6,
+                                5: 5,
+                            }.get(zoom, 4)
                             river_mask = river_rasterizer.rasterize(
                                 (left, bottom, right, top),
                                 transform,
                                 shape,
+                                min_strahler_order=min_strahler_order,
                             ) > 0
                             hydro_mask |= river_mask
                         if not hydro and not river_paths:
@@ -886,6 +900,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
             "waterBodies": "GLWD classes 1, 2, 4, 5, and 7 accepted; reservoirs (3) and uncertain waterbodies (6) excluded",
             "rivers": "HydroRIVERS lines are removed over reservoirs (3), uncertain waterbodies (6), salt pans (32), and rice paddies (33)",
+            "riverDetail": "HydroRIVERS ORD_STRA >= 6 at zoom 4, >= 5 at zoom 5, and >= 4 at zoom 6",
             "wetlands": "GLWD classes 8-27 and 29-31 accepted; salt pans (32) and rice paddies (33) excluded",
             "mangroves": "GLWD class 28 accepted as natural mangrove",
         },
