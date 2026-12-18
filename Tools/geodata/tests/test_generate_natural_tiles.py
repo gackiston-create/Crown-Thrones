@@ -50,6 +50,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "worldcover.tif"
             natural_mask = root / "naturalness.tif"
+            forest_management = root / "forest-management.tif"
             output = root / "output"
             transform = from_origin(-180, 85, 90, 42.5)
             data = np.array(
@@ -57,7 +58,12 @@ class NaturalTileGenerationTests(unittest.TestCase):
                  [50, 60, 100, 10], [20, 30, 40, 50]],
                 dtype=np.uint8,
             )
-            for path, values in ((source, data), (natural_mask, np.ones((4, 4), dtype=np.uint8))):
+            forest_classes = np.where(data == 10, 11, 0).astype(np.uint8)
+            for path, values in (
+                (source, data),
+                (natural_mask, np.ones((4, 4), dtype=np.uint8)),
+                (forest_management, forest_classes),
+            ):
                 with rasterio.open(
                     path,
                     "w",
@@ -76,6 +82,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             args = SimpleNamespace(
                 worldcover=[str(source)],
                 naturalness=[str(natural_mask)],
+                forest_management=[str(forest_management)],
                 hydrography=[],
                 snow_mask=[],
                 output=str(output),
@@ -129,6 +136,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             args = SimpleNamespace(
                 worldcover=[str(source)],
                 naturalness=[],
+                forest_management=[],
                 hydrography=[],
                 snow_mask=[],
                 output=str(output),
