@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Tests for natural-only RGBA land-cover tile generation."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import rasterio
+from rasterio.transform import from_origin
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
+
+from generate_natural_tiles import build_tiles, rgba_from_classes, write_png  # noqa: E402
+from regnaris_geodata.natural_landcover import (  # noqa: E402
+    BARE_GROUND,
+    FOREST,
+    NODATA,
+)
+
+
+class NaturalTileGenerationTests(unittest.TestCase):
+    def test_rgba_palette_keeps_nodata_transparent(self) -> None:
+        classes = np.array([[NODATA, FOREST, BARE_GROUND]], dtype=np.uint8)
+        rgba = rgba_from_classes(classes)
+        self.assertEqual(tuple(rgba[0, 0]), (0, 0, 0, 0))
+        self.assertEqual(tuple(rgba[0, 1]), (43, 91, 48, 255))
+        self.assertEqual(tuple(rgba[0, 2]), (157, 139, 111, 255))
+
+    def test_png_is_written_as_four_band_rgba(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "tile.png"
+            rgba = rgba_from_classes(np.array([[FOREST, NODATA]], dtype=np.uint8))
+            write_png(path, rgba)
+            with rasterio.open(path) as dataset:
+                self.assertEqual(dataset.count, 4)
+                self.assertEqual(dataset.dtypes, ("uint8",) * 4)
+                decoded = np.stack(
+                    [dataset.read(index) for index in range(1, 5)], axis=-1
+                )
+            np.testing.assert_array_equal(decoded, rgba)
+
+    def test_generator_creates_aligned_xyz_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "worldcover.tif"
+            output = root / "output"
+            data = np.array(
+                [[60, 40, 50, 10], [100, 30, 80, 90],
+                 [20, 70, 95, 10], [60, 60, 60, 60]],
+                dtype=np.uint8,
+            )
+            with rasterio.open(
+                source,
+                "w",
+                driver="GTiff",
+                width=4,
+                height=4,
+                count=1,
+                dtype="uint8",
+                crs="EPSG:4326",
+                transform=from_origin(-180, 85, 90, 42.5),
+                nodata=0,
+            ) as dataset:
+                dataset.write(data, 1)
+
+            class Args:
+                worldcover = [str(source)]
+                naturalness = []
+                hydrography = []
+                snow_mask = []
+                output = str(output)
+                dataset_id = "test-natural"
+                zoom_min = 0
+                zoom_max = 0
+                resolution = 17
+                max_tiles = 4
+
+            manifest_path = build_tiles(Args())
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["tileScheme"], "XYZ")
+            self.assertEqual(manifest["tileFormat"], "PNG RGBA")
+            self.assertEqual(manifest["policy"]["cropland"], "excluded")
+            self.assertEqual(manifest["policy"]["builtUp"], "excluded")
+            self.assertTrue(manifest["tiles"])
+            for record in manifest["tiles"]:
+                tile_path = output / record["path"]
+                self.assertTrue(tile_path.is_file())
+                self.assertEqual(len(record["checksum"]), 64)
+
+
+if __name__ == "__main__":
+    unittest.main()
