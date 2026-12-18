@@ -45,6 +45,61 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 )
             np.testing.assert_array_equal(decoded, rgba)
 
+    def test_generator_applies_only_explicit_natural_masks(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "worldcover.tif"
+            natural_mask = root / "naturalness.tif"
+            output = root / "output"
+            transform = from_origin(-180, 85, 90, 42.5)
+            data = np.array(
+                [[10, 20, 30, 95], [70, 80, 90, 40],
+                 [50, 60, 100, 10], [20, 30, 40, 50]],
+                dtype=np.uint8,
+            )
+            for path, values in ((source, data), (natural_mask, np.ones((4, 4), dtype=np.uint8))):
+                with rasterio.open(
+                    path,
+                    "w",
+                    driver="GTiff",
+                    width=4,
+                    height=4,
+                    count=1,
+                    dtype="uint8",
+                    crs="EPSG:4326",
+                    transform=transform,
+                    nodata=0,
+                ) as dataset:
+                    dataset.write(values, 1)
+
+            from types import SimpleNamespace
+            args = SimpleNamespace(
+                worldcover=[str(source)],
+                naturalness=[str(natural_mask)],
+                hydrography=[],
+                snow_mask=[],
+                output=str(output),
+                dataset_id="test-natural-mask",
+                zoom_min=0,
+                zoom_max=0,
+                resolution=17,
+                max_tiles=4,
+            )
+            manifest_path = build_tiles(args)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            counts = {}
+            for record in manifest["tiles"]:
+                for class_id, count in record["classCounts"].items():
+                    counts[class_id] = counts.get(class_id, 0) + count
+
+            self.assertIn("1", counts)
+            self.assertIn("2", counts)
+            self.assertIn("3", counts)
+            self.assertIn("8", counts)
+            self.assertNotIn("5", counts)
+            self.assertNotIn("6", counts)
+            self.assertNotIn("7", counts)
+
     def test_generator_creates_aligned_xyz_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
