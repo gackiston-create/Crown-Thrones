@@ -744,7 +744,10 @@ namespace Regnaris.Terrain
         {
             var completion = new TaskCompletionSource<bool>();
             UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-            operation.completed += _ => completion.TrySetResult(true);
+            if (operation.isDone)
+                completion.TrySetResult(true);
+            else
+                operation.completed += _ => completion.TrySetResult(true);
             return completion.Task;
         }
 
