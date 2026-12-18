@@ -746,6 +746,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
     source_datasets: list[str] = []
     source_dois: list[str] = []
     source_licenses: list[str] = []
+    source_license_urls: list[str] = []
     source_attributions: list[str] = []
     source_years: dict[str, int] = {}
 
@@ -753,6 +754,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         source_datasets.append("ESA WorldCover 2021 v200")
         source_dois.append("10.5281/zenodo.7254221")
         source_licenses.append("CC BY 4.0 (ESA WorldCover)")
+        source_license_urls.append("https://creativecommons.org/licenses/by/4.0/")
         source_attributions.append(
             "© ESA WorldCover project 2021 / Contains modified Copernicus "
             "Sentinel data (2021) processed by ESA WorldCover consortium"
@@ -765,6 +767,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         )
         source_dois.append("10.5281/zenodo.20396072")
         source_licenses.append("CC BY 4.0 (Global Forest Management)")
+        source_license_urls.append("https://creativecommons.org/licenses/by/4.0/")
         source_attributions.append(
             "De Keersmaecker, W., Zanaga, D., Van De Kerchove, R., Fritz, S., "
             "Schepaschenko, D., Duerauer, M., Yashchun, O., Romanchuk, Z., See, L., "
@@ -778,6 +781,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         source_datasets.append("HydroRIVERS v1.0")
         source_dois.append("10.1002/hyp.9740")
         source_licenses.append("HydroSHEDS License Agreement (HydroRIVERS)")
+        source_license_urls.append("https://data.hydrosheds.org/file/technical-documentation/HydroSHEDS_TechDoc_v1_4.pdf")
         source_attributions.append(
             "Lehner, B., Grill G. (2013). Global river hydrography and network routing: "
             "baseline data and new approaches to study the world's large river systems. "
@@ -797,6 +801,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "sourceYears": source_years,
         "sourceDoi": "; ".join(source_dois),
         "sourceLicense": "; ".join(source_licenses),
+        "sourceLicenseUrls": source_license_urls,
         "sourceAttribution": "\\n".join(source_attributions),
         "dataQuality": (
             "The 100 m forest-management classification is experimental; "
