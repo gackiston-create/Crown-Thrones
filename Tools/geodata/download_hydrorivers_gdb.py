@@ -136,7 +136,7 @@ def build(args: argparse.Namespace) -> Path:
         "sourceDataset": "HydroRIVERS v1.0",
         "sourceUrl": SOURCE_URL,
         "sourceLicense": "HydroSHEDS License Agreement",
-        "sourceLicenseUrl": "https://www.hydrosheds.org/",
+        "sourceLicenseUrl": "https://data.hydrosheds.org/file/technical-documentation/HydroSHEDS_TechDoc_v1_4.pdf",
         "sourceAttribution": ATTRIBUTION,
         "coverage": "Global river network; catchment area >= 10 km2 or mean flow >= 0.1 m3/s",
         "archiveSize": archive_path.stat().st_size,
