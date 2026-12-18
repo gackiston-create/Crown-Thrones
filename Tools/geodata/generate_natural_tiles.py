@@ -14,6 +14,9 @@ import hashlib
 import json
 import math
 import sys
+import shutil
+import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
@@ -104,6 +107,122 @@ def write_png(path: Path, rgba: np.ndarray) -> None:
                 dataset.write(rgba[:, :, band], band + 1)
         temporary.write_bytes(memory.read())
     temporary.replace(path)
+
+
+def build_mosaic_vrt(source_paths: list[Path], vrt_path: Path) -> Path:
+    """Create a lazy GDAL VRT mosaic without opening every source at once."""
+    import rasterio
+
+    if not source_paths:
+        raise ValueError("cannot build a mosaic from an empty source list")
+
+    metadata = []
+    first_crs = None
+    pixel_width = None
+    pixel_height = None
+    nodata = None
+    for path in source_paths:
+        with rasterio.open(path) as dataset:
+            if dataset.count < 1 or dataset.crs is None:
+                raise ValueError(f"mosaic source has no band or CRS: {path}")
+            if dataset.dtypes[0] != "uint8":
+                raise ValueError(f"categorical source must be uint8: {path}")
+            transform = dataset.transform
+            if abs(transform.b) > 1e-12 or abs(transform.d) > 1e-12:
+                raise ValueError(f"rotated rasters are not supported in a VRT mosaic: {path}")
+
+            if first_crs is None:
+                first_crs = dataset.crs
+                pixel_width = transform.a
+                pixel_height = abs(transform.e)
+                nodata = dataset.nodata
+            else:
+                if dataset.crs != first_crs:
+                    raise ValueError("all rasters in a mosaic must use the same CRS")
+                if not math.isclose(transform.a, pixel_width, rel_tol=1e-9, abs_tol=1e-12):
+                    raise ValueError("all rasters in a mosaic must use the same pixel width")
+                if not math.isclose(abs(transform.e), pixel_height, rel_tol=1e-9, abs_tol=1e-12):
+                    raise ValueError("all rasters in a mosaic must use the same pixel height")
+                if dataset.nodata != nodata:
+                    raise ValueError("all rasters in a mosaic must use the same NoData value")
+
+            block_y, block_x = dataset.block_shapes[0]
+            metadata.append({
+                "path": path.resolve(),
+                "width": dataset.width,
+                "height": dataset.height,
+                "bounds": dataset.bounds,
+                "block_x": block_x,
+                "block_y": block_y,
+            })
+
+    left = min(item["bounds"].left for item in metadata)
+    bottom = min(item["bounds"].bottom for item in metadata)
+    right = max(item["bounds"].right for item in metadata)
+    top = max(item["bounds"].top for item in metadata)
+    width_float = (right - left) / pixel_width
+    height_float = (top - bottom) / pixel_height
+    width = int(round(width_float))
+    height = int(round(height_float))
+    if width < 1 or height < 1 or not math.isclose(width_float, width, abs_tol=0.01):
+        raise ValueError("mosaic horizontal bounds do not align to source pixels")
+    if not math.isclose(height_float, height, abs_tol=0.01):
+        raise ValueError("mosaic vertical bounds do not align to source pixels")
+
+    root = ET.Element("VRTDataset", rasterXSize=str(width), rasterYSize=str(height))
+    ET.SubElement(root, "SRS").text = first_crs.to_wkt()
+    ET.SubElement(root, "GeoTransform").text = (
+        f"{left}, {pixel_width}, 0, {top}, 0, {-pixel_height}"
+    )
+    band = ET.SubElement(
+        root,
+        "VRTRasterBand",
+        dataType="Byte",
+        band="1",
+        subClass="VRTSourcedRasterBand",
+    )
+    if nodata is not None:
+        ET.SubElement(band, "NoDataValue").text = str(nodata)
+
+    for item in metadata:
+        source_bounds = item["bounds"]
+        x_offset = int(round((source_bounds.left - left) / pixel_width))
+        y_offset = int(round((top - source_bounds.top) / pixel_height))
+        source = ET.SubElement(band, "SimpleSource")
+        ET.SubElement(source, "SourceFilename", relativeToVRT="0").text = str(item["path"])
+        ET.SubElement(source, "SourceBand").text = "1"
+        ET.SubElement(
+            source,
+            "SourceProperties",
+            RasterXSize=str(item["width"]),
+            RasterYSize=str(item["height"]),
+            DataType="Byte",
+            BlockXSize=str(item["block_x"]),
+            BlockYSize=str(item["block_y"]),
+        )
+        ET.SubElement(
+            source,
+            "SrcRect",
+            xOff="0",
+            yOff="0",
+            xSize=str(item["width"]),
+            ySize=str(item["height"]),
+        )
+        ET.SubElement(
+            source,
+            "DstRect",
+            xOff=str(x_offset),
+            yOff=str(y_offset),
+            xSize=str(item["width"]),
+            ySize=str(item["height"]),
+        )
+        if nodata is not None:
+            ET.SubElement(source, "NODATA").text = str(nodata)
+
+    vrt_path.parent.mkdir(parents=True, exist_ok=True)
+    tree = ET.ElementTree(root)
+    tree.write(vrt_path, encoding="utf-8", xml_declaration=True)
+    return vrt_path
 
 
 def rasterize_river_sources(
@@ -206,25 +325,43 @@ def build_tiles(args: argparse.Namespace) -> Path:
         if not path.exists():
             raise FileNotFoundError(f"river vector source does not exist: {path}")
 
+    # Build lazy VRT mosaics. This keeps thousands of global source tiles
+    # from exhausting file handles or memory during a world build.
+    vrt_directory = Path(tempfile.mkdtemp(prefix="regnaris-natural-vrt-"))
+    source_paths_by_name = {
+        "worldcover": worldcover_paths,
+        "naturalness": natural_paths,
+        "forest_management": forest_management_paths,
+        "hydrography": hydro_paths,
+        "wetlands": wetland_paths,
+        "snow": snow_paths,
+    }
+    vrt_paths = {
+        name: build_mosaic_vrt(paths, vrt_directory / f"{name}.vrt")
+        for name, paths in source_paths_by_name.items()
+        if paths
+    }
+
     # The masks are explicit inputs. Without them, the mapper keeps vegetation,
     # water, wetland, and snow transparent rather than inventing natural features.
-    with rasterio.Env():
-        sources = [rasterio.open(path) for path in (
-            worldcover_paths + natural_paths + forest_management_paths + hydro_paths + wetland_paths + snow_paths
-        )]
-        try:
-            worldcover = sources[:len(worldcover_paths)]
-            natural_start = len(worldcover_paths)
-            natural = sources[natural_start:natural_start + len(natural_paths)]
-            forest_start = natural_start + len(natural_paths)
-            forest_management = sources[forest_start:forest_start + len(forest_management_paths)]
-            hydro_start = forest_start + len(forest_management_paths)
-            hydro = sources[hydro_start:hydro_start + len(hydro_paths)]
-            wetland_start = hydro_start + len(hydro_paths)
-            wetlands = sources[wetland_start:wetland_start + len(wetland_paths)]
-            snow = sources[wetland_start + len(wetland_paths):]
+    sources = {}
+    try:
+        with rasterio.Env(GDAL_MAX_DATASET_POOL_SIZE="128"):
+            sources = {
+                name: rasterio.open(path)
+                for name, path in vrt_paths.items()
+            }
+            worldcover = [sources["worldcover"]]
+            natural = [sources["naturalness"]] if "naturalness" in sources else []
+            forest_management = (
+                [sources["forest_management"]]
+                if "forest_management" in sources else []
+            )
+            hydro = [sources["hydrography"]] if "hydrography" in sources else []
+            wetlands = [sources["wetlands"]] if "wetlands" in sources else []
+            snow = [sources["snow"]] if "snow" in sources else []
 
-            for dataset in sources:
+            for dataset in sources.values():
                 if dataset.crs is None:
                     raise ValueError(f"raster has no CRS: {dataset.name}")
                 if dataset.count < 1:
@@ -232,16 +369,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
             # Build the overall coverage from the source land-cover rasters.
             from rasterio.warp import transform_bounds
-            bounds = []
-            for dataset in worldcover:
-                bounds.append(transform_bounds(
-                    dataset.crs, "EPSG:3857", *dataset.bounds, densify_pts=41
-                ))
-            projected = (
-                min(item[0] for item in bounds),
-                min(item[1] for item in bounds),
-                max(item[2] for item in bounds),
-                max(item[3] for item in bounds),
+            projected = transform_bounds(
+                worldcover[0].crs,
+                "EPSG:3857",
+                *worldcover[0].bounds,
+                densify_pts=41,
             )
 
             zoom_ranges = []
@@ -361,8 +493,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             print(f"Generated {len(records)} natural land-cover tiles")
 
         finally:
-            for dataset in sources:
+            for dataset in sources.values():
                 dataset.close()
+    finally:
+        shutil.rmtree(vrt_directory, ignore_errors=True)
 
     if not records:
         raise RuntimeError(
