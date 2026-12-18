@@ -130,3 +130,7 @@ The generator builds temporary lazy GDAL VRT mosaics from the source GeoTIFFs. I
 The WorldCover source downloader also supports remote-only manifests. It records public S3 COG URLs, object sizes, and ETags without downloading the 117 GB source collection. The generator resolves those URLs through GDAL `/vsicurl/` and uses HTTP range reads with COG overviews. Derived RGBA tiles remain local and are verified by SHA-256. The GitHub Actions natural-data job now uses this path together with the indexed HydroRIVERS geodatabase.
 
 Every generated natural dataset copies its source manifests into `source-manifests/` and records their SHA-256 hashes in `sourceManifests`. The output validator checks each copied manifest. This preserves the remote COG URLs, S3 ETags, source archive hash, source licence, and source attribution with the generated tiles.
+
+## Natural forest evidence
+
+The generator accepts only ESA WorldCover tree-cover pixels (class 10) that overlap class 11 in the Global Forest Management Type Map at 100 m for 2020. Class 11 means naturally regenerating forest without visible signs of management, including primary forest. All managed, planted, plantation, rubber, oil-palm, tree-crop, agroforestry, and other-tree classes are excluded. The source is experimental and licensed CC BY 4.0. Its source manifest and checksum are preserved in each generated natural-world artifact. The 2.1 GB source raster is not packaged with the game.
