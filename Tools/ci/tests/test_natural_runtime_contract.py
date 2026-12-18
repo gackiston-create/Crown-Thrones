@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Tests for natural runtime wiring checks."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "Tools" / "ci"))
+
+from validate_project import validate_natural_runtime  # noqa: E402
+
+
+class NaturalRuntimeContractTests(unittest.TestCase):
+    def test_repository_natural_runtime_is_wired(self) -> None:
+        self.assertEqual(validate_natural_runtime(ROOT), [])
+
+    def test_missing_runtime_files_are_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            errors = validate_natural_runtime(Path(temporary))
+            self.assertGreaterEqual(len(errors), 5)
+            self.assertTrue(any("NaturalLandCoverTileLoader.cs" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
