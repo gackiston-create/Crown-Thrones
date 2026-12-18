@@ -121,7 +121,7 @@ namespace Regnaris.Terrain
                 if (disposed)
                     return;
 
-                if (hybridCamera != null)
+                if (hybridCamera != null && availableZooms.Count > 0)
                 {
                     int maximumAvailableZoom = 0;
                     foreach (int zoom in availableZooms)
@@ -129,6 +129,12 @@ namespace Regnaris.Terrain
 
                     hybridCamera.ConfigureTileZoomRange(maximumAvailableZoom);
                     hybridCamera.SetZoomForTileLevel(initialDataZoom);
+                }
+                else if (hybridCamera != null)
+                {
+                    // An empty bootstrap manifest has no meaningful tile zoom.
+                    // Keep the configured global view instead of forcing a local perspective zoom.
+                    hybridCamera.SetZoom(0f);
                 }
 
                 SetView(
