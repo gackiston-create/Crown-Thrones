@@ -220,7 +220,7 @@ namespace Regnaris.Terrain
             // Unity's built-in plane is 10 by 10 units.
             // One plane covers the projected world and moves with the local origin.
             float worldSize = (float)(2d * WebMercatorProjection.WorldHalfWidthMetres);
-            float planeScale = (worldSize * 1.25f) / 10f;
+            float planeScale = (worldSize * 2f) / 10f;
             waterSurface.transform.localScale = new Vector3(planeScale, 1f, planeScale);
 
             Collider collider = waterSurface.GetComponent<Collider>();
