@@ -93,6 +93,30 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void HybridCamera_SupportsOnlyZoomZeroTerrain()
+        {
+            var cameraObject = new GameObject("Global Zoom Zero Test");
+            cameraObject.AddComponent<Camera>();
+            HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
+
+            try
+            {
+                hybrid.Configure(Vector3.zero, 0f, 22000000f, 1000f);
+                hybrid.ConfigureTileZoomRange(0);
+                hybrid.SetZoomForTileLevel(0);
+
+                Assert.AreEqual(0, hybrid.MaximumTileZoom);
+                Assert.AreEqual(0, hybrid.EstimatedTileZoom);
+                Assert.AreEqual(0f, hybrid.Zoom01, 1e-5f);
+                Assert.AreEqual(22000000f, hybrid.CurrentHalfHeight, 2f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
         public void HybridCamera_EndsAtTruePerspectiveProjection()
         {
             var cameraObject = new GameObject("Hybrid Perspective Test");
