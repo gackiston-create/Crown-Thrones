@@ -18,6 +18,35 @@ between neighbouring tiles.
 python -m pip install -r Tools/geodata/requirements.txt
 ```
 
+## Download the global ETOPO source
+
+The global base uses NOAA ETOPO 2022 at 60 arc-seconds. It includes land elevation
+and ocean bathymetry. It uses EGM2008 and CC0 1.0.
+
+```bash
+python Tools/geodata/download_etopo_global.py --output /tmp/etopo-source
+```
+
+Generate the global tile pyramid:
+
+```bash
+python Tools/geodata/generate_tiles.py \
+  --input /tmp/etopo-source \
+  --output /tmp/regnaris-world-data \
+  --dataset-id regnaris-etopo2022-global \
+  --dataset-type DTM \
+  --vertical-datum EGM2008 \
+  --source-attribution "NOAA NCEI ETOPO 2022 Global Relief Model" \
+  --source-license "CC0 1.0 Universal" \
+  --source-doi "10.25921/fd45-gt74" \
+  --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
+  --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
+```
+
+The global data build runs in GitHub Actions when a push commit message contains
+`[data]` or `[build]`. It uploads `REGNARIS-world-terrain-data`. The Android
+job places this artifact in `Assets/StreamingAssets/WorldData` before the Unity build.
+
 ## Download public Copernicus source tiles
 
 The public AWS mirrors do not require AWS credentials. Download a bounded area first. The bounding box order is west, south, east, north, in degrees. A box can cross the antimeridian when west is greater than east.
