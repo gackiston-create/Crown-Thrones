@@ -9,6 +9,7 @@ import json
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -54,21 +55,48 @@ def get_record_file() -> dict[str, object]:
     with urllib.request.urlopen(request, timeout=90) as response:
         record = json.loads(response.read().decode("utf-8"))
 
-    for item in record.get("files", []):
-        if item.get("key") == FILE_NAME:
+    files = record.get("files", [])
+    if isinstance(files, dict):
+        files = list(files.values())
+    if not isinstance(files, list):
+        raise RuntimeError("Zenodo record has an unsupported files structure")
+
+    candidates: list[dict[str, object]] = []
+    available_names: list[str] = []
+    for item in files:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key") or item.get("filename") or item.get("name") or "")
+        if key:
+            available_names.append(key)
+        if Path(key).name.lower() == FILE_NAME.lower():
             return item
-    raise RuntimeError(f"Zenodo record {RECORD_ID} does not contain {FILE_NAME}")
+        if (
+            re.search(r"global[_-]forest[_-]management", key, re.IGNORECASE)
+            and "100m" in key.lower()
+            and key.lower().endswith((".tif", ".tiff"))
+        ):
+            candidates.append(item)
+
+    if len(candidates) == 1:
+        return candidates[0]
+    raise RuntimeError(
+        f"Could not identify one 100 m forest-management GeoTIFF in Zenodo record "
+        f"{RECORD_ID}. Candidates={len(candidates)}. Available files={available_names}"
+    )
 
 
 def get_download_url(file_info: dict[str, object]) -> str:
     links = file_info.get("links", {})
     if isinstance(links, dict):
-        for key in ("content", "download"):
+        for key in ("content", "download", "self"):
             value = links.get(key)
             if isinstance(value, str) and value.startswith("https://"):
                 return value
+    file_key = str(file_info.get("key") or file_info.get("filename") or FILE_NAME)
     return (
-        f"https://zenodo.org/api/records/{RECORD_ID}/files/{FILE_NAME}/content"
+        f"https://zenodo.org/api/records/{RECORD_ID}/files/"
+        f"{urllib.parse.quote(file_key, safe='')}/content"
     )
 
 
@@ -191,6 +219,11 @@ def build(args: argparse.Namespace) -> Path:
     expected_size = int(metadata["size"])
     expected_md5 = str(metadata["checksum"]).removeprefix("md5:")
     download_url = get_download_url(metadata)
+    print(
+        f"Selected Zenodo source file: {metadata.get('key') or metadata.get('filename')}; "
+        f"size={expected_size:,} bytes",
+        flush=True,
+    )
     raster_path = output / FILE_NAME
 
     if raster_path.is_file() and raster_path.stat().st_size == expected_size:
