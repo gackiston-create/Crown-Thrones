@@ -74,7 +74,10 @@ def map_worldcover_classes(
     output[(values == 60) & bare] = BARE_GROUND
 
     # These classes need independent context to avoid false natural features.
-    output[(values == 70) & snow] = SNOW_ICE
+    if climate_snow_mask is None:
+        output[values == 70] = SNOW_ICE
+    else:
+        output[(values == 70) & snow] = SNOW_ICE
     output[(values == 80) & hydro] = NATURAL_WATER
     output[(values == 90) & wetlands] = WETLAND
 
