@@ -91,6 +91,9 @@ namespace Regnaris.Terrain
     [DisallowMultipleComponent]
     public sealed class TerrainTileStreamingController : MonoBehaviour
     {
+        private static readonly int WorldOriginProperty =
+            Shader.PropertyToID("_RegnarisWorldOrigin");
+
         [Header("Data")]
         [SerializeField] private string dataDirectoryName = "WorldData";
         [SerializeField] private string manifestFileName = "world-terrain.json";
@@ -433,6 +436,13 @@ namespace Regnaris.Terrain
                 (float)(newOrigin.Northing - oldOrigin.Northing));
 
             worldFrame.Rebase(newOrigin);
+            Shader.SetGlobalVector(
+                WorldOriginProperty,
+                new Vector4(
+                    (float)newOrigin.Easting,
+                    (float)newOrigin.Northing,
+                    0f,
+                    0f));
 
             foreach (KeyValuePair<TileKey, GameObject> pair in residentTiles)
             {
