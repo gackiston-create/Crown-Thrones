@@ -28,11 +28,12 @@ def map_worldcover_classes(
 ) -> NDArray[np.uint8]:
     """Map WorldCover IDs to REGNARIS natural classes.
 
-    Cropland (40) and built-up (50) are always excluded. Tree cover,
-    shrubland, grassland, and mangroves require an independent naturalness
-    mask. Forest cover requires a forest-management mask that marks only
-    naturally regenerating, unmanaged forest. Permanent water and herbaceous wetland require a natural
-    hydrography mask. Snow/ice requires a climate or observation mask.
+    Cropland (40) and built-up (50) are always excluded. Tree cover requires
+    an independent forest-management mask that marks only naturally
+    regenerating, unmanaged forest. Shrubland, grassland, and mangroves
+    require an independent naturalness mask. Permanent water and herbaceous
+    wetland require a natural hydrography mask. Snow/ice requires a climate
+    or observation mask.
     Unknown and unverified pixels remain NoData.
     """
     values = np.asarray(source)
