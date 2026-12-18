@@ -203,6 +203,7 @@ jobs:
             --worldcover BuildData/WorldCover/worldcover-source-manifest.json \
             --forest-management BuildData/ForestManagement/forest-management-source-manifest.json \
             --glwd BuildData/GLWD/glwd-source-manifest.json \
+            --climate https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_geiger_climatezones/koppen_geiger_climatezones_1991_2020_1km.tif \
             --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
             --river-min-zoom 4 \
             --output BuildData/NaturalLandCover \
