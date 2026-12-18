@@ -70,3 +70,5 @@ The verified ETOPO package supplies elevation and ocean bathymetry. It does not 
 - The natural-data workflow uses the validated stream-order filter, GLWD reservoir exclusions, cached source archives, and a dedicated climate provenance manifest. The forest layer now requires both unmanaged class 11 and GHM score exactly 0.0, including forest-only tiles.
 
 - The Köppen-Geiger 1991-2020 1 km COG is a CC BY 4.0 climate source with a dedicated provenance manifest. The generator and manifest validator enforce a tundra rule based on observed moss/lichen plus polar climate, and a desert rule based on observed bare ground plus arid climate and exactly zero GHM score. The source-manifest unit test and repository validation passed; global tile output is running.
+
+- Final natural overlay build trigger: strict forest-management plus GHM screening, GLWD v2 natural water/wetlands, HydroRIVERS filtering, and the manifest-backed 1991-2020 Köppen-Geiger source.
