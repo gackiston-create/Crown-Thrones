@@ -15,8 +15,16 @@ A terrain tile contains stable XYZ identity, raster dimensions, sample layout, e
 ## Camera
 Use one projection matrix that blends from orthographic to perspective. Blend 0 is orthographic. Blend 1 is a standard perspective projection. Expose zoom as a normalized value so input, UI, and automated camera tests can drive it independently.
 
+## Natural-world content policy
+
+REGNARIS renders natural geography only. Allowed content includes mountains, hills, ridges, valleys, cliffs, plains, deserts, dunes, forests, grasslands, tundra, wetlands, natural lakes, rivers, waterfalls, glaciers, snow, ice, volcanic landforms, beaches, reefs, and natural rock formations.
+
+Do not add cities, villages, settlements, buildings, roads, railways, ports, farms, industrial sites, power lines, dams, or other human-made map features. Do not add labels or map markers for human infrastructure. Where land-cover source data identifies built or agricultural classes, do not render those classes as objects or surface features. Use the underlying natural terrain and a documented natural-biome classification instead.
+
+Elevation data alone does not identify forests, grasslands, wetlands, snow cover, or other biomes. These require separate, licensed natural land-cover, climate, and hydrographic datasets. Keep source provenance, date, resolution, classification mapping, and NoData rules in the data manifest. Never present an inferred biome as a directly observed feature.
+
 ## Rendering
-URP is the target pipeline. Use scalable quality tiers. Do not rely on desktop-only effects for Android. Expensive effects must be optional and controlled by device capability and quality tier.
+URP is the target pipeline. Use scalable quality tiers. Do not rely on desktop-only effects for Android. Expensive effects must be optional and controlled by device capability and quality tier. Natural surface layers must use data-backed biome masks where available, with procedural detail used only to add texture and not to invent large geographic features.
 
 ## Data pipeline
 Prepare and validate data before runtime: inspect source CRS and vertical datum, normalize and reproject rasters, build tile pyramids, preserve edge continuity, emit a versioned manifest, and detect missing, duplicate, corrupt, and out-of-range tiles.
