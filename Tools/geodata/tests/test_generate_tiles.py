@@ -18,11 +18,39 @@ from rasterio.transform import from_origin
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
 
-from generate_tiles import HEADER, build_tiles, resolve_sources  # noqa: E402
+from generate_tiles import (  # noqa: E402
+    HEADER,
+    build_tiles,
+    resolve_sources,
+    validate_source_surface_types,
+)
 from validate_manifest import validate  # noqa: E402
 
 
 class GenerateTilesTests(unittest.TestCase):
+    def test_known_dsm_source_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source_dir = Path(temporary)
+            raster = source_dir / "copernicus.tif"
+            raster.touch()
+            (source_dir / "copernicus-source-manifest.json").write_text(
+                json.dumps({"datasetType": "DSM"}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "refusing DSM source"):
+                validate_source_surface_types([raster])
+
+    def test_verified_dtm_source_is_allowed(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source_dir = Path(temporary)
+            raster = source_dir / "etopo.tif"
+            raster.touch()
+            (source_dir / "etopo-source-manifest.json").write_text(
+                json.dumps({"datasetType": "DTM"}),
+                encoding="utf-8",
+            )
+            validate_source_surface_types([raster])
+
     def test_explicit_source_priority_is_preserved(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
