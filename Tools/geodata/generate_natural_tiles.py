@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Build a natural-only RGBA PNG tile pyramid from categorical land-cover rasters.
+
+Input classes follow ESA WorldCover 2021 v200. Optional independent masks
+are required for vegetation naturalness, natural hydrography, and snow/ice.
+Unknown and unverified pixels stay transparent. The output uses the same
+Web Mercator XYZ tile bounds as REGNARIS terrain, but is a separate dataset.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from regnaris_geodata.mercator import (
+    mercator_bounds_to_tile_range,
+    tile_bounds_mercator,
+)
+from regnaris_geodata.natural_landcover import (
+    BARE_GROUND,
+    FOREST,
+    GRASSLAND,
+    MANGROVE,
+    MOSS_LICHEN,
+    NATURAL_WATER,
+    SHRUBLAND,
+    SNOW_ICE,
+    WETLAND,
+    map_worldcover_classes,
+)
+
+CLASS_COLORS: dict[int, tuple[int, int, int, int]] = {
+    int(FOREST): (43, 91, 48, 255),
+    int(SHRUBLAND): (116, 128, 62, 255),
+    int(GRASSLAND): (151, 158, 91, 255),
+    int(BARE_GROUND): (157, 139, 111, 255),
+    int(SNOW_ICE): (226, 236, 241, 255),
+    int(NATURAL_WATER): (53, 111, 151, 255),
+    int(WETLAND): (83, 129, 111, 255),
+    int(MANGROVE): (47, 105, 83, 255),
+    int(MOSS_LICHEN): (112, 132, 91, 255),
+}
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def resolve_rasters(values: list[str], label: str, required: bool = False) -> list[Path]:
+    paths: list[Path] = []
+    for value in values:
+        candidate = Path(value).resolve()
+        if candidate.is_dir():
+            paths.extend(sorted(candidate.glob("*.tif")))
+            paths.extend(sorted(candidate.glob("*.tiff")))
+        else:
+            paths.append(candidate)
+    unique = list(dict.fromkeys(paths))
+    for path in unique:
+        if not path.is_file():
+            raise FileNotFoundError(f"{label} raster does not exist: {path}")
+    if required and not unique:
+        raise FileNotFoundError(f"at least one {label} GeoTIFF is required")
+    return unique
+
+
+def rgba_from_classes(classes: np.ndarray) -> np.ndarray:
+    rgba = np.zeros((*classes.shape, 4), dtype=np.uint8)
+    for class_id, color in CLASS_COLORS.items():
+        rgba[classes == class_id] = color
+    return rgba
+
+
+def write_png(path: Path, rgba: np.ndarray) -> None:
+    try:
+        import rasterio
+        from rasterio.io import MemoryFile
+    except ImportError as exc:
+        raise RuntimeError("Install Tools/geodata/requirements.txt") from exc
+
+    if rgba.dtype != np.uint8 or rgba.ndim != 3 or rgba.shape[2] != 4:
+        raise ValueError("PNG tile must be an HxWx4 uint8 array")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    with MemoryFile() as memory:
+        with memory.open(
+            driver="PNG",
+            width=rgba.shape[1],
+            height=rgba.shape[0],
+            count=4,
+            dtype="uint8",
+        ) as dataset:
+            for band in range(4):
+                dataset.write(rgba[:, :, band], band + 1)
+        temporary.write_bytes(memory.read())
+    temporary.replace(path)
+
+
+def build_tiles(args: argparse.Namespace) -> Path:
+    try:
+        import rasterio
+        from rasterio.enums import Resampling
+        from rasterio.transform import Affine
+        from rasterio.warp import reproject
+    except ImportError as exc:
+        raise RuntimeError("Install Tools/geodata/requirements.txt") from exc
+
+    if args.resolution < 17 or args.resolution > 513 or (
+        (args.resolution - 1) & (args.resolution - 2)
+    ):
+        raise ValueError("resolution must be 2^n + 1, between 17 and 513")
+    if args.zoom_min < 0 or args.zoom_max > 14 or args.zoom_min > args.zoom_max:
+        raise ValueError("zoom range must satisfy 0 <= zoom_min <= zoom_max <= 14")
+    if args.max_tiles < 1:
+        raise ValueError("max-tiles must be positive")
+
+    worldcover_paths = resolve_rasters(args.worldcover, "WorldCover", required=True)
+    natural_paths = resolve_rasters(args.naturalness, "naturalness")
+    hydro_paths = resolve_rasters(args.hydrography, "hydrography")
+    snow_paths = resolve_rasters(args.snow_mask, "snow mask")
+
+    # The masks are explicit inputs. Without them, the mapper keeps vegetation,
+    # water, wetland, and snow transparent rather than inventing natural features.
+    with rasterio.Env():
+        sources = [rasterio.open(path) for path in (
+            worldcover_paths + natural_paths + hydro_paths + snow_paths
+        )]
+        try:
+            worldcover = sources[:len(worldcover_paths)]
+            natural_start = len(worldcover_paths)
+            natural = sources[natural_start:natural_start + len(natural_paths)]
+            hydro_start = natural_start + len(natural_paths)
+            hydro = sources[hydro_start:hydro_start + len(hydro_paths)]
+            snow = sources[hydro_start + len(hydro_paths):]
+
+            for dataset in sources:
+                if dataset.crs is None:
+                    raise ValueError(f"raster has no CRS: {dataset.name}")
+                if dataset.count < 1:
+                    raise ValueError(f"raster has no bands: {dataset.name}")
+
+            # Build the overall coverage from the source land-cover rasters.
+            from rasterio.warp import transform_bounds
+            bounds = []
+            for dataset in worldcover:
+                bounds.append(transform_bounds(
+                    dataset.crs, "EPSG:3857", *dataset.bounds, densify_pts=41
+                ))
+            projected = (
+                min(item[0] for item in bounds),
+                min(item[1] for item in bounds),
+                max(item[2] for item in bounds),
+                max(item[3] for item in bounds),
+            )
+
+            zoom_ranges = []
+            tile_count = 0
+            for zoom in range(args.zoom_min, args.zoom_max + 1):
+                tile_range = mercator_bounds_to_tile_range(*projected, zoom)
+                x0, y0, x1, y1 = tile_range
+                tile_count += (x1 - x0 + 1) * (y1 - y0 + 1)
+                zoom_ranges.append((zoom, tile_range))
+            if tile_count > args.max_tiles:
+                raise ValueError(
+                    f"coverage needs {tile_count} tiles, above --max-tiles={args.max_tiles}"
+                )
+
+            output = Path(args.output).resolve()
+            output.mkdir(parents=True, exist_ok=True)
+            records: list[dict[str, object]] = []
+            resolution = args.resolution
+            transform_resampling = Resampling.nearest
+
+            for zoom, (x0, y0, x1, y1) in zoom_ranges:
+                for y in range(y0, y1 + 1):
+                    for x in range(x0, x1 + 1):
+                        left, bottom, right, top = tile_bounds_mercator(x, y, zoom)
+                        pixel = (right - left) / (resolution - 1)
+                        transform = Affine(
+                            pixel, 0, left - pixel * 0.5,
+                            0, -pixel, top + pixel * 0.5,
+                        )
+                        shape = (resolution, resolution)
+
+                        def warp_group(group: list, dtype, fill):
+                            merged = np.full(shape, fill, dtype=dtype)
+                            for dataset in group:
+                                tile = np.full(shape, fill, dtype=dtype)
+                                reproject(
+                                    source=rasterio.band(dataset, 1),
+                                    destination=tile,
+                                    src_transform=dataset.transform,
+                                    src_crs=dataset.crs,
+                                    src_nodata=dataset.nodata,
+                                    dst_transform=transform,
+                                    dst_crs="EPSG:3857",
+                                    dst_nodata=fill,
+                                    resampling=transform_resampling,
+                                    init_dest_nodata=True,
+                                )
+                                valid = tile != fill
+                                merged[valid] = tile[valid]
+                            return merged
+
+                        source_classes = warp_group(worldcover, np.uint8, 0)
+                        if not np.any(source_classes):
+                            continue
+
+                        natural_mask = (
+                            warp_group(natural, np.uint8, 0) > 0
+                            if natural else None
+                        )
+                        hydro_mask = (
+                            warp_group(hydro, np.uint8, 0) > 0
+                            if hydro else None
+                        )
+                        snow_mask = (
+                            warp_group(snow, np.uint8, 0) > 0
+                            if snow else None
+                        )
+
+                        classes = map_worldcover_classes(
+                            source_classes,
+                            naturalness_mask=natural_mask,
+                            hydrography_mask=hydro_mask,
+                            climate_snow_mask=snow_mask,
+                        )
+                        if not np.any(classes):
+                            continue
+
+                        relative = Path("tiles") / str(zoom) / str(x) / f"{y}.png"
+                        path = output / relative
+                        rgba = rgba_from_classes(classes)
+                        write_png(path, rgba)
+                        records.append({
+                            "z": zoom,
+                            "x": x,
+                            "y": y,
+                            "path": relative.as_posix(),
+                            "checksum": sha256_file(path),
+                            "width": resolution,
+                            "height": resolution,
+                            "classCounts": {
+                                str(int(class_id)): int(np.count_nonzero(classes == class_id))
+                                for class_id in np.unique(classes)
+                                if class_id != 0
+                            },
+                        })
+                        if len(records) % 100 == 0:
+                            print(f"Generated {len(records)} natural land-cover tiles")
+
+        finally:
+            for dataset in sources:
+                dataset.close()
+
+    if not records:
+        raise RuntimeError(
+            "No natural land-cover tiles were produced. Check source coverage and masks."
+        )
+
+    manifest = {
+        "schemaVersion": 1,
+        "datasetId": args.dataset_id,
+        "description": "Natural-only RGBA land-cover tiles aligned to REGNARIS XYZ terrain.",
+        "sourceDataset": "ESA WorldCover 2021 v200",
+        "sourceYear": 2021,
+        "sourceDoi": "10.5281/zenodo.7254221",
+        "sourceLicense": "CC BY 4.0",
+        "sourceAttribution": (
+            "© ESA WorldCover project 2021 / Contains modified Copernicus "
+            "Sentinel data (2021) processed by ESA WorldCover consortium"
+        ),
+        "coordinateReferenceSystem": "EPSG:3857",
+        "tileScheme": "XYZ",
+        "tileFormat": "PNG RGBA",
+        "resampling": "nearest",
+        "tileResolution": resolution,
+        "availableZooms": sorted({int(record["z"]) for record in records}),
+        "policy": {
+            "cropland": "excluded",
+            "builtUp": "excluded",
+            "unknown": "transparent",
+            "vegetation": "requires independent naturalness mask",
+            "waterAndWetland": "requires independent natural hydrography mask",
+            "snowAndIce": "requires independent climate or observation mask",
+        },
+        "maskSources": {
+            "naturalness": [path.name for path in natural_paths],
+            "hydrography": [path.name for path in hydro_paths],
+            "snow": [path.name for path in snow_paths],
+        },
+        "tiles": records,
+    }
+    manifest_path = output / "natural-landcover.json"
+    temporary = output / "natural-landcover.json.tmp"
+    temporary.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(manifest_path)
+    print(f"Created {len(records)} natural land-cover tiles: {manifest_path}")
+    return manifest_path
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--worldcover", action="append", required=True,
+                        help="WorldCover class GeoTIFF or directory; repeatable")
+    parser.add_argument("--naturalness", action="append", default=[],
+                        help="Independent natural vegetation mask GeoTIFF or directory")
+    parser.add_argument("--hydrography", action="append", default=[],
+                        help="Natural inland water/wetland mask GeoTIFF or directory")
+    parser.add_argument("--snow-mask", action="append", default=[],
+                        help="Snow/ice observation or climate mask GeoTIFF or directory")
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--dataset-id", default="regnaris-natural-landcover-worldcover2021")
+    parser.add_argument("--zoom-min", type=int, default=0)
+    parser.add_argument("--zoom-max", type=int, default=6)
+    parser.add_argument("--resolution", type=int, default=257)
+    parser.add_argument("--max-tiles", type=int, default=6000)
+    return parser.parse_args()
+
+
+def main() -> int:
+    try:
+        manifest = build_tiles(parse_args())
+    except Exception as exc:
+        print(f"Natural land-cover generation failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"Natural land-cover generation complete: {manifest}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
