@@ -24,9 +24,53 @@ on:
         default: false
 
 permissions:
+  actions: write
   contents: read
 
 jobs:
+  cancel-stale-natural:
+    name: Cancel superseded natural-data runs
+    if: >-
+      (github.event_name == 'push' &&
+       (contains(github.event.head_commit.message, '[natural]') ||
+        contains(github.event.head_commit.message, '[data]') ||
+        contains(github.event.head_commit.message, '[build]'))) ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.build_natural_data || inputs.build_android))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel older natural-data jobs on this branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
+          runs="$(curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "${api}/actions/runs?branch=${GITHUB_REF_NAME}&status=in_progress&per_page=100")"
+          run_ids="$(printf '%s' "${runs}" | jq -r --arg current "${GITHUB_RUN_ID}" \
+            '.workflow_runs[]? | select(.path == ".github/workflows/ci.yml" and (.id | tostring) != $current) | .id')"
+          while IFS= read -r run_id; do
+            [ -n "${run_id}" ] || continue
+            jobs="$(curl --fail --location --silent --show-error \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "${api}/actions/runs/${run_id}/jobs?per_page=100")"
+            if printf '%s' "${jobs}" | jq -e \
+              'any(.jobs[]?; .name == "Build global natural world overlay" and (.status == "in_progress" or .status == "queued"))' \
+              >/dev/null; then
+              curl --fail --location --silent --show-error -X POST \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                "${api}/actions/runs/${run_id}/cancel" >/dev/null
+              echo "Cancelled superseded natural-data run ${run_id}."
+            fi
+          done <<< "${run_ids}"
+          echo "Natural-data run queue cleanup completed."
   validate:
     name: Python and project validation
     runs-on: ubuntu-latest
@@ -61,6 +105,9 @@ jobs:
   world-terrain-data:
     name: Build global terrain dataset
     needs: validate
+    concurrency:
+      group: regnaris-world-terrain-${{ github.ref }}
+      cancel-in-progress: true
     if: (github.event_name == 'workflow_dispatch' && (inputs.build_world_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]')))
     runs-on: ubuntu-latest
     steps:
@@ -121,7 +168,10 @@ jobs:
 
   natural-river-data:
     name: Build global natural world overlay
-    needs: validate
+    needs: [validate, cancel-stale-natural]
+    concurrency:
+      group: regnaris-natural-world-${{ github.ref }}
+      cancel-in-progress: true
     if: (github.event_name == 'workflow_dispatch' && (inputs.build_natural_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[natural]')))
     runs-on: ubuntu-latest
     steps:

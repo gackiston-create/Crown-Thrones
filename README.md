@@ -15,7 +15,7 @@ REGNARIS is a natural-world exploration and strategy map project. The world cont
 - Source control: GitHub; automation: GitHub Actions
 
 ## Current repository state
-This is a clean foundation. It is not yet a playable game and does not contain production global terrain data.
+This is an active development foundation, not a feature-complete playable game. Production terrain files are generated as GitHub Actions artifacts and are not committed to the repository. A verified global ETOPO terrain artifact exists, but the latest global natural-world overlay has not yet passed validation. No APK has been built.
 
 The committed foundation includes geographic coordinate types, Web Mercator XYZ addressing, a height-tile mesh builder, asynchronous Burst vertex generation, a hybrid orthographic-to-perspective camera, touch and Editor mouse controls, a terrain tile streaming controller, a world-scale water surface, a camera input controller, device-based performance tiers, a procedural preview, a raster-to-runtime-tile data preparation tool, an RGHT binary reader, manifest validation, Unity EditMode tests, and CI definitions.
 
@@ -59,9 +59,11 @@ Do not commit generated Unity folders. Large source rasters and binary assets us
 ## CI
 The runtime reads RGHT tiles from Application.persistentDataPath/WorldData. Runtime tile resolution is limited to 513 samples per side.
 
-The GitHub Actions workflow runs Python tests, validates the world data manifest, and checks the Unity project structure on pushes and pull requests. A manual workflow run can also execute Unity EditMode tests and build an Android APK.
+The GitHub Actions workflow validates the project on pushes and pull requests. A push commit containing `[natural]` builds the global natural-world layers. A commit containing `[data]` builds both the terrain and natural-world datasets. A commit containing `[build]` runs both data pipelines, Unity EditMode tests, and the Android APK build when the Unity license is available. The workflow can also be started manually from the Actions tab.
 
-To enable Unity jobs, add a valid Unity license to the repository Actions secrets as UNITY_LICENSE. Start the REGNARIS CI workflow from the Actions tab. Select build_android to create the development APK. The build artifact is retained for 7 days.
+For a Unity Personal license, add all three GitHub Actions secrets: `UNITY_LICENSE` (the contents of the `.ulf` file), `UNITY_EMAIL`, and `UNITY_PASSWORD`. Do not put these values in source files or commit them. The GameCI build and test jobs use all three values to activate Unity.
+
+Generated data and APK artifacts are retained for 30 days. A green Python validation job does not mean that Unity compiled the project or that an APK exists.
 
 ## Status
 Active development. This is the initial project foundation, not a feature-complete map or APK.

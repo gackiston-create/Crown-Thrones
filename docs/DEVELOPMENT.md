@@ -18,16 +18,21 @@ python Tools/geodata/validate_manifest.py Data/Manifests/world-terrain.json
 python Tools/ci/validate_project.py
 ```
 
-## GitLab Runner requirements
-The default validation job uses a Python container and can run on a standard Docker-capable shared runner.
+## GitHub Actions
 
-The manual Android job uses the tag unity-android. The matching runner must have:
-- Unity Editor 6000.7.0f1
-- Android Build Support, SDK, NDK, and OpenJDK
-- a valid Unity license available to batch mode
-- enough disk space for the Unity Library cache and Android build output
+The active workflow is `.github/workflows/ci.yml`. It uses GitHub-hosted runners.
 
-Set UNITY_EDITOR_PATH as a protected CI/CD variable. It must point to the Unity Editor executable on that runner. Do not place the Unity license, passwords, signing keys, or keystores in repository files.
+- `[natural]` builds the global natural-world overlay.
+- `[data]` builds terrain and natural-world datasets.
+- `[build]` validates the project, builds both datasets, runs Unity EditMode tests, and builds the ARM64 Android APK when license secrets are available.
+- Manual workflow dispatch can select the Android build or either data pipeline.
+
+Unity Personal CI requires three repository Actions secrets:
+- `UNITY_LICENSE`: contents of the activated `.ulf` license file.
+- `UNITY_EMAIL`: Unity account email.
+- `UNITY_PASSWORD`: Unity account password.
+
+Do not put license data, passwords, signing keys, or keystores in repository files. Do not send account passwords in chat.
 
 ## Branch policy
 Keep main buildable. Use short-lived feature branches. Merge changes only after the validation pipeline passes. Do not commit generated Unity cache folders or local credentials.
