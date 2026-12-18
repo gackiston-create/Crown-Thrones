@@ -23,11 +23,13 @@ from regnaris_geodata.natural_landcover import (  # noqa: E402
     SHRUBLAND,
     SNOW_ICE,
     TUNDRA,
+    DESERT,
     WETLAND,
     map_worldcover_classes,
     map_glwd_classes,
     filter_river_mask_for_natural_water,
     map_tundra_mask,
+    map_desert_mask,
 )
 
 
@@ -141,6 +143,31 @@ class NaturalLandCoverTests(unittest.TestCase):
             np.array([[True, True, False, False, False]]),
         )
         self.assertEqual(int(TUNDRA), 10)
+
+    def test_desert_requires_bare_ground_arid_climate_and_zero_human_modification(self) -> None:
+        landcover = np.array([[60, 60, 60, 20, 60]], dtype=np.uint8)
+        climate = np.array([[5, 6, 7, 6, 6]], dtype=np.uint8)
+        natural = np.array([[True, True, True, True, False]])
+        mask = map_desert_mask(landcover, climate, natural)
+        np.testing.assert_array_equal(
+            mask,
+            np.array([[True, True, False, False, False]]),
+        )
+        self.assertEqual(int(DESERT), 11)
+
+    def test_desert_stays_unclassified_without_independent_evidence(self) -> None:
+        landcover = np.array([[60, 60]], dtype=np.uint8)
+        natural = np.array([[True, True]])
+        np.testing.assert_array_equal(
+            map_desert_mask(landcover, None, natural),
+            np.array([[False, False]]),
+        )
+        with self.assertRaisesRegex(ValueError, "boolean array"):
+            map_desert_mask(
+                landcover,
+                np.array([[5, 6]], dtype=np.uint8),
+                np.array([[1, 0]], dtype=np.uint8),
+            )
 
     def test_tundra_stays_unclassified_without_climate_evidence(self) -> None:
         landcover = np.array([[100, 100]], dtype=np.uint8)
