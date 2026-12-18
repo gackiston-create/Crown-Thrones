@@ -54,7 +54,7 @@ The Python preparation module is `Tools/geodata/regnaris_geodata/natural_landcov
 | 8 | Mangrove |
 | 9 | Moss / lichen |
 
-The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. Snow/ice requires a climate or observation mask. It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
+The mapping function blocks tree cover unless an unmanaged forest mask is supplied (only forest-management class 11). It blocks shrubland, grassland, and mangrove unless a naturalness mask is supplied. It blocks bare ground unless a natural geology or landform mask is supplied. It blocks permanent water unless a natural hydrography mask or HydroRIVERS geometry is supplied. Wetlands require a separate natural wetland inventory. WorldCover class 70 is observed snow/ice; an optional climate mask can filter it, and elevation alone must never create snow. It always blocks cropland and built-up classes. Unit tests cover these rules. This module does not yet download, tile, or render the source data.
 
 ## Strict content rules
 
