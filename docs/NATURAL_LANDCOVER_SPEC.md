@@ -103,3 +103,24 @@ All input masks are optional at the command level, but their absence is conserva
 Output uses PNG RGBA tiles with the same Web Mercator XYZ bounds as terrain. Alpha zero means NoData or excluded. Class colours and source attribution are recorded in the manifest. Categorical data uses nearest-neighbour reprojection only. Every tile has a SHA-256 checksum and class counts.
 
 This pipeline creates the data-preparation output. It does not yet mean that land cover is downloaded, generated, included in the Android package, or rendered by Unity. The next runtime integration stage must load and validate the PNG manifest and bind each tile texture to its matching terrain tile without creating seams or per-frame allocations.
+
+## Unmanaged forest source candidate
+
+A forest-management mask is now supported by the generator. The selected candidate is the *Global Forest Management Type Map at 10 m Resolution for 2020* (v1), published as two GeoTIFF records:
+
+- Part 1 covers the Americas: DOI `10.5281/zenodo.20396569`.
+- Part 2 covers Europe, Asia, Africa, Australia, and Oceania: DOI `10.5281/zenodo.20426234`.
+- License: CC BY 4.0.
+- The records describe the product as experimental and report 10 m spatial resolution.
+- Only class 11, naturally regenerating forest with no visible signs of management, is accepted as a forest mask.
+- Class 20 and all planted forest, plantation, rubber, oil-palm, tree-crop, agroforestry, and other-tree classes are excluded from the forest mask.
+
+The source files are large (17.1 GB and 35.4 GB). They are processing inputs, not mobile assets. Do not copy them into the game package. Use them to produce a compact binary mask aligned to the WorldCover tiles. Keep the two source records' metadata, attribution, and checksums with the derived data. The source is experimental, so visual and regional validation is still required.
+
+Generator option:
+
+```bash
+--forest-management /path/to/forest-management-2020.tif
+```
+
+The generator reads class 11 as the unmanaged forest mask. It does not infer a forest where this evidence is missing.
