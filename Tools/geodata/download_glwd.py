@@ -66,7 +66,8 @@ def select_combined_geotiff_file(article: dict[str, object]) -> dict[str, object
         if not isinstance(item, dict):
             continue
         name = str(item.get("name", "")).lower()
-        if "combined_classes" in name and "geotiff" in name and name.endswith(".zip"):
+        is_geotiff = "geotiff" in name or "_tif" in name
+        if "combined_classes" in name and is_geotiff and name.endswith(".zip"):
             candidates.append(item)
 
     if len(candidates) != 1:
