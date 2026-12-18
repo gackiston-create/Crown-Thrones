@@ -88,7 +88,7 @@ class GenerateTilesTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertTrue(manifest["tiles"])
             self.assertEqual(len(manifest["sourceDatasets"]), 2)
-            self.assertEqual(validate(manifest_path), [])
+            self.assertEqual(validate(manifest_path, verify_files=True), [])
 
             decoded_tiles = {}
             for record in manifest["tiles"]:
