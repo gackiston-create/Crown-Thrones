@@ -119,7 +119,7 @@ jobs:
           compression-level: 0
 
   natural-river-data:
-    name: Build global natural river overlay
+    name: Build global natural world overlay
     if: (github.event_name == 'workflow_dispatch' && (inputs.build_natural_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]')))
     runs-on: ubuntu-latest
     steps:
@@ -173,7 +173,7 @@ jobs:
       - name: Upload global natural river data
         uses: actions/upload-artifact@v4
         with:
-          name: REGNARIS-natural-river-data
+          name: REGNARIS-natural-world-data
           path: BuildData/NaturalLandCover
           if-no-files-found: error
           retention-days: 7
@@ -254,7 +254,7 @@ jobs:
       - name: Download generated natural river data
         uses: actions/download-artifact@v4
         with:
-          name: REGNARIS-natural-river-data
+          name: REGNARIS-natural-world-data
           path: Assets/StreamingAssets/NaturalLandCover
       - name: Check Unity license secrets
         env:
