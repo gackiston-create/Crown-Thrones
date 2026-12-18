@@ -60,7 +60,7 @@ jobs:
 
   world-terrain-data:
     name: Build global terrain dataset
-    if: (github.event_name == 'workflow_dispatch' && (inputs.build_world_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]')))
+    if: (github.event_name == 'workflow_dispatch' && (inputs.build_world_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[natural]')))
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
