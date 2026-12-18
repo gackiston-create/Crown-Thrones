@@ -1,0 +1,65 @@
+REGNARIS DATA CREDITS
+=====================
+
+The map uses modified and filtered versions of the following datasets.
+
+1. Global elevation and bathymetry
+   NOAA National Centers for Environmental Information (NCEI).
+   ETOPO 2022 60 Arc-Second Global Relief Model.
+   DOI: 10.25921/fd45-gt74
+   License: CC0 1.0 Universal.
+   https://creativecommons.org/publicdomain/zero/1.0/
+   Changes: resampled, reprojected, converted to REGNARIS terrain tiles.
+
+2. Global land cover
+   © ESA WorldCover project 2021.
+   Contains modified Copernicus Sentinel data (2021) processed by the ESA
+   WorldCover consortium.
+   Dataset: ESA WorldCover 2021 v200.
+   License: CC BY 4.0.
+   https://creativecommons.org/licenses/by/4.0/
+   Changes: selected natural classes only; excluded cropland and built-up
+   classes; reprojected and converted to REGNARIS natural tiles.
+
+3. Natural forest mask
+   De Keersmaecker, W., Zanaga, D., Van De Kerchove, R., Fritz, S.,
+   Schepaschenko, D., Duerauer, M., Yashchun, O., Romanchuk, Z., See, L.,
+   Lesiv, M., Carter, S., and Goldman, E. (2026).
+   Global Forest Management Type Map at 100m Resolution for 2020.
+   DOI: 10.5281/zenodo.20396072
+   License: CC BY 4.0.
+   https://creativecommons.org/licenses/by/4.0/
+   Changes: only class 11 (unmanaged naturally regenerating forest) is used,
+   and it is intersected with ESA WorldCover tree-cover class 10.
+
+4. Inland water and wetlands
+   Lehner, B., Anand, M., Fluet-Chouinard, E., Tan, F., Aires, F., Allen, G.H.,
+   Bousquet, P., Canadell, J.G., Davidson, N., Ding, M., Finlayson, C.M.,
+   Gumbricht, T., Hilarides, L., Hugelius, G., Jackson, R.B., Korver, M.C.,
+   Liu, L., McIntyre, P.B., Matthews, E., Nagy, S., Olefeldt, J., Pavelsky, T.M.,
+   Pekel, J.-F., Poulter, B., Prigent, C., Wang, J., Worthington, T.A.,
+   Yamazaki, D., Zhang, X., and Thieme, M. (2025).
+   Mapping the world's inland surface waters: an upgrade to the Global Lakes
+   and Wetlands Database (GLWD v2).
+   Earth System Science Data, 17, 2277-2329.
+   DOI: 10.5194/essd-17-2277-2025
+   License: CC BY 4.0.
+   https://creativecommons.org/licenses/by/4.0/
+   Changes: reservoirs, uncertain waterbodies, salt pans, and rice paddies
+   are excluded. Only approved natural water and wetland classes are used.
+
+5. River network
+   Lehner, B., and Grill, G. (2013).
+   Global river hydrography and network routing: baseline data and new
+   approaches to study the world's large river systems.
+   Hydrological Processes, 27(15), 2171-2186.
+   DOI: 10.1002/hyp.9740
+   Source: HydroRIVERS v1.0.
+   License: HydroSHEDS License Agreement.
+   https://data.hydrosheds.org/file/technical-documentation/HydroSHEDS_TechDoc_v1_4.pdf
+   Changes: filtered by stream order and masked over reservoirs, uncertain
+   waterbodies, salt pans, and rice paddies.
+
+Only the listed natural classes and terrain data are used. Human-made map
+objects, settlements, roads, political borders, and place labels are not
+included in REGNARIS.
