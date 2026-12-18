@@ -85,6 +85,10 @@ class NaturalLandCoverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "two-dimensional"):
             map_worldcover_classes(np.array([10, 20], dtype=np.uint8))
 
+    def test_source_class_ids_must_be_integers(self) -> None:
+        with self.assertRaisesRegex(ValueError, "integer data type"):
+            map_worldcover_classes(np.array([[10.0, 20.0]], dtype=np.float32))
+
 
 if __name__ == "__main__":
     unittest.main()
