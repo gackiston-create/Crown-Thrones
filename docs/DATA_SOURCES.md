@@ -123,3 +123,6 @@ The files are 17.1 GB and 35.4 GB. They are source processing inputs only. They 
 - HydroLAKES v1 provides global lake shoreline polygons for lakes of at least 10 ha. It is CC BY 4.0. It includes reservoirs, so reservoir features must be filtered out before the output is treated as natural water: https://www.hydrosheds.org/products/hydrolakes
 
 HydroRIVERS and HydroLAKES are source candidates only. Their geometry has not yet been converted to the REGNARIS natural-water mask. Reservoirs, dams, and other engineered water features must not be rendered.
+
+
+Official public tile access: `https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/`. The source is delivered as 2,651 3-by-3-degree Cloud-Optimized GeoTIFF tiles. The source collection is about 117 GB. The repository now includes `Tools/geodata/download_worldcover_tiles.py` to list the public bucket, select tiles by geographic bounding box, download with size checks, and write SHA-256 provenance metadata. See `Tools/geodata/README.md`.
