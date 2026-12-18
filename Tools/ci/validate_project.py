@@ -143,6 +143,28 @@ def validate_build_shader_references(root: Path = ROOT) -> list[str]:
     return errors
 
 
+def validate_unity_build_automation_hook(root: Path = ROOT) -> list[str]:
+    """Check that the UBA Android target can call the deterministic pre-export hook."""
+    relative_path = "Assets/Regnaris/Editor/CiBuild.cs"
+    path = root / relative_path
+    if not path.is_file():
+        return [f"Unity Build Automation hook file missing: {relative_path}"]
+
+    source = path.read_text(encoding="utf-8")
+    required_tokens = (
+        "PrepareForUnityBuildAutomation()",
+        "EnsureStartupScene(false)",
+        "RegnarisProjectSetup.ConfigureUrpForMobile()",
+        "EditorUserBuildSettings.buildAppBundle = false",
+        "PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64",
+    )
+    return [
+        f"Unity Build Automation hook token missing in {relative_path}: {token}"
+        for token in required_tokens
+        if token not in source
+    ]
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -219,6 +241,7 @@ def main() -> int:
 
     errors.extend(validate_natural_runtime(ROOT))
     errors.extend(validate_build_shader_references(ROOT))
+    errors.extend(validate_unity_build_automation_hook(ROOT))
 
     if errors:
         print("REGNARIS repository validation failed:")

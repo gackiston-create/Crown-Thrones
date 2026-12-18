@@ -29,6 +29,11 @@ class NaturalRuntimeContractTests(unittest.TestCase):
 
         self.assertEqual(validate_build_shader_references(ROOT), [])
 
+    def test_unity_build_automation_pre_export_hook_is_ready(self) -> None:
+        from validate_project import validate_unity_build_automation_hook
+
+        self.assertEqual(validate_unity_build_automation_hook(ROOT), [])
+
 
 if __name__ == "__main__":
     unittest.main()

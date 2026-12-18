@@ -26,3 +26,15 @@ A successful Android job uploads an artifact named `REGNARIS-development-APK`.
 The artifact contains `Builds/Android/REGNARIS-development.apk` and is retained for 30 days.
 
 A green Python validation job alone does not mean that Unity tests ran or that an APK exists. Check the Unity and Android job results before treating a build as complete.
+
+## Unity Build Automation alternative
+
+The project also includes a Unity Build Automation pre-export hook:
+`Regnaris.Editor.CiBuild.PrepareForUnityBuildAutomation`
+
+For an Android target in the Unity Dashboard, set the Unity version to `6000.7.0f1`, select the `main` branch, and set **Advanced settings > Script Hooks > Pre-Export Method** to that method name. The hook generates the startup scene, creates the URP assets, selects IL2CPP and ARM64, and selects APK output instead of AAB.
+
+This is an alternative cloud-build route. It still needs a Unity Dashboard project and a source-control connection. Unity's public setup guides do not clearly state whether a Personal account can use this path without a separate Editor activation step. Confirm the first cloud build before treating it as a license workaround.
+
+Important: the production terrain and natural-world data are stored as GitHub Actions artifacts, not in the repository. UBA does not automatically receive those artifacts. Do not use this route for a playable-world build until the verified data bundles are published to a stable download location and a UBA pre-build step downloads them into `Assets/StreamingAssets`.
+

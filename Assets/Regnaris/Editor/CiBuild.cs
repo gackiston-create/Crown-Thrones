@@ -25,7 +25,13 @@ namespace Regnaris.Editor
             EnsureStartupScene(true);
         }
 
-        public static void BuildAndroid()
+        /// <summary>
+        /// UBA pre-export hook. Select this method in the Android build target's
+        /// Advanced Settings > Script Hooks > Pre-Export Method field.
+        /// It prepares a deterministic startup scene and Android player settings
+        /// before Unity Build Automation exports the project.
+        /// </summary>
+        public static void PrepareForUnityBuildAutomation()
         {
             EnsureStartupScene(false);
             RegnarisProjectSetup.ConfigureUrpForMobile();
@@ -33,6 +39,7 @@ namespace Regnaris.Editor
             EditorUserBuildSettings.SwitchActiveBuildTarget(
                 BuildTargetGroup.Android,
                 BuildTarget.Android);
+            EditorUserBuildSettings.buildAppBundle = false;
 
             PlayerSettings.productName = "REGNARIS";
             PlayerSettings.companyName = "Lazy Software";
@@ -44,6 +51,11 @@ namespace Regnaris.Editor
                 BuildTargetGroup.Android,
                 ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        }
+
+        public static void BuildAndroid()
+        {
+            PrepareForUnityBuildAutomation();
 
             string outputPath = Environment.GetEnvironmentVariable("REGNARIS_BUILD_PATH");
             if (string.IsNullOrWhiteSpace(outputPath))
