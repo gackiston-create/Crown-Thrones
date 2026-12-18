@@ -39,6 +39,7 @@ from regnaris_geodata.natural_landcover import (
     WETLAND,
     map_worldcover_classes,
     map_glwd_classes,
+    filter_river_mask_for_natural_water,
 )
 
 CLASS_COLORS: dict[int, tuple[int, int, int, int]] = {
@@ -718,6 +719,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             hydrography_mask=hydro_mask,
                             wetland_mask=wetland_mask,
                             climate_snow_mask=snow_mask,
+                        )
+                        river_mask = filter_river_mask_for_natural_water(
+                            river_mask,
+                            glwd_classes,
                         )
                         if river_mask.any():
                             classes[river_mask] = NATURAL_WATER
