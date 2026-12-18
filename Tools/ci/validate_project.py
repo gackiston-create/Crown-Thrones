@@ -21,6 +21,8 @@ REQUIRED_FILES = (
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader",
     "Tools/geodata/generate_natural_tiles.py",
+    "Tools/geodata/download_worldcover_tiles.py",
+    "Tools/geodata/download_hydrorivers.py",
     "Tools/geodata/validate_natural_manifest.py",
     "docs/NATURAL_LANDCOVER_SPEC.md",
     "Assets/Regnaris/Editor/CiBuild.cs",
