@@ -52,3 +52,7 @@ Explicitly excluded:
 5. Add scalable vegetation instances and natural surface materials.
 6. Validate biome boundaries, coastlines, NoData, LOD transitions, memory use, and Android performance.
 7. Test the final scene on the target Android device before release.
+
+## Polar coverage gap
+
+ESA WorldCover does not provide the required Antarctic land-cover coverage, and GLWD v2 covers only approximately 56°S to 84°N. The current natural overlay therefore does not contain a verified Antarctic ice-sheet mask. Antarctica remains elevation-only until a suitable open, licensed polar ice dataset is integrated. Do not infer permanent ice from elevation alone.
