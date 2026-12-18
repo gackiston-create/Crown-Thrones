@@ -1,0 +1,73 @@
+"""Natural-only class mapping for ESA WorldCover 2021 v200."""
+
+from __future__ import annotations
+
+import numpy as np
+from numpy.typing import NDArray
+
+# Runtime codes are stable identifiers. Zero is always NoData / excluded.
+NODATA = np.uint8(0)
+FOREST = np.uint8(1)
+SHRUBLAND = np.uint8(2)
+GRASSLAND = np.uint8(3)
+BARE_GROUND = np.uint8(4)
+SNOW_ICE = np.uint8(5)
+NATURAL_WATER = np.uint8(6)
+WETLAND = np.uint8(7)
+MANGROVE = np.uint8(8)
+MOSS_LICHEN = np.uint8(9)
+
+
+def map_worldcover_classes(
+    source: NDArray[np.integer],
+    *,
+    naturalness_mask: NDArray[np.bool_] | None = None,
+    hydrography_mask: NDArray[np.bool_] | None = None,
+    climate_snow_mask: NDArray[np.bool_] | None = None,
+) -> NDArray[np.uint8]:
+    """Map WorldCover IDs to REGNARIS natural classes.
+
+    Cropland (40) and built-up (50) are always excluded. Tree cover,
+    shrubland, grassland, and mangroves require an independent naturalness
+    mask. Permanent water and herbaceous wetland require a natural
+    hydrography mask. Snow/ice requires a climate or observation mask.
+    Unknown and unverified pixels remain NoData.
+    """
+    values = np.asarray(source)
+    if values.ndim != 2:
+        raise ValueError("WorldCover source must be a two-dimensional array")
+
+    def checked_mask(mask: NDArray[np.bool_] | None, name: str) -> NDArray[np.bool_]:
+        if mask is None:
+            return np.zeros(values.shape, dtype=bool)
+        result = np.asarray(mask)
+        if result.shape != values.shape:
+            raise ValueError(f"{name} must have the same shape as the source")
+        if result.dtype != np.bool_:
+            raise ValueError(f"{name} must be a boolean array")
+        return result
+
+    natural = checked_mask(naturalness_mask, "naturalness_mask")
+    hydro = checked_mask(hydrography_mask, "hydrography_mask")
+    snow = checked_mask(climate_snow_mask, "climate_snow_mask")
+
+    output = np.zeros(values.shape, dtype=np.uint8)
+
+    # Natural vegetation is accepted only where an independent naturalness
+    # layer excludes plantations and managed vegetation.
+    output[(values == 10) & natural] = FOREST
+    output[(values == 20) & natural] = SHRUBLAND
+    output[(values == 30) & natural] = GRASSLAND
+    output[(values == 95) & natural] = MANGROVE
+
+    # Bare ground is a candidate surface class, not a human land-use class.
+    output[values == 60] = BARE_GROUND
+
+    # These classes need independent context to avoid false natural features.
+    output[(values == 70) & snow] = SNOW_ICE
+    output[(values == 80) & hydro] = NATURAL_WATER
+    output[(values == 90) & hydro] = WETLAND
+
+    # Moss and lichen are natural vegetation classes in the source legend.
+    output[values == 100] = MOSS_LICHEN
+    return output
