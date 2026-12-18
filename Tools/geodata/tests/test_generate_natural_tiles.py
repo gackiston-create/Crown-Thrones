@@ -324,7 +324,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             args.glwd = [str(glwd_path)]
             manifest_path = build_tiles(args)
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            self.assertIn("GLWD", manifest["sourceDataset"])
+            self.assertIn("Global Lakes and Wetlands Database", manifest["sourceDataset"])
             self.assertIn("HydroRIVERS", manifest["sourceDataset"])
             self.assertTrue(manifest["tiles"])
             self.assertTrue(
