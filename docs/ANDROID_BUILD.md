@@ -2,6 +2,8 @@
 
 The GitHub Actions workflow is `.github/workflows/ci.yml`.
 
+The GitHub Actions workflow uses the pinned `ubuntu-24.04` runner image. The terrain and natural-world data jobs have an explicit six-hour timeout.
+
 ## Request a build from a push
 
 A push commit whose message contains `[build]` runs project validation, both global data pipelines, the Unity Personal licence check, Unity EditMode tests, and the ARM64 Android APK build. The Unity and APK jobs run only when the license is ready and the tests pass.

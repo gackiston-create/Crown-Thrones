@@ -165,6 +165,39 @@ def validate_unity_build_automation_hook(root: Path = ROOT) -> list[str]:
     ]
 
 
+def validate_workflow_runner_stability(root: Path = ROOT) -> list[str]:
+    """Pin CI away from the affected ubuntu-latest/26.04 runner image."""
+    workflow_path = root / ".github/workflows/ci.yml"
+    if not workflow_path.is_file():
+        return ["workflow file missing for runner stability validation"]
+
+    workflow_text = workflow_path.read_text(encoding="utf-8")
+    runner_count = workflow_text.count("runs-on:")
+    pinned_count = workflow_text.count("runs-on: ubuntu-24.04")
+    errors: list[str] = []
+
+    if pinned_count != runner_count or runner_count == 0:
+        errors.append(
+            "all GitHub Actions jobs must use the pinned ubuntu-24.04 runner"
+        )
+
+    for job_name in ("world-terrain-data", "natural-river-data"):
+        marker = f"  {job_name}:"
+        start = workflow_text.find(marker)
+        if start < 0:
+            errors.append(f"workflow job missing: {job_name}")
+            continue
+
+        next_job = workflow_text.find("\\n  ", start + len(marker))
+        block = workflow_text[start:] if next_job < 0 else workflow_text[start:start + next_job]
+        if "timeout-minutes: 360" not in block:
+            errors.append(
+                f"{job_name} must declare a 360-minute timeout"
+            )
+
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -242,6 +275,7 @@ def main() -> int:
     errors.extend(validate_natural_runtime(ROOT))
     errors.extend(validate_build_shader_references(ROOT))
     errors.extend(validate_unity_build_automation_hook(ROOT))
+    errors.extend(validate_workflow_runner_stability(ROOT))
 
     if errors:
         print("REGNARIS repository validation failed:")

@@ -34,6 +34,11 @@ class NaturalRuntimeContractTests(unittest.TestCase):
 
         self.assertEqual(validate_unity_build_automation_hook(ROOT), [])
 
+    def test_workflow_uses_stable_hosted_runners(self) -> None:
+        from validate_project import validate_workflow_runner_stability
+
+        self.assertEqual(validate_workflow_runner_stability(ROOT), [])
+
 
 if __name__ == "__main__":
     unittest.main()

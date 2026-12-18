@@ -36,7 +36,7 @@ jobs:
         contains(github.event.head_commit.message, '[build]'))) ||
       (github.event_name == 'workflow_dispatch' &&
        (inputs.build_natural_data || inputs.build_android))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       actions: write
     steps:
@@ -74,7 +74,7 @@ jobs:
           echo "Natural-data run queue cleanup completed."
   validate:
     name: Python and project validation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Download source archive
         env:
@@ -109,8 +109,9 @@ jobs:
     concurrency:
       group: regnaris-world-terrain-${{ github.ref }}
       cancel-in-progress: true
+    timeout-minutes: 360
     if: (github.event_name == 'workflow_dispatch' && (inputs.build_world_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Download source archive
         env:
@@ -173,8 +174,9 @@ jobs:
     concurrency:
       group: regnaris-natural-world-${{ github.ref }}
       cancel-in-progress: true
+    timeout-minutes: 360
     if: (github.event_name == 'workflow_dispatch' && (inputs.build_natural_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[natural]')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Download source archive
         env:
@@ -295,7 +297,7 @@ jobs:
       (github.event_name == 'push' &&
        (contains(github.event.head_commit.message, '[build]') ||
         contains(github.event.head_commit.message, '[license-check]')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       license_ready: ${{ steps.check.outputs.license_ready }}
     steps:
@@ -318,7 +320,7 @@ jobs:
     name: Unity EditMode tests
     needs: license-check
     if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]'))) && needs.license-check.outputs.license_ready == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Download source archive
         env:
@@ -347,7 +349,7 @@ jobs:
     name: Android Development APK
     needs: [license-check, unity-editmode, world-terrain-data, natural-river-data]
     if: needs.license-check.outputs.license_ready == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.build_android) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Download source archive
         env:
