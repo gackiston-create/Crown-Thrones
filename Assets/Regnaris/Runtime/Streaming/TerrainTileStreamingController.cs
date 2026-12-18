@@ -91,8 +91,7 @@ namespace Regnaris.Terrain
     [DisallowMultipleComponent]
     public sealed class TerrainTileStreamingController : MonoBehaviour
     {
-        private static readonly int WorldOriginProperty =
-            Shader.PropertyToID("_RegnarisWorldOrigin");
+        private const string WorldOriginProperty = "_RegnarisWorldOrigin";
 
         [Header("Data")]
         [SerializeField] private string dataDirectoryName = "WorldData";
