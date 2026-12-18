@@ -115,7 +115,7 @@ The candidate source is the Global Forest Management Type Map at 10 m Resolution
 - Class 20 describes naturally regenerated forest with visible human activity. REGNARIS excludes it from the strict unmanaged forest mask.
 - Planted forests, plantations, rubber, oil palm, tree crops, agroforestry, and other tree cover are excluded.
 
-The 10 m regional files are separate products. They are not the source used by the current global pipeline. The current pipeline uses the global 100 m 2020 product documented below. All forest-management rasters are source processing inputs only. They must not be copied to the Android package. The natural tile generator accepts the global source with `--forest-management` and uses only class 11. The source is experimental and needs visual validation before a release.
+The 10 m regional files are separate products. They are not the source used by the current global pipeline. The current pipeline uses the global 100 m 2020 product documented below. All forest-management rasters are source processing inputs only. They must not be copied to the Android package. The natural tile generator accepts the global source with `--forest-management`, uses only class 11, and also requires GHM v3 all-threats score exactly 0.0 for each forest pixel. The source is experimental and needs visual validation before a release.
 
 ## Hydrography source candidates
 
@@ -145,7 +145,7 @@ The indexed global File Geodatabase archive is `https://data.hydrosheds.org/file
 - Source file: `global_forest_management_2020_100m_v1.tif` (about 2.1 GB).
 - The downloader verifies the file size and Zenodo MD5, then records a SHA-256 checksum.
 
-Only class 11 is accepted as natural forest. It represents naturally regenerating forest without visible signs of management, including primary forest. Classes 20, 31, 32, 33, 40, 50, 53, and 100 are excluded. This prevents managed forest, plantations, rubber, oil palm, tree crops, agroforestry, and other trees from being rendered as natural forest. The dataset is experimental, so this layer must remain identified as such in the output manifest.
+Only class 11 is accepted as natural forest. It represents naturally regenerating forest without visible signs of management, including primary forest. Each accepted pixel must also have a GHM v3 all-threats score of exactly 0.0. Classes 20, 31, 32, 33, 40, 50, 53, and 100 are excluded. This prevents managed forest, plantations, rubber, oil palm, tree crops, agroforestry, and other trees from being rendered as natural forest. The dataset is experimental, so this layer must remain identified as such in the output manifest.
 
 The full 2.1 GB source is not included in the Android package. It is used in the cloud pipeline to filter ESA WorldCover tree-cover pixels. Only the derived natural forest texture tiles are packaged.
 
