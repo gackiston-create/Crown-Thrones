@@ -22,10 +22,12 @@ from regnaris_geodata.natural_landcover import (  # noqa: E402
     NODATA,
     SHRUBLAND,
     SNOW_ICE,
+    TUNDRA,
     WETLAND,
     map_worldcover_classes,
     map_glwd_classes,
     filter_river_mask_for_natural_water,
+    map_tundra_mask,
 )
 
 
@@ -129,6 +131,30 @@ class NaturalLandCoverTests(unittest.TestCase):
             np.flatnonzero(mangrove),
             np.array([10]),
         )
+
+    def test_tundra_requires_observed_moss_lichen_and_polar_climate(self) -> None:
+        landcover = np.array([[100, 100, 100, 30, 70]], dtype=np.uint8)
+        climate = np.array([[30, 31, 29, 30, 31]], dtype=np.uint8)
+        mask = map_tundra_mask(landcover, climate)
+        np.testing.assert_array_equal(
+            mask,
+            np.array([[True, True, False, False, False]]),
+        )
+        self.assertEqual(int(TUNDRA), 10)
+
+    def test_tundra_stays_unclassified_without_climate_evidence(self) -> None:
+        landcover = np.array([[100, 100]], dtype=np.uint8)
+        np.testing.assert_array_equal(
+            map_tundra_mask(landcover, None),
+            np.array([[False, False]]),
+        )
+
+    def test_tundra_climate_mask_requires_matching_integer_dimensions(self) -> None:
+        landcover = np.array([[100, 100]], dtype=np.uint8)
+        with self.assertRaisesRegex(ValueError, "matching dimensions"):
+            map_tundra_mask(landcover, np.array([[30]], dtype=np.uint8))
+        with self.assertRaisesRegex(ValueError, "integer array"):
+            map_tundra_mask(landcover, np.array([[30.0, 31.0]], dtype=np.float32))
 
     def test_river_lines_are_removed_from_excluded_glwd_water_classes(self) -> None:
         river = np.ones((1, 7), dtype=bool)
