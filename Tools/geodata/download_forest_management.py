@@ -178,9 +178,9 @@ def build(args: argparse.Namespace) -> Path:
     metadata = get_record_file()
     expected_size = int(metadata["size"])
     expected_md5 = str(metadata["checksum"]).removeprefix("md5:")
-    download_url = (
-        f"https://zenodo.org/records/{RECORD_ID}/files/{FILE_NAME}?download=1"
-    )
+    download_url = str(metadata.get("links", {}).get("download") or "")
+    if not download_url:
+        raise RuntimeError("Zenodo record has no direct download URL")
     raster_path = output / FILE_NAME
 
     if raster_path.is_file() and raster_path.stat().st_size == expected_size:
