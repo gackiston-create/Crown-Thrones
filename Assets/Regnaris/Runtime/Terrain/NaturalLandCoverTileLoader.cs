@@ -229,7 +229,7 @@ namespace Regnaris.Terrain
                     anisoLevel = 0
                 };
 
-                if (!texture.LoadImage(bytes, false) ||
+                if (!texture.LoadImage(bytes, true) ||
                     texture.width != record.width ||
                     texture.height != record.height)
                 {
