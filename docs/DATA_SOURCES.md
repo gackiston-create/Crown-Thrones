@@ -160,3 +160,5 @@ The cloud downloader uses the canonical Zenodo download endpoint, resumes interr
 The current downloader selects the 100 m GeoTIFF from the Zenodo record metadata, uses the record's binary content endpoint, resumes interrupted HTTP Range transfers, and verifies the published MD5 before accepting the source.
 
 HydroRIVERS line pixels are suppressed wherever the GLWD v2 grid identifies reservoirs (03), uncertain permanent waterbodies (06), salt pans (32), or rice paddies (33). This prevents river lines from restoring excluded human-made or uncertain water classes.
+
+HydroRIVERS is filtered by Strahler stream order to match map scale: order 6 and above at zoom 4, order 5 and above at zoom 5, and order 4 and above at zoom 6. This reduces dense sub-pixel streams and keeps the global overlay readable.
