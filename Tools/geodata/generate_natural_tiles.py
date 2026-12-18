@@ -43,6 +43,7 @@ from regnaris_geodata.natural_landcover import (
     map_glwd_classes,
     map_tundra_mask,
     map_desert_mask,
+    map_desert_mask,
     filter_river_mask_for_natural_water,
 )
 
@@ -940,6 +941,19 @@ def build_tiles(args: argparse.Namespace) -> Path:
         )
         source_years["glwd"] = 2020
 
+    if human_modification_paths:
+        source_datasets.append("Global Human Modification v3 2022 all-threats layer at 300 m")
+        source_dois.append("10.5281/zenodo.14502573")
+        source_licenses.append("CC BY 4.0 (Global Human Modification v3)")
+        source_license_urls.append("https://creativecommons.org/licenses/by/4.0/")
+        source_attributions.append(
+            "Theobald, D.M., Oakleaf, J.R., Moncrieff, G., Voigt, M., Kiesecker, J., "
+            "and Kennedy, C.M. (2025). Global extent and change in human modification "
+            "of terrestrial ecosystems from 1990 to 2022. Scientific Data, 12, 489. "
+            "https://doi.org/10.1038/s41597-025-04892-2"
+        )
+        source_years["humanModification"] = 2022
+
     if climate_paths:
         source_datasets.append("Köppen-Geiger climate classification 1991-2020 at 1 km")
         source_dois.append("10.1038/s41597-023-02549-6")
@@ -997,8 +1011,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "builtUp": "excluded",
             "unknown": "transparent",
             "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
-            "bareGround": "requires independent natural geology or landform mask",
-            "vegetation": "requires independent naturalness mask",
+            "bareGround": "WorldCover class 60 requires an independent natural geology mask or GHM v3 2022 all-threats score of exactly 0.0",
+            "vegetation": "WorldCover classes 20, 30, and 95 require an independent naturalness mask or GHM v3 2022 all-threats score of exactly 0.0",
             "water": "requires GLWD natural water classes or an independent natural hydrography mask/HydroRIVERS geometry",
             "wetland": "requires GLWD natural wetland classes or an independent natural wetland inventory",
             "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
@@ -1008,6 +1022,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "wetlands": "GLWD classes 8-27 and 29-31 accepted; salt pans (32) and rice paddies (33) excluded",
             "mangroves": "GLWD class 28 accepted as natural mangrove",
             "tundra": "WorldCover moss/lichen class 100 is mapped to tundra only with Köppen-Geiger polar classes ET (30) or EF (31)",
+            "humanModification": "GHM v3 2022 all-threats score must be exactly 0.0; NoData remains unknown",
+            "desert": "WorldCover class 60 is desert only with GHM v3 score 0.0 and Köppen-Geiger BWh (6) or BWk (5)",
         },
         "sourceManifests": source_manifests,
         "maskSources": {
@@ -1058,6 +1074,8 @@ def parse_args() -> argparse.Namespace:
                         help="GLWD v2 main-class raster or source manifest")
     parser.add_argument("--climate", action="append", default=[],
                         help="Köppen-Geiger categorical climate raster or COG URL")
+    parser.add_argument("--human-modification", action="append", default=[],
+                        help="GHM v3 2022 all-threats float32 COG or source manifest")
     parser.add_argument("--human-modification", action="append", default=[],
                         help="GHM v3 2022 all-threats float32 COG or source manifest")
     parser.add_argument("--snow-mask", action="append", default=[],
