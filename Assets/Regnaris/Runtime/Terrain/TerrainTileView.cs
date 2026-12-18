@@ -11,6 +11,15 @@ namespace Regnaris.Terrain
         private Mesh ownedMesh;
         private Material ownedMaterial;
 
+        public Mesh SharedMesh
+        {
+            get
+            {
+                EnsureComponents();
+                return meshFilter.sharedMesh;
+            }
+        }
+
         private void Awake()
         {
             EnsureComponents();
