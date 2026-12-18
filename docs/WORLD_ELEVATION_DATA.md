@@ -1,0 +1,71 @@
+# World elevation data plan
+
+## Selected global source
+
+The first production candidate is **Copernicus DEM GLO-30, DGED**.
+
+- Coverage: global land coverage.
+- Grid spacing: 1 arc-second, approximately 30 m.
+- Horizontal CRS: WGS 84 (EPSG:4326).
+- Vertical reference: EGM2008.
+- Raster format: GeoTIFF or DTED.
+- Data type: Digital Surface Model (DSM), not a bare-earth DTM.
+
+The DSM distinction matters. Copernicus GLO-30 can include the tops of buildings and vegetation. It is a strong global base for a strategy map, but it is not a perfect bare-earth terrain model. The rendering layer must not describe it as a pure ground-height model.
+
+The official data page says that GLO-30 has global coverage and is available to registered members of the general public. Bulk download uses temporary credentials through the Copernicus Data Space Ecosystem (CDSE). The user must accept the applicable licence before use.
+
+Official sources:
+- https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+- https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf
+
+## Required attribution and licence notice
+
+When distributing source data or modified data, include this notice in the game credits and in the data package:
+
+> © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+For adapted data, also include:
+
+> produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+A distribution notice must also state:
+
+> The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+The game must not imply that Copernicus, ESA, DLR, or Airbus endorses REGNARIS.
+
+## Data-volume strategy
+
+A global 30 m raster is too large for a 2 GB mobile package. Do not try to place every source pixel in the APK.
+
+Use a multi-resolution pyramid:
+1. A compact, global overview at low zoom.
+2. A progressively finer global terrain layer at medium zoom.
+3. High-resolution regional tiles at close zoom, delivered as optional downloadable data and kept in a bounded local cache.
+4. Keep the RGHT tile format and manifest stable across local and downloaded data.
+
+The current generator can build a pyramid from a prepared GeoTIFF. It does not yet download source products, mosaic the global source, or provide a tile CDN. Those are separate production tasks. Never label the current empty manifest as real-world terrain data.
+
+## Source preparation rules
+
+- Keep the original downloaded products unchanged.
+- Record product ID, release, acquisition/source date, CRS, vertical datum, pixel scale, and attribution.
+- Inspect source coverage and NoData before tiling.
+- Mosaic adjacent one-degree cells with a consistent pixel alignment.
+- Split source rasters that cross the antimeridian.
+- Use EGM2008 for the Copernicus GLO-30 vertical datum. Do not relabel it as EGM96 or ellipsoidal height.
+- Preserve NoData as NaN.
+- Run the RGHT generator and manifest validator.
+- Compare shared tile edges before packaging.
+- Keep source archives and intermediate mosaics outside the Android APK.
+
+## Release gate
+
+A terrain release is not ready until:
+- The source dataset and licence metadata are recorded.
+- The manifest contains real tiles.
+- Tile files pass SHA-256 and RGHT CRC32 checks.
+- Adjacent tile edges match within the chosen tolerance.
+- NoData and coastline behaviour are inspected.
+- The package and runtime cache stay within their memory and storage budgets.
