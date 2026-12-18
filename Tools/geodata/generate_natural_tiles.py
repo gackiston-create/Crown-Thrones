@@ -533,12 +533,20 @@ def build_tiles(args: argparse.Namespace) -> Path:
             output = Path(args.output).resolve()
             output.mkdir(parents=True, exist_ok=True)
             records: list[dict[str, object]] = []
+            processed_tiles = 0
             resolution = args.resolution
             transform_resampling = Resampling.nearest
 
             for zoom, (x0, y0, x1, y1) in zoom_ranges:
                 for y in range(y0, y1 + 1):
                     for x in range(x0, x1 + 1):
+                        processed_tiles += 1
+                        if processed_tiles % 100 == 0:
+                            print(
+                                f"Processed {processed_tiles}/{tile_count} candidate tiles; "
+                                f"wrote {len(records)} natural tiles",
+                                flush=True,
+                            )
                         left, bottom, right, top = tile_bounds_mercator(x, y, zoom)
                         pixel = (right - left) / (resolution - 1)
                         transform = Affine(
