@@ -182,7 +182,7 @@ python Tools/geodata/validate_natural_manifest.py \
   BuildData/NaturalLandCover/natural-landcover.json --verify-files
 ```
 
-The File Geodatabase is preferred over the Shapefile for repeated tile queries because it keeps its spatial index. The natural river data job in GitHub Actions builds this overlay and uploads `REGNARIS-natural-river-data`. The Android build downloads it into `Assets/StreamingAssets/NaturalLandCover`, where the runtime loader can read it.
+The File Geodatabase is preferred over the Shapefile for repeated tile queries because it keeps its spatial index. The natural river data job in GitHub Actions builds this overlay and uploads `REGNARIS-natural-world-data`. The Android build downloads it into `Assets/StreamingAssets/NaturalLandCover`, where the runtime loader can read it.
 
 
 For the full global source, use `--remote-only` instead of downloading all 117 GB:
