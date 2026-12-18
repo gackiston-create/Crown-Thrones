@@ -123,7 +123,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257
 ```
 
-Vegetation, geology, and other evidence masks are optional. The output stays transparent for related classes when a mask is missing. GLWD v2 is mandatory when HydroRIVERS lines are used. HydroRIVERS vector lines are rasterized from zoom 4 by default. This avoids loading the full global river network into low-zoom tiles. The forest-management input uses only class 11 (unmanaged, naturally regenerating forest). Do not use class 20 or plantation classes as natural forest.
+Vegetation, geology, and other evidence masks are optional. The output stays transparent for related classes when a mask is missing. GLWD v2 is mandatory when HydroRIVERS lines are used. HydroRIVERS vector lines are rasterized from zoom 4 by default. This avoids loading the full global river network into low-zoom tiles. The forest-management input uses only class 11 (unmanaged, naturally regenerating forest), and each accepted tree-cover pixel must also have a GHM v3 score of exactly 0.0. Do not use class 20 or plantation classes as natural forest.
 
 Validate all output tiles:
 
