@@ -38,6 +38,7 @@ from regnaris_geodata.natural_landcover import (
     SNOW_ICE,
     WETLAND,
     map_worldcover_classes,
+    map_glwd_classes,
 )
 
 CLASS_COLORS: dict[int, tuple[int, int, int, int]] = {
@@ -721,12 +722,9 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         if river_mask.any():
                             classes[river_mask] = NATURAL_WATER
                         if glwd_classes is not None:
-                            water_classes = np.isin(glwd_classes, (1, 2, 4, 5, 7))
-                            wetland_classes = np.isin(
-                                glwd_classes,
-                                tuple(range(8, 28)) + (29, 30, 31, 32),
+                            water_classes, wetland_classes, mangrove_classes = (
+                                map_glwd_classes(glwd_classes)
                             )
-                            mangrove_classes = glwd_classes == 28
                             classes[water_classes] = NATURAL_WATER
                             classes[wetland_classes] = WETLAND
                             classes[mangrove_classes] = MANGROVE
