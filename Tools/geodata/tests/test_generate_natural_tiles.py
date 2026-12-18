@@ -114,6 +114,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 wetlands=[],
                 snow_mask=[],
                 glwd=[str(glwd)],
+                climate=[],
                 rivers=[],
                 river_min_zoom=0,
                 output=str(output),
