@@ -102,3 +102,24 @@ WorldCover has 11 classes. Cropland (40) and built-up (50) must be excluded. Tre
 The source collection is about 117 GB. It must be reduced to a compact categorical pyramid before Android packaging. Class IDs must use nearest-neighbour or area-based categorical aggregation, never bilinear or cubic interpolation. Unknown and excluded classes remain NoData.
 
 The implementation rules and full class mapping are in [NATURAL_LANDCOVER_SPEC.md](NATURAL_LANDCOVER_SPEC.md). The source is a candidate for the natural land-cover layer. It is not yet integrated into the runtime dataset.
+
+
+## Unmanaged forest mask
+
+The candidate source is the Global Forest Management Type Map at 10 m Resolution for 2020, version 1. It is an experimental product with two global parts:
+
+- Americas: https://doi.org/10.5281/zenodo.20396569
+- Europe, Asia, Africa, Australia, and Oceania: https://doi.org/10.5281/zenodo.20426234
+- License: CC BY 4.0.
+- Class 11 means naturally regenerating forest with no visible signs of management.
+- Class 20 describes naturally regenerated forest with visible human activity. REGNARIS excludes it from the strict unmanaged forest mask.
+- Planted forests, plantations, rubber, oil palm, tree crops, agroforestry, and other tree cover are excluded.
+
+The files are 17.1 GB and 35.4 GB. They are source processing inputs only. They must not be copied to the Android package. The natural tile generator accepts the source with `--forest-management` and uses only class 11. The source is experimental and needs visual validation before a release.
+
+## Hydrography source candidates
+
+- HydroRIVERS v1 is a global vector river network. Its stated coverage includes rivers with catchments of at least 10 km² or mean flow of at least 0.1 m³/s. It is free for commercial and non-commercial use under the HydroSHEDS license. Review and include the official license and attribution before distribution: https://www.hydrosheds.org/products/hydrorivers
+- HydroLAKES v1 provides global lake shoreline polygons for lakes of at least 10 ha. It is CC BY 4.0. It includes reservoirs, so reservoir features must be filtered out before the output is treated as natural water: https://www.hydrosheds.org/products/hydrolakes
+
+HydroRIVERS and HydroLAKES are source candidates only. Their geometry has not yet been converted to the REGNARIS natural-water mask. Reservoirs, dams, and other engineered water features must not be rendered.
