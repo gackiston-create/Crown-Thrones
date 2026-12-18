@@ -92,9 +92,10 @@ def map_glwd_classes(
     """Return conservative natural-water, wetland, and mangrove masks.
 
     GLWD v2 classes 1, 2, 4, 5, and 7 are natural water. Classes 8-27 and
-    29-32 are natural wetlands. Class 28 is mangrove. Reservoirs (3), the
-    uncertain other-permanent-water class (6), rice paddies (33), and unknown
-    values are excluded.
+    29-31 are natural wetlands. Class 28 is mangrove. Salt pans (32) are
+    excluded because the source does not separate natural flats from engineered
+    salterns. Reservoirs (3), uncertain waterbodies (6), rice paddies (33), and
+    unknown values are also excluded.
     """
     values = np.asarray(source)
     if values.ndim != 2:
@@ -103,6 +104,6 @@ def map_glwd_classes(
         raise ValueError("GLWD class IDs must use an integer data type")
 
     water = np.isin(values, (1, 2, 4, 5, 7))
-    wetland = np.isin(values, tuple(range(8, 28)) + (29, 30, 31, 32))
+    wetland = np.isin(values, tuple(range(8, 28)) + (29, 30, 31))
     mangrove = values == 28
     return water, wetland, mangrove
