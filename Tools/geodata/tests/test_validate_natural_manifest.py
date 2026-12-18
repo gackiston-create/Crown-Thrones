@@ -60,6 +60,7 @@ class NaturalManifestValidationTests(unittest.TestCase):
             wetlands=[],
             snow_mask=[],
             glwd=[],
+            climate=[],
             rivers=[],
             river_min_zoom=4,
             output=str(output),
