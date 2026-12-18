@@ -2,10 +2,15 @@ Shader "Regnaris/WorldTerrain"
 {
     Properties
     {
-        _LowColor ("Low Elevation", Color) = (0.18, 0.30, 0.19, 1)
-        _HighColor ("High Elevation", Color) = (0.62, 0.60, 0.49, 1)
-        _SnowColor ("Summit", Color) = (0.82, 0.84, 0.82, 1)
-        _HeightScale ("Height Blend Scale", Float) = 0.0008
+        _LowColor ("Low Elevation", Color) = (0.16, 0.29, 0.18, 1)
+        _HighColor ("High Elevation", Color) = (0.48, 0.43, 0.32, 1)
+        _RockColor ("Exposed Rock", Color) = (0.38, 0.36, 0.32, 1)
+        _SnowColor ("Summit Snow", Color) = (0.82, 0.85, 0.88, 1)
+        _HeightScale ("Height Blend Scale", Float) = 0.00055
+        _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.68
+        _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.90
+        _DetailScale ("Surface Detail Scale", Float) = 0.00022
+        _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.055
     }
 
     SubShader
@@ -21,6 +26,7 @@ Shader "Regnaris/WorldTerrain"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma target 2.0
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -29,8 +35,13 @@ Shader "Regnaris/WorldTerrain"
             CBUFFER_START(UnityPerMaterial)
                 half4 _LowColor;
                 half4 _HighColor;
+                half4 _RockColor;
                 half4 _SnowColor;
                 float _HeightScale;
+                float _RockSlopeStart;
+                float _RockSlopeEnd;
+                float _DetailScale;
+                float _DetailStrength;
             CBUFFER_END
 
             struct Attributes
@@ -42,9 +53,43 @@ Shader "Regnaris/WorldTerrain"
             struct Varyings
             {
                 float4 positionHCS : SV_POSITION;
-                half3 normalWS : TEXCOORD0;
-                float heightBlend : TEXCOORD1;
+                float3 positionWS : TEXCOORD0;
+                half3 normalWS : TEXCOORD1;
+                float heightBlend : TEXCOORD2;
             };
+
+            float Hash31(float3 p)
+            {
+                p = frac(p * 0.1031);
+                p += dot(p, p.yzx + 33.33);
+                return frac((p.x + p.y) * p.z);
+            }
+
+            float ValueNoise(float3 p)
+            {
+                float3 cell = floor(p);
+                float3 local = frac(p);
+                local = local * local * (3.0 - 2.0 * local);
+
+                float n000 = Hash31(cell);
+                float n100 = Hash31(cell + float3(1, 0, 0));
+                float n010 = Hash31(cell + float3(0, 1, 0));
+                float n110 = Hash31(cell + float3(1, 1, 0));
+                float n001 = Hash31(cell + float3(0, 0, 1));
+                float n101 = Hash31(cell + float3(1, 0, 1));
+                float n011 = Hash31(cell + float3(0, 1, 1));
+                float n111 = Hash31(cell + float3(1, 1, 1));
+
+                float z0 = lerp(
+                    lerp(n000, n100, local.x),
+                    lerp(n010, n110, local.x),
+                    local.y);
+                float z1 = lerp(
+                    lerp(n001, n101, local.x),
+                    lerp(n011, n111, local.x),
+                    local.y);
+                return lerp(z0, z1, local.z);
+            }
 
             Varyings Vert(Attributes input)
             {
@@ -52,6 +97,7 @@ Shader "Regnaris/WorldTerrain"
                 VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
                 VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS);
                 output.positionHCS = positionInputs.positionCS;
+                output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
                 output.heightBlend = saturate(input.positionOS.y * _HeightScale);
                 return output;
@@ -62,12 +108,30 @@ Shader "Regnaris/WorldTerrain"
                 half3 normalWS = normalize(input.normalWS);
                 Light mainLight = GetMainLight();
                 half ndotl = saturate(dot(normalWS, mainLight.direction));
-                half3 lowToHigh = lerp(_LowColor.rgb, _HighColor.rgb, input.heightBlend);
-                half summitBlend = saturate((input.heightBlend - 0.62h) * 2.6h);
-                half3 surfaceColor = lerp(lowToHigh, _SnowColor.rgb, summitBlend);
+
+                half3 lowToHigh = lerp(
+                    _LowColor.rgb,
+                    _HighColor.rgb,
+                    smoothstep(0.08h, 0.82h, input.heightBlend));
+
+                half rockBySlope = 1.0h - smoothstep(
+                    _RockSlopeStart,
+                    max(_RockSlopeStart + 0.001, _RockSlopeEnd),
+                    normalWS.y);
+
+                half snowByHeight = smoothstep(0.66h, 0.94h, input.heightBlend);
+                half3 terrainColor = lerp(lowToHigh, _RockColor.rgb, rockBySlope * 0.82h);
+                terrainColor = lerp(terrainColor, _SnowColor.rgb, snowByHeight);
+
+                float detailA = ValueNoise(input.positionWS * _DetailScale);
+                float detailB = ValueNoise(input.positionWS * (_DetailScale * 2.7));
+                half detail = (half)((detailA - 0.5) * 0.65 + (detailB - 0.5) * 0.35);
+                terrainColor *= 1.0h + detail * _DetailStrength;
+
                 half3 ambient = SampleSH(normalWS);
-                half3 direct = surfaceColor * mainLight.color * (0.22h + ndotl * 0.78h);
-                return half4(saturate(direct + surfaceColor * ambient * 0.32h), 1.0h);
+                half3 direct = terrainColor * mainLight.color * (0.20h + ndotl * 0.80h);
+                half3 shaded = direct + terrainColor * ambient * 0.34h;
+                return half4(saturate(shaded), 1.0h);
             }
             ENDHLSL
         }
