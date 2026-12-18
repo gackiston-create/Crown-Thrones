@@ -92,6 +92,8 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 wetlands=[],
                 snow_mask=[],
                 rivers=[],
+            river_min_zoom=4,
+                river_min_zoom=4,
                 output=str(output),
                 dataset_id="test-natural-mask",
                 zoom_min=0,
