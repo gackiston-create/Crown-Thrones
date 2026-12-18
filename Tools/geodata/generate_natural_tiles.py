@@ -386,12 +386,28 @@ class RiverRasterizer:
                 batch.clear()
 
             filter_options = {"bbox": source_bounds}
-            if min_strahler_order > 1:
-                filter_options["where"] = f"ORD_STRA >= {int(min_strahler_order)}"
+            schema_properties = collection.schema.get("properties", {})
+            order_field = next(
+                (
+                    name for name in schema_properties
+                    if name.upper() == "ORD_STRA"
+                ),
+                None,
+            )
+            if min_strahler_order > 1 and order_field:
+                filter_options["where"] = (
+                    f'"{order_field}" >= {int(min_strahler_order)}'
+                )
 
             for feature in collection.filter(**filter_options):
                 properties = feature.get("properties") or {}
-                order = properties.get("ORD_STRA", 1)
+                order = next(
+                    (
+                        value for name, value in properties.items()
+                        if name.upper() == "ORD_STRA"
+                    ),
+                    1,
+                )
                 if order is None or int(order) < min_strahler_order:
                     continue
                 geometry = feature.get("geometry")
