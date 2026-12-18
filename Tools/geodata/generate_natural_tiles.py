@@ -165,19 +165,15 @@ def write_png(path: Path, rgba: np.ndarray) -> None:
 
 
 def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
-    """Create a lazy GDAL VRT mosaic without opening every source at once."""
+    """Create a lazy GDAL VRT using bounded parallel metadata inspection."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     import rasterio
 
     if not source_paths:
         raise ValueError("cannot build a mosaic from an empty source list")
 
-    metadata = []
-    first_crs = None
-    pixel_width = None
-    pixel_height = None
-    nodata = None
-    raster_dtype = None
-    for path in source_paths:
+    def inspect_source(index: int, path: str | Path) -> tuple[int, dict]:
         source_reference = (
             str(path) if str(path).startswith("/vsicurl/")
             else str(Path(path).resolve())
@@ -196,33 +192,72 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
             ):
                 raise ValueError(f"mosaic sources must be north-up rasters: {path}")
 
-            if first_crs is None:
-                first_crs = dataset.crs
-                pixel_width = transform.a
-                pixel_height = abs(transform.e)
-                nodata = dataset.nodata
-                raster_dtype = dataset.dtypes[0]
-            else:
-                if dataset.crs != first_crs:
-                    raise ValueError("all rasters in a mosaic must use the same CRS")
-                if dataset.dtypes[0] != raster_dtype:
-                    raise ValueError("all rasters in a mosaic must use the same data type")
-                if not math.isclose(transform.a, pixel_width, rel_tol=1e-9, abs_tol=1e-12):
-                    raise ValueError("all rasters in a mosaic must use the same pixel width")
-                if not math.isclose(abs(transform.e), pixel_height, rel_tol=1e-9, abs_tol=1e-12):
-                    raise ValueError("all rasters in a mosaic must use the same pixel height")
-                if dataset.nodata != nodata:
-                    raise ValueError("all rasters in a mosaic must use the same NoData value")
-
             block_y, block_x = dataset.block_shapes[0]
-            metadata.append({
+            return index, {
                 "path": source_reference,
                 "width": dataset.width,
                 "height": dataset.height,
                 "bounds": dataset.bounds,
                 "block_x": block_x,
                 "block_y": block_y,
-            })
+                "crs": dataset.crs,
+                "pixel_width": transform.a,
+                "pixel_height": abs(transform.e),
+                "nodata": dataset.nodata,
+                "dtype": dataset.dtypes[0],
+            }
+
+    # WorldCover can contain more than 2,600 remote COGs. Opening their
+    # headers serially caused the runner to spend many minutes before tile
+    # generation even began. A bounded pool speeds up metadata discovery
+    # without downloading raster payloads or exhausting file descriptors.
+    worker_count = min(12, len(source_paths))
+    print(
+        f"Inspecting {len(source_paths)} mosaic sources "
+        f"with {worker_count} metadata workers",
+        flush=True,
+    )
+    indexed_metadata: list[dict | None] = [None] * len(source_paths)
+    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+        futures = [
+            executor.submit(inspect_source, index, path)
+            for index, path in enumerate(source_paths)
+        ]
+        for completed, future in enumerate(as_completed(futures), start=1):
+            index, item = future.result()
+            indexed_metadata[index] = item
+            if completed % 100 == 0 or completed == len(futures):
+                print(
+                    f"Inspected {completed}/{len(futures)} mosaic source headers",
+                    flush=True,
+                )
+
+    metadata = [item for item in indexed_metadata if item is not None]
+    if len(metadata) != len(source_paths):
+        raise RuntimeError("mosaic source metadata inspection was incomplete")
+
+    first = metadata[0]
+    first_crs = first["crs"]
+    pixel_width = first["pixel_width"]
+    pixel_height = first["pixel_height"]
+    nodata = first["nodata"]
+    raster_dtype = first["dtype"]
+
+    for item in metadata[1:]:
+        if item["crs"] != first_crs:
+            raise ValueError("all rasters in a mosaic must use the same CRS")
+        if item["dtype"] != raster_dtype:
+            raise ValueError("all rasters in a mosaic must use the same data type")
+        if not math.isclose(
+            item["pixel_width"], pixel_width, rel_tol=1e-9, abs_tol=1e-12
+        ):
+            raise ValueError("all rasters in a mosaic must use the same pixel width")
+        if not math.isclose(
+            item["pixel_height"], pixel_height, rel_tol=1e-9, abs_tol=1e-12
+        ):
+            raise ValueError("all rasters in a mosaic must use the same pixel height")
+        if item["nodata"] != nodata:
+            raise ValueError("all rasters in a mosaic must use the same NoData value")
 
     left = min(item["bounds"].left for item in metadata)
     bottom = min(item["bounds"].bottom for item in metadata)
@@ -296,6 +331,7 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
     vrt_path.parent.mkdir(parents=True, exist_ok=True)
     tree = ET.ElementTree(root)
     tree.write(vrt_path, encoding="utf-8", xml_declaration=True)
+    print(f"Created VRT mosaic: {len(metadata)} sources, {width}x{height}", flush=True)
     return vrt_path
 
 
