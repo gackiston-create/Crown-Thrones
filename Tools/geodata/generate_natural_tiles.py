@@ -172,6 +172,7 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
     pixel_width = None
     pixel_height = None
     nodata = None
+    raster_dtype = None
     for path in source_paths:
         source_reference = (
             str(path) if str(path).startswith("/vsicurl/")
@@ -180,8 +181,8 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
         with rasterio.open(source_reference) as dataset:
             if dataset.count < 1 or dataset.crs is None:
                 raise ValueError(f"mosaic source has no band or CRS: {path}")
-            if dataset.dtypes[0] != "uint8":
-                raise ValueError(f"categorical source must be uint8: {path}")
+            if dataset.dtypes[0] not in ("uint8", "float32"):
+                raise ValueError(f"source must be uint8 or float32: {path}")
             transform = dataset.transform
             if (
                 abs(transform.b) > 1e-12
@@ -196,9 +197,12 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
                 pixel_width = transform.a
                 pixel_height = abs(transform.e)
                 nodata = dataset.nodata
+                raster_dtype = dataset.dtypes[0]
             else:
                 if dataset.crs != first_crs:
                     raise ValueError("all rasters in a mosaic must use the same CRS")
+                if dataset.dtypes[0] != raster_dtype:
+                    raise ValueError("all rasters in a mosaic must use the same data type")
                 if not math.isclose(transform.a, pixel_width, rel_tol=1e-9, abs_tol=1e-12):
                     raise ValueError("all rasters in a mosaic must use the same pixel width")
                 if not math.isclose(abs(transform.e), pixel_height, rel_tol=1e-9, abs_tol=1e-12):
@@ -237,7 +241,7 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
     band = ET.SubElement(
         root,
         "VRTRasterBand",
-        dataType="Byte",
+        dataType={"uint8": "Byte", "float32": "Float32"}[raster_dtype],
         band="1",
         subClass="VRTSourcedRasterBand",
     )
