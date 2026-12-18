@@ -85,6 +85,8 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 forest_management=[str(forest_management)],
                 hydrography=[],
                 snow_mask=[],
+            rivers=[],
+                rivers=[],
                 output=str(output),
                 dataset_id="test-natural-mask",
                 zoom_min=0,
