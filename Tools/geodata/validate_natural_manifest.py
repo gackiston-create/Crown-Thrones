@@ -81,8 +81,8 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "builtUp": "excluded",
         "unknown": "transparent",
         "forest": "requires independent forest management mask; only unmanaged class 11 is accepted",
-        "bareGround": "requires independent natural geology or landform mask",
-        "vegetation": "requires independent naturalness mask",
+        "bareGround": "WorldCover class 60 requires an independent natural geology mask or GHM v3 2022 all-threats score of exactly 0.0",
+        "vegetation": "WorldCover classes 20, 30, and 95 require an independent naturalness mask or GHM v3 2022 all-threats score of exactly 0.0",
         "water": "requires GLWD natural water classes or an independent natural hydrography mask/HydroRIVERS geometry",
         "wetland": "requires GLWD natural wetland classes or an independent natural wetland inventory",
         "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
@@ -92,6 +92,8 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "wetlands": "GLWD classes 8-27 and 29-31 accepted; salt pans (32) and rice paddies (33) excluded",
         "mangroves": "GLWD class 28 accepted as natural mangrove",
         "tundra": "WorldCover moss/lichen class 100 is mapped to tundra only with Köppen-Geiger polar classes ET (30) or EF (31)",
+        "humanModification": "GHM v3 2022 all-threats score must be exactly 0.0; NoData remains unknown",
+        "desert": "WorldCover class 60 is desert only with GHM v3 score 0.0 and Köppen-Geiger BWh (6) or BWk (5)",
     }
     if not isinstance(policy, dict) or any(
         policy.get(key) != value for key, value in expected_policy.items()
@@ -207,7 +209,7 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
                         (151, 158, 91, 255), (157, 139, 111, 255),
                         (226, 236, 241, 255), (53, 111, 151, 255),
                         (83, 129, 111, 255), (47, 105, 83, 255),
-                        (112, 132, 91, 255), (151, 158, 151, 255),
+                        (112, 132, 91, 255), (151, 158, 151, 255), (211, 176, 117, 255),
                     }
                     if visible.any():
                         observed = np.unique(rgba[visible].reshape(-1, 4), axis=0)
