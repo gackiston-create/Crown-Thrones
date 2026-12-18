@@ -12,7 +12,7 @@
   "tileResolution": 257,
   "availableZooms": [],
   "tiles": [],
-  "datasetStatus": "generated-in-cloud-build",
+  "datasetStatus": "pending-cloud-generation",
   "sourceDataset": "NOAA ETOPO 2022 60 Arc-Second Global Relief Model (global DTM)",
   "datasetType": "DTM",
   "sourceVerticalDatum": "EGM2008",
