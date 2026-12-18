@@ -128,8 +128,6 @@ def extract_main_class(archive_path: Path, output: Path) -> Path:
         if info.file_size <= 0:
             raise RuntimeError("GLWD main-class GeoTIFF has an invalid size")
         destination = output / "GLWD_v2_0_main_class.tif"
-        if destination.is_file() and destination.stat().st_size == info.file_size:
-            return destination
         temporary = destination.with_suffix(".tif.part")
         with archive.open(info) as source, temporary.open("wb") as target:
             copied = 0
