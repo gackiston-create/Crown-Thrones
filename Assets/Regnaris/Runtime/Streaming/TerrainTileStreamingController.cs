@@ -220,7 +220,7 @@ namespace Regnaris.Terrain
             // Unity's built-in plane is 10 by 10 units.
             // One plane covers the projected world and moves with the local origin.
             float worldSize = (float)(2d * WebMercatorProjection.WorldHalfWidthMetres);
-            float planeScale = worldSize / 10f;
+            float planeScale = (worldSize * 1.25f) / 10f;
             waterSurface.transform.localScale = new Vector3(planeScale, 1f, planeScale);
 
             Collider collider = waterSurface.GetComponent<Collider>();
@@ -237,11 +237,9 @@ namespace Regnaris.Terrain
 
         private Vector3 GetWaterSurfaceLocalPosition()
         {
-            Vector3 position = worldFrame.ToUnity(new ProjectedCoordinate(0d, 0d));
-            // Keep the sea plane slightly below zero to avoid z-fighting with
-            // shoreline terrain samples at the mean sea level.
-            position.y -= 0.5f;
-            return position;
+            // The plane follows the rebased local camera origin. It is not tied
+            // to Greenwich, so it remains under the camera across the whole map.
+            return new Vector3(0f, -0.5f, 0f);
         }
 
         private void Update()
@@ -400,13 +398,6 @@ namespace Regnaris.Terrain
                 (float)(newOrigin.Northing - oldOrigin.Northing));
 
             worldFrame.Rebase(newOrigin);
-
-            // The sea plane represents the same projected world as the tiles.
-            // Reposition it relative to the new local origin as well.
-            if (waterSurface != null)
-            {
-                waterSurface.transform.localPosition = GetWaterSurfaceLocalPosition();
-            }
 
             foreach (KeyValuePair<TileKey, GameObject> pair in residentTiles)
             {
