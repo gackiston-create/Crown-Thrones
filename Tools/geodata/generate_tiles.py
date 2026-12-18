@@ -100,6 +100,38 @@ def resolve_sources(input_values: str | list[str]) -> list[Path]:
     return unique_paths
 
 
+def validate_source_surface_types(source_paths: list[Path]) -> None:
+    """Reject known DSM inputs because canopy and structures are not bare terrain."""
+    manifest_names = (
+        "etopo-source-manifest.json",
+        "copernicus-source-manifest.json",
+        "source-manifest.json",
+    )
+    checked: set[Path] = set()
+    for source_path in source_paths:
+        for manifest_name in manifest_names:
+            manifest_path = source_path.parent / manifest_name
+            if manifest_path in checked or not manifest_path.is_file():
+                continue
+            checked.add(manifest_path)
+            try:
+                metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ValueError(
+                    f"source metadata is unreadable: {manifest_path}: {exc}"
+                ) from exc
+
+            surface_type = str(metadata.get("datasetType", "")).strip().upper()
+            if surface_type == "DSM":
+                raise ValueError(
+                    f"refusing DSM source {manifest_path.name}: DSM includes "
+                    "the top reflective surface and can include vegetation, "
+                    "buildings, and infrastructure. REGNARIS terrain generation "
+                    "requires a verified bare-earth DTM or a documented natural "
+                    "elevation source."
+                )
+
+
 def build_tiles(args: argparse.Namespace) -> Path:
     try:
         import numpy as np
@@ -128,6 +160,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         raise ValueError("threads must be positive")
 
     source_paths = resolve_sources(args.input)
+    validate_source_surface_types(source_paths)
     output_dir = Path(args.output).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
 
