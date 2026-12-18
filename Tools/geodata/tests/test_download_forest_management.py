@@ -95,6 +95,30 @@ class ForestManagementDownloadTests(unittest.TestCase):
             self.assertEqual(sha256, hashlib.sha256(payload).hexdigest())
             self.assertEqual(md5, expected_md5)
 
+    def test_selects_100m_forest_file_when_version_suffix_differs(self) -> None:
+        record = {
+            "files": [
+                {"key": "readme.pdf"},
+                {
+                    "key": "global_forest_management_2020_100m_v1.0.tif",
+                    "size": 1234,
+                    "checksum": "md5:abc",
+                },
+            ]
+        }
+        selected = select_record_file(record)
+        self.assertEqual(selected["size"], 1234)
+
+    def test_rejects_ambiguous_forest_rasters(self) -> None:
+        record = {
+            "files": [
+                {"key": "global_forest_management_2020_100m_part1.tif"},
+                {"key": "global_forest_management_2020_100m_part2.tif"},
+            ]
+        }
+        with self.assertRaisesRegex(RuntimeError, "Candidates=2"):
+            select_record_file(record)
+
     def test_only_unmanaged_natural_forest_is_accepted(self) -> None:
         self.assertIn("accepted", CLASS_POLICY["11"])
         for class_id in ("20", "31", "32", "33", "40", "50", "53", "100"):
