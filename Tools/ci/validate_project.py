@@ -40,7 +40,7 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "TileActivated",
             "TileDeactivated",
             "Texture2D",
-            "LoadImage",
+            "LoadImage(bytes, true)",
             "ComputeSha256",
             "SetNaturalMask",
             "textureCache",
