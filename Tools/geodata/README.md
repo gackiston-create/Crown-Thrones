@@ -12,6 +12,12 @@ Raster row zero is the north edge. The Unity mesh builder converts this to
 south-to-north scene coordinates and preserves the same edge sample positions
 between neighbouring tiles.
 
+## Install dependencies
+
+```bash
+python -m pip install -r Tools/geodata/requirements.txt
+```
+
 ## Download public Copernicus source tiles
 
 The public AWS mirrors do not require AWS credentials. Download a bounded area first. The bounding box order is west, south, east, north, in degrees. A box can cross the antimeridian when west is greater than east.
@@ -30,13 +36,7 @@ The downloader writes `copernicus-source-manifest.json` with source paths and SH
 
 ## Generate terrain tiles
 
-Install dependencies:
-
-```bash
-python -m pip install -r Tools/geodata/requirements.txt
-```
-
-Generate a bounded tile pyramid from a source elevation GeoTIFF:
+Generate a bounded tile pyramid from the downloaded source directory:
 
 ```bash
 python Tools/geodata/generate_tiles.py \
