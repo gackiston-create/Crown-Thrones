@@ -36,6 +36,8 @@ def map_worldcover_classes(
     values = np.asarray(source)
     if values.ndim != 2:
         raise ValueError("WorldCover source must be a two-dimensional array")
+    if not np.issubdtype(values.dtype, np.integer):
+        raise ValueError("WorldCover class IDs must use an integer data type")
 
     def checked_mask(mask: NDArray[np.bool_] | None, name: str) -> NDArray[np.bool_]:
         if mask is None:
