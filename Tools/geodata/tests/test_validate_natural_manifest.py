@@ -53,6 +53,7 @@ class NaturalManifestValidationTests(unittest.TestCase):
                 wetlands=[],
             snow_mask=[],
             rivers=[],
+            river_min_zoom=4,
             output=str(output),
             dataset_id="test-natural",
             zoom_min=0,
