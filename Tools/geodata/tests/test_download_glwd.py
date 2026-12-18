@@ -20,7 +20,7 @@ class GLWDDownloadTests(unittest.TestCase):
         article = {
             "files": [
                 {"name": "GLWD_v2_0_area_by_class_ha_GeoTIFF.zip"},
-                {"name": "GLWD_v2_0_combined_classes_GeoTIFF.zip", "download_url": "https://example.test/glwd.zip"},
+                {"name": "GLWD_v2_0_combined_classes_tif.zip", "download_url": "https://example.test/glwd.zip"},
             ]
         }
         selected = select_combined_geotiff_file(article)
