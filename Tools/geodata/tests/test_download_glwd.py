@@ -30,6 +30,18 @@ class GLWDDownloadTests(unittest.TestCase):
         self.assertIn("excluded", CLASS_POLICY["32"])
         self.assertIn("natural wetland", CLASS_POLICY["29-31"])
 
+    def test_reuses_verified_cached_main_class_raster(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive_path = root / "glwd.zip"
+            destination = root / "GLWD_v2_0_main_class.tif"
+            expected = b"main-class-raster"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("GLWD_v2_0_main_class.tif", expected)
+            destination.write_bytes(expected)
+            extracted = extract_main_class(archive_path, root)
+            self.assertEqual(extracted.read_bytes(), expected)
+
     def test_extracts_only_main_class_raster(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
