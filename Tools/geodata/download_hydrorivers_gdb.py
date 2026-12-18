@@ -117,7 +117,7 @@ def build(args: argparse.Namespace) -> Path:
 
     try:
         import fiona
-        layers = fiona.listlayers(geodatabase)
+        layers = fiona.listlayers(str(geodatabase))
     except Exception as exc:
         raise RuntimeError(
             f"Fiona cannot read the extracted HydroRIVERS geodatabase: {exc}"
