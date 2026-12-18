@@ -15,7 +15,9 @@ FORBIDDEN_NAME = re.compile(
     r"roads?|highways?|streets?|railways?|railroads?|bridges?|ports?|harbou?rs?|"
     r"airports?|runways?|farms?|plantations?|croplands?|fields?|factory|factories|"
     r"industrials?|mines?|quarries?|dams?|canals?|reservoirs?|"
-    r"power[ _-]?lines?|irrigation|pipelines?|substations?|"
+    r"power[ _-]?lines?|power[ _-]?plants?|irrigation|pipelines?|substations?|"
+    r"orchards?|pastures?|ranches?|grazing|wind[ _-]?farms?|solar[ _-]?farms?|"
+    r"parking|stadiums?|landfills?|wind[ _-]?turbines?|
     r"construction|infrastructure|"
     r"political[ _-]?borders?|administrative[ _-]?(?:borders?|boundaries)|"
     r"country[ _-]?labels?"
