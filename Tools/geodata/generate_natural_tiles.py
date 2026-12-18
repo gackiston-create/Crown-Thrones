@@ -765,7 +765,30 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             warp_group(worldcover, np.uint8, 0)
                             if worldcover else np.zeros(shape, dtype=np.uint8)
                         )
-                        if not np.any(source_classes) and not river_paths and not glwd_paths:
+                        glwd_classes = (
+                            warp_group(glwd, np.uint8, 0) if glwd else None
+                        )
+                        river_mask = np.zeros(shape, dtype=bool)
+                        if river_paths and zoom >= args.river_min_zoom:
+                            min_strahler_order = {
+                                4: 6,
+                                5: 5,
+                            }.get(zoom, 4)
+                            river_mask = river_rasterizer.rasterize(
+                                (left, bottom, right, top),
+                                transform,
+                                shape,
+                                min_strahler_order=min_strahler_order,
+                            ) > 0
+
+                        has_glwd_features = (
+                            glwd_classes is not None and np.any(glwd_classes)
+                        )
+                        if (
+                            not np.any(source_classes)
+                            and not has_glwd_features
+                            and not river_mask.any()
+                        ):
                             continue
 
                         has_shrub_grass_or_mangrove = bool(
@@ -823,18 +846,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                             if hydro and has_permanent_water
                             else np.zeros(shape, dtype=bool)
                         )
-                        river_mask = np.zeros(shape, dtype=bool)
-                        if river_paths and zoom >= args.river_min_zoom:
-                            min_strahler_order = {
-                                4: 6,
-                                5: 5,
-                            }.get(zoom, 4)
-                            river_mask = river_rasterizer.rasterize(
-                                (left, bottom, right, top),
-                                transform,
-                                shape,
-                                min_strahler_order=min_strahler_order,
-                            ) > 0
+                        if river_paths:
                             hydro_mask |= river_mask
                         if not hydro and not river_paths:
                             hydro_mask = None
@@ -845,9 +857,6 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         snow_mask = (
                             warp_group(snow, np.uint8, 0) > 0
                             if snow and has_snow_ice else None
-                        )
-                        glwd_classes = (
-                            warp_group(glwd, np.uint8, 0) if glwd else None
                         )
                         climate_classes = (
                             warp_group(climate, np.uint8, 0)
