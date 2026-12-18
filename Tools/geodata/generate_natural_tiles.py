@@ -794,6 +794,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "wetland": "requires independent natural wetland inventory",
             "snowAndIce": "requires independent climate or observation mask",
         },
+        "sourceManifests": source_manifests,
         "maskSources": {
             "worldcover": [source_display_name(path) for path in worldcover_paths],
             "naturalness": [source_display_name(path) for path in natural_paths],
