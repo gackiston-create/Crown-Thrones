@@ -53,6 +53,7 @@ namespace Regnaris.Terrain
         private readonly HashSet<TileKey> loading = new HashSet<TileKey>();
         private bool subscribed;
         private bool manifestLoaded;
+        private int manifestResolution;
         private bool disposed;
 
         public bool IsManifestLoaded => manifestLoaded;
@@ -134,6 +135,9 @@ namespace Regnaris.Terrain
             ValidateManifest(manifest);
 
             records.Clear();
+            manifestResolution = manifest.tileResolution;
+            var declaredZooms = new HashSet<int>(manifest.availableZooms);
+            var populatedZooms = new HashSet<int>();
             foreach (NaturalLandCoverManifestTile record in manifest.tiles)
             {
                 var key = new TileKey(record.z, record.x, record.y);
@@ -141,9 +145,18 @@ namespace Regnaris.Terrain
                     throw new InvalidDataException(
                         "Duplicate natural land-cover tile: " + key);
 
-                ValidateTileRecord(record, key);
+                if (!declaredZooms.Contains(key.Zoom))
+                    throw new InvalidDataException(
+                        "Natural land-cover tile zoom is not declared: " + key);
+
+                ValidateTileRecord(record, key, manifestResolution);
                 records.Add(key, record);
+                populatedZooms.Add(key.Zoom);
             }
+
+            if (!populatedZooms.SetEquals(declaredZooms))
+                throw new InvalidDataException(
+                    "Natural land-cover zoom levels must match the populated tiles.");
 
             manifestLoaded = true;
         }
@@ -297,9 +310,11 @@ namespace Regnaris.Terrain
 
         private static void ValidateTileRecord(
             NaturalLandCoverManifestTile record,
-            TileKey key)
+            TileKey key,
+            int expectedResolution)
         {
-            if (record.width < 1 || record.height < 1 ||
+            if (record.width != expectedResolution ||
+                record.height != expectedResolution ||
                 record.width > 513 || record.height > 513)
                 throw new InvalidDataException(
                     "Natural land-cover tile dimensions are invalid: " + key);
