@@ -60,7 +60,7 @@ class GenerateTilesTests(unittest.TestCase):
                     height=rows,
                     count=1,
                     dtype="float32",
-                    crs="EPSG:4326",
+                    crs="EPSG:4326+3855",
                     transform=from_origin(
                         west, 85.0, 180.0 / (columns // 2), 170.0 / rows
                     ),
@@ -72,7 +72,7 @@ class GenerateTilesTests(unittest.TestCase):
                 input=str(source_dir),
                 output=str(output_path),
                 dataset_id="synthetic-integration-test",
-                vertical_datum="TEST_DATUM",
+                vertical_datum="EGM2008",
                 zoom_min=0,
                 zoom_max=1,
                 resolution=17,
