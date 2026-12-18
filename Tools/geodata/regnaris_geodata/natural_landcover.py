@@ -84,3 +84,25 @@ def map_worldcover_classes(
     # Moss and lichen are natural vegetation classes in the source legend.
     output[values == 100] = MOSS_LICHEN
     return output
+
+
+def map_glwd_classes(
+    source: NDArray[np.integer],
+) -> tuple[NDArray[np.bool_], NDArray[np.bool_], NDArray[np.bool_]]:
+    """Return conservative natural-water, wetland, and mangrove masks.
+
+    GLWD v2 classes 1, 2, 4, 5, and 7 are natural water. Classes 8-27 and
+    29-32 are natural wetlands. Class 28 is mangrove. Reservoirs (3), the
+    uncertain other-permanent-water class (6), rice paddies (33), and unknown
+    values are excluded.
+    """
+    values = np.asarray(source)
+    if values.ndim != 2:
+        raise ValueError("GLWD source must be a two-dimensional array")
+    if not np.issubdtype(values.dtype, np.integer):
+        raise ValueError("GLWD class IDs must use an integer data type")
+
+    water = np.isin(values, (1, 2, 4, 5, 7))
+    wetland = np.isin(values, tuple(range(8, 28)) + (29, 30, 31, 32))
+    mangrove = values == 28
+    return water, wetland, mangrove
