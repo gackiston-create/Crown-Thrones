@@ -93,6 +93,31 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void HybridCamera_EndsAtTruePerspectiveProjection()
+        {
+            var cameraObject = new GameObject("Hybrid Perspective Test");
+            Camera nativeCamera = cameraObject.AddComponent<Camera>();
+            HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
+
+            try
+            {
+                hybrid.Configure(Vector3.zero, 0f, 22000000f, 250f);
+                Assert.AreEqual(0f, hybrid.ProjectionBlend, 1e-5f);
+
+                hybrid.SetZoom(1f);
+
+                Assert.AreEqual(1f, hybrid.ProjectionBlend, 1e-5f);
+                Assert.IsFalse(nativeCamera.orthographic);
+                Assert.AreEqual(0f, nativeCamera.projectionMatrix.m33, 1e-5f);
+                Assert.That(nativeCamera.fieldOfView, Is.GreaterThan(0f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
         public void TileMesh_RasterNorthRowMapsToPositiveUnityZ()
         {
             float[] northToSouthSamples = { 10f, 20f, 30f, 40f };
