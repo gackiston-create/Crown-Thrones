@@ -208,7 +208,7 @@ jobs:
             --forest-management BuildData/ForestManagement/forest-management-source-manifest.json \
             --glwd BuildData/GLWD/glwd-source-manifest.json \
             --human-modification BuildData/HumanModification/ghm-source-manifest.json \
-            --climate https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_geiger_climatezones/koppen_geiger_climatezones_1991_2020_1km.tif \
+            --climate BuildData/Climate/koppen-geiger-source-manifest.json \
             --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
             --river-min-zoom 4 \
             --output BuildData/NaturalLandCover \
