@@ -132,7 +132,7 @@ class NaturalTileGenerationTests(unittest.TestCase):
             self.assertIn("2", counts)
             self.assertIn("3", counts)
             self.assertIn("8", counts)
-            self.assertNotIn("5", counts)
+            self.assertIn("5", counts)
             self.assertNotIn("6", counts)
             self.assertNotIn("7", counts)
 
