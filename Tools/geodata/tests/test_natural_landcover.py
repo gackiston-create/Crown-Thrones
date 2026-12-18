@@ -73,11 +73,17 @@ class NaturalLandCoverTests(unittest.TestCase):
             np.array([[SNOW_ICE, NATURAL_WATER, WETLAND]], dtype=np.uint8),
         )
 
-    def test_bare_ground_and_moss_lichen_are_mapped(self) -> None:
+    def test_bare_ground_requires_geology_mask(self) -> None:
         source = np.array([[60, 100]], dtype=np.uint8)
-        result = map_worldcover_classes(source)
+        blocked = map_worldcover_classes(source)
         np.testing.assert_array_equal(
-            result,
+            blocked,
+            np.array([[NODATA, MOSS_LICHEN]], dtype=np.uint8),
+        )
+        geology = np.array([[True, False]], dtype=bool)
+        accepted = map_worldcover_classes(source, bare_ground_mask=geology)
+        np.testing.assert_array_equal(
+            accepted,
             np.array([[BARE_GROUND, MOSS_LICHEN]], dtype=np.uint8),
         )
 
@@ -90,6 +96,10 @@ class NaturalLandCoverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "boolean"):
             map_worldcover_classes(
                 source, naturalness_mask=np.ones(source.shape, dtype=np.uint8)
+            )
+        with self.assertRaisesRegex(ValueError, "bare_ground_mask"):
+            map_worldcover_classes(
+                source, bare_ground_mask=np.ones((1, 1), dtype=bool)
             )
         with self.assertRaisesRegex(ValueError, "forest_management_mask"):
             map_worldcover_classes(
