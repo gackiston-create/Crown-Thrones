@@ -17,6 +17,7 @@ WETLAND = np.uint8(7)
 MANGROVE = np.uint8(8)
 MOSS_LICHEN = np.uint8(9)
 TUNDRA = np.uint8(10)
+DESERT = np.uint8(11)
 
 
 def map_worldcover_classes(
@@ -133,6 +134,36 @@ def map_tundra_mask(
     if climate.shape != landcover.shape:
         raise ValueError("WorldCover and Köppen-Geiger masks must have matching dimensions")
     return (landcover == 100) & np.isin(climate, (30, 31))
+
+
+
+def map_desert_mask(
+    worldcover: NDArray[np.integer],
+    koppen_geiger: NDArray[np.integer] | None,
+    naturalness_mask: NDArray[np.bool_] | None,
+) -> NDArray[np.bool_]:
+    """Identify natural desert bare ground from land-cover, climate, and pressure data.
+
+    WorldCover class 60 identifies bare or sparsely vegetated land. It is
+    classified as desert only when the Köppen-Geiger climate is BWh (6) or
+    BWk (5) and an independent naturalness mask confirms zero detected human
+    modification. Unknown climate or naturalness remains unclassified.
+    """
+    landcover = np.asarray(worldcover)
+    if landcover.ndim != 2 or not np.issubdtype(landcover.dtype, np.integer):
+        raise ValueError("WorldCover classes must be a two-dimensional integer array")
+    if koppen_geiger is None or naturalness_mask is None:
+        return np.zeros(landcover.shape, dtype=bool)
+
+    climate = np.asarray(koppen_geiger)
+    natural = np.asarray(naturalness_mask)
+    if climate.ndim != 2 or not np.issubdtype(climate.dtype, np.integer):
+        raise ValueError("Köppen-Geiger classes must be a two-dimensional integer array")
+    if climate.shape != landcover.shape or natural.shape != landcover.shape:
+        raise ValueError("desert masks must have matching dimensions")
+    if natural.dtype != np.bool_:
+        raise ValueError("naturalness_mask must be a boolean array")
+    return (landcover == 60) & np.isin(climate, (5, 6)) & natural
 
 
 def filter_river_mask_for_natural_water(
