@@ -86,6 +86,9 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
         "water": "requires independent natural hydrography mask or HydroRIVERS geometry",
         "wetland": "requires independent natural wetland inventory",
         "snowAndIce": "WorldCover class 70 is observed snow/ice; optional climate filtering is supported; elevation alone never creates snow",
+        "waterBodies": "GLWD classes 1, 2, 4, 5, and 7 accepted; reservoirs (3) and uncertain waterbodies (6) excluded",
+        "wetlands": "GLWD classes 8-27 and 29-32 accepted; rice paddies (33) excluded",
+        "mangroves": "GLWD class 28 accepted as natural mangrove",
     }
     if not isinstance(policy, dict) or any(
         policy.get(key) != value for key, value in expected_policy.items()
