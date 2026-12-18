@@ -100,7 +100,7 @@ def download_file(
                 append = offset > 0 and status == 206
                 if append:
                     content_range = response.headers.get("Content-Range", "")
-                    match = re.fullmatch(r"bytes (\\d+)-(\\d+)/(\\d+)", content_range)
+                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
                     if match is None or int(match.group(1)) != offset:
                         raise IOError(
                             "Zenodo returned an invalid Content-Range for the resumed download"
