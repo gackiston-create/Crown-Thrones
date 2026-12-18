@@ -28,6 +28,55 @@ REQUIRED_FILES = (
 )
 
 
+def validate_natural_runtime(root: Path = ROOT) -> list[str]:
+    """Check that the natural mask loader is connected to tile streaming and shader."""
+    required_tokens = {
+        "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs": (
+            "TileActivated",
+            "TileDeactivated",
+            "Texture2D",
+            "LoadImage",
+            "ComputeSha256",
+            "SetNaturalMask",
+        ),
+        "Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs": (
+            "event Action<TileKey, TerrainTileView> TileActivated",
+            "event Action<TileKey> TileDeactivated",
+            "TileActivated?.Invoke",
+            "TileDeactivated?.Invoke",
+        ),
+        "Assets/Regnaris/Runtime/Terrain/TerrainTileView.cs": (
+            "MaterialPropertyBlock",
+            "SetNaturalMask",
+            "_NaturalMaskEnabled",
+            "ownedNaturalMask",
+        ),
+        "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader": (
+            "TEXTURE2D(_NaturalMask)",
+            "SAMPLE_TEXTURE2D(_NaturalMask",
+            "_NaturalMaskEnabled",
+        ),
+        "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
+            "AddComponent<NaturalLandCoverTileLoader>",
+            "naturalLandCover.Configure(streaming)",
+        ),
+    }
+
+    errors: list[str] = []
+    for relative_path, tokens in required_tokens.items():
+        path = root / relative_path
+        if not path.is_file():
+            errors.append(f"natural runtime contract file missing: {relative_path}")
+            continue
+        source = path.read_text(encoding="utf-8")
+        for token in tokens:
+            if token not in source:
+                errors.append(
+                    f"natural runtime contract token missing in {relative_path}: {token}"
+                )
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -80,6 +129,8 @@ def main() -> int:
                 errors.append(f"CRLF line endings found: {relative}")
             if "<<<<<<< " in source or ">>>>>>> " in source:
                 errors.append(f"merge conflict marker found: {relative}")
+
+    errors.extend(validate_natural_runtime(ROOT))
 
     if errors:
         print("REGNARIS repository validation failed:")
