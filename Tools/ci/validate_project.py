@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Fast structural checks for the REGNARIS Unity repository."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+REQUIRED_FILES = (
+    "README.md",
+    "Packages/manifest.json",
+    "ProjectSettings/ProjectVersion.txt",
+    "Assets/Regnaris/Runtime/Geography/GeoCoordinate.cs",
+    "Assets/Regnaris/Runtime/Geography/WebMercatorProjection.cs",
+    "Assets/Regnaris/Runtime/Streaming/TileKey.cs",
+    "Assets/Regnaris/Runtime/Terrain/HeightTileMeshBuilder.cs",
+    "Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs",
+    "Assets/Regnaris/Editor/CiBuild.cs",
+    "Tools/geodata/validate_manifest.py",
+)
+
+
+def main() -> int:
+    errors: list[str] = []
+
+    for relative_path in REQUIRED_FILES:
+        if not (ROOT / relative_path).is_file():
+            errors.append(f"required file missing: {relative_path}")
+
+    version_path = ROOT / "ProjectSettings/ProjectVersion.txt"
+    if version_path.is_file():
+        version_text = version_path.read_text(encoding="utf-8")
+        if "m_EditorVersion: 6000.7.0f1" not in version_text:
+            errors.append("Unity Editor version is not pinned to 6000.7.0f1")
+
+    package_path = ROOT / "Packages/manifest.json"
+    if package_path.is_file():
+        try:
+            manifest = json.loads(package_path.read_text(encoding="utf-8"))
+            urp = manifest.get("dependencies", {}).get(
+                "com.unity.render-pipelines.universal"
+            )
+            expected_packages = {
+                "com.unity.burst": "1.8.31",
+                "com.unity.inputsystem": "6.7.0",
+                "com.unity.render-pipelines.universal": "17.7.0",
+                "com.unity.test-framework": "1.4.6",
+            }
+            for package_name, expected_version in expected_packages.items():
+                actual_version = manifest.get("dependencies", {}).get(package_name)
+                if actual_version != expected_version:
+                    errors.append(
+                        f"{package_name} must be pinned to {expected_version}; "
+                        f"found {actual_version!r}"
+                    )
+        except json.JSONDecodeError as exc:
+            errors.append(f"Packages/manifest.json is invalid JSON: {exc}")
+
+    data_manifest = ROOT / "Data/Manifests/world-terrain.json"
+    if data_manifest.is_file():
+        try:
+            json.loads(data_manifest.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"world terrain manifest is invalid JSON: {exc}")
+
+    runtime_root = ROOT / "Assets/Regnaris"
+    if runtime_root.exists():
+        for script_path in runtime_root.rglob("*.cs"):
+            source = script_path.read_text(encoding="utf-8")
+            relative = script_path.relative_to(ROOT)
+            if "\r" in source:
+                errors.append(f"CRLF line endings found: {relative}")
+            if "<<<<<<< " in source or ">>>>>>> " in source:
+                errors.append(f"merge conflict marker found: {relative}")
+
+    if errors:
+        print("REGNARIS repository validation failed:")
+        for error in errors:
+            print(f"- {error}")
+        return 1
+
+    script_count = len(list(runtime_root.rglob("*.cs")))
+    print(
+        "REGNARIS repository validation passed "
+        f"(Unity 6000.7.0f1, URP 17.7.0, {script_count} C# files)."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

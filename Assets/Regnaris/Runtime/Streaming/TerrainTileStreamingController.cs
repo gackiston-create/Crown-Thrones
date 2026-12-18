@@ -1,0 +1,942 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using Regnaris.CameraSystem;
+using Regnaris.Geography;
+using Regnaris.Streaming;
+using UnityEngine;
+
+namespace Regnaris.Terrain
+{
+    [Serializable]
+    public sealed class WorldTerrainManifest
+    {
+        public int schemaVersion;
+        public string datasetId;
+        public string coordinateReferenceSystem;
+        public string tileScheme;
+        public string tileFormat;
+        public string payloadCompression;
+        public string elevationUnit;
+        public string verticalDatum;
+        public int tileResolution;
+        public int[] availableZooms;
+        public WorldTerrainManifestTile[] tiles;
+    }
+
+    [Serializable]
+    public sealed class WorldTerrainManifestTile
+    {
+        public int z;
+        public int x;
+        public int y;
+        public string path;
+        public string checksum;
+        public float minimumElevation;
+        public float maximumElevation;
+    }
+
+    internal sealed class TerrainTileReadResult
+    {
+        public byte[] Bytes { get; }
+        public string Sha256 { get; }
+
+        public TerrainTileReadResult(byte[] bytes, string sha256)
+        {
+            Bytes = bytes;
+            Sha256 = sha256;
+        }
+    }
+
+    /// <summary>
+    /// Loads a local terrain manifest, reads tile files on worker threads,
+    /// verifies SHA-256 and RGHT CRC32, schedules Burst vertex jobs, and swaps
+    /// tile sets only after the requested coverage is ready.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class TerrainTileStreamingController : MonoBehaviour
+    {
+        [Header("Data")]
+        [SerializeField] private string dataDirectoryName = "WorldData";
+        [SerializeField] private string manifestFileName = "world-terrain.json";
+        [SerializeField] private Transform tileRoot;
+        [SerializeField] private Material terrainMaterial;
+
+        [Header("Streaming")]
+        [SerializeField, Range(1, 8)] private int tileRadius = 1;
+        [SerializeField, Range(1, 8)] private int maximumTileRadius = 8;
+        [SerializeField, Range(1, 8)] private int maxConcurrentFileReads = 4;
+        [SerializeField, Range(9, 256)] private int maxResidentTiles = 96;
+        [SerializeField, Range(16, 512)] private int jobBatchSize = 128;
+        [SerializeField] private float verticalScale = 1f;
+        [SerializeField] private HybridProjectionCamera hybridCamera;
+        [SerializeField, Range(0, 30)] private int initialDataZoom = 2;
+        [SerializeField, Range(-85, 85)] private float initialLatitude;
+        [SerializeField, Range(-180, 180)] private float initialLongitude;
+        private Material ownedTerrainMaterial;
+        private Material ownedWaterMaterial;
+        private GameObject waterSurface;
+
+        private readonly Dictionary<TileKey, WorldTerrainManifestTile> manifestTiles =
+            new Dictionary<TileKey, WorldTerrainManifestTile>();
+        private readonly HashSet<int> availableZooms = new HashSet<int>();
+        private readonly HashSet<TileKey> desiredTiles = new HashSet<TileKey>();
+        private readonly List<TileKey> prioritizedDesiredTiles = new List<TileKey>();
+        private readonly Dictionary<TileKey, GameObject> residentTiles =
+            new Dictionary<TileKey, GameObject>();
+        private readonly Dictionary<TileKey, GameObject> stagedTiles =
+            new Dictionary<TileKey, GameObject>();
+        private readonly Dictionary<TileKey, Task<TerrainTileReadResult>> readTasks =
+            new Dictionary<TileKey, Task<TerrainTileReadResult>>();
+        private readonly Dictionary<TileKey, HeightTileMeshBuildRequest> buildRequests =
+            new Dictionary<TileKey, HeightTileMeshBuildRequest>();
+        private readonly Dictionary<TileKey, string> failedTiles =
+            new Dictionary<TileKey, string>();
+
+        private LocalWorldFrame worldFrame;
+        private string datasetRoot;
+        private bool manifestLoaded;
+        private bool hasRequestedView;
+        private bool disposed;
+        private GeoCoordinate requestedCenter;
+        private int requestedZoom;
+        private int effectiveZoom;
+        private int manifestResolution;
+        private int activeZoom = -1;
+
+        public bool IsManifestLoaded => manifestLoaded;
+        public int ResidentTileCount => residentTiles.Count;
+        public int PendingReadCount => readTasks.Count;
+        public int PendingMeshCount => buildRequests.Count;
+        public int ActiveZoom => activeZoom;
+        public int EffectiveZoom => effectiveZoom;
+
+        private async void Start()
+        {
+            try
+            {
+                await LoadManifestAsync();
+                if (disposed)
+                    return;
+
+                if (hybridCamera != null)
+                {
+                    int maximumAvailableZoom = 0;
+                    foreach (int zoom in availableZooms)
+                        maximumAvailableZoom = Mathf.Max(maximumAvailableZoom, zoom);
+
+                    hybridCamera.ConfigureTileZoomRange(maximumAvailableZoom);
+                    hybridCamera.SetZoomForTileLevel(initialDataZoom);
+                }
+
+                SetView(
+                    new GeoCoordinate(initialLatitude, initialLongitude),
+                    initialDataZoom);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError(
+                    "REGNARIS: terrain manifest load failed. " + exception.Message,
+                    this);
+            }
+        }
+
+        public void Configure(
+            HybridProjectionCamera camera,
+            Material material,
+            int firstZoom = 2,
+            float latitude = 0f,
+            float longitude = 0f)
+        {
+            hybridCamera = camera;
+            initialDataZoom = Mathf.Clamp(firstZoom, 0, 30);
+            initialLatitude = Mathf.Clamp(latitude, -85f, 85f);
+            initialLongitude = Mathf.Clamp(longitude, -180f, 180f);
+
+            if (material != null)
+            {
+                terrainMaterial = material;
+                ownedTerrainMaterial = null;
+            }
+            else if (terrainMaterial == null)
+            {
+                Shader shader = Shader.Find("Regnaris/WorldTerrain");
+                if (shader == null)
+                    shader = Shader.Find("Universal Render Pipeline/Lit");
+
+                if (shader != null)
+                {
+                    terrainMaterial = new Material(shader)
+                    {
+                        name = "REGNARIS Streamed Terrain Material"
+                    };
+                    ownedTerrainMaterial = terrainMaterial;
+                }
+            }
+        }
+
+        private void Awake()
+        {
+            worldFrame = new LocalWorldFrame(new ProjectedCoordinate(0d, 0d));
+
+            if (tileRoot == null)
+            {
+                var root = new GameObject("REGNARIS Streamed Terrain");
+                root.transform.SetParent(transform, false);
+                tileRoot = root.transform;
+            }
+
+            CreateWorldWaterSurface();
+        }
+
+        private void CreateWorldWaterSurface()
+        {
+            if (tileRoot == null || waterSurface != null)
+                return;
+
+            Shader shader = Shader.Find("Regnaris/WorldWater");
+            if (shader == null)
+                return;
+
+            ownedWaterMaterial = new Material(shader)
+            {
+                name = "REGNARIS World Water Material"
+            };
+
+            waterSurface = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            waterSurface.name = "REGNARIS World Water Surface";
+            waterSurface.transform.SetParent(tileRoot, false);
+            waterSurface.transform.localPosition = Vector3.zero;
+
+            // Unity's built-in plane is 10 by 10 units.
+            // One plane covers the projected world and moves with the local origin.
+            float worldSize = (float)(2d * WebMercatorProjection.WorldHalfWidthMetres);
+            float planeScale = worldSize / 10f;
+            waterSurface.transform.localScale = new Vector3(planeScale, 1f, planeScale);
+
+            Collider collider = waterSurface.GetComponent<Collider>();
+            if (collider != null)
+                Destroy(collider);
+
+            MeshRenderer renderer = waterSurface.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = ownedWaterMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        private void Update()
+        {
+            if (!manifestLoaded || disposed)
+                return;
+
+            ProcessCompletedReads();
+            ProcessCompletedMeshes();
+            StartQueuedReads();
+            TryCommitDesiredTileSet();
+        }
+
+        public async Task LoadManifestAsync()
+        {
+            string root = Path.Combine(Application.persistentDataPath, dataDirectoryName);
+            string manifestPath = Path.Combine(root, manifestFileName);
+
+            if (!File.Exists(manifestPath))
+            {
+                throw new FileNotFoundException(
+                    "Copy world-terrain.json and its tile folder into " + root,
+                    manifestPath);
+            }
+
+            string json = await Task.Run(() => File.ReadAllText(manifestPath));
+            if (disposed)
+                return;
+
+            WorldTerrainManifest manifest =
+                JsonUtility.FromJson<WorldTerrainManifest>(json);
+
+            ValidateManifest(manifest);
+
+            manifestTiles.Clear();
+            availableZooms.Clear();
+            manifestResolution = manifest.tileResolution;
+
+            foreach (int zoom in manifest.availableZooms)
+                availableZooms.Add(zoom);
+
+            foreach (WorldTerrainManifestTile record in manifest.tiles)
+            {
+                if (record == null)
+                    throw new InvalidDataException("Terrain manifest contains a null tile record.");
+
+                var key = new TileKey(record.z, record.x, record.y);
+
+                if (!availableZooms.Contains(record.z))
+                    throw new InvalidDataException(
+                        "Tile zoom is not listed in availableZooms: " + key);
+
+                if (manifestTiles.ContainsKey(key))
+                    throw new InvalidDataException(
+                        "Duplicate terrain tile in manifest: " + key);
+
+                ValidateRelativeTilePath(record.path);
+
+                string expectedPath =
+                    "tiles/" + record.z + "/" + record.x + "/" + record.y + ".rght";
+
+                if (!string.Equals(record.path, expectedPath, StringComparison.Ordinal))
+                    throw new InvalidDataException(
+                        "Tile path does not match XYZ identity: " + key);
+
+                ValidateSha256(record.checksum, key);
+
+                if (!IsFinite(record.minimumElevation) ||
+                    !IsFinite(record.maximumElevation) ||
+                    record.minimumElevation > record.maximumElevation)
+                {
+                    throw new InvalidDataException(
+                        "Invalid elevation range for tile " + key);
+                }
+
+                manifestTiles.Add(key, record);
+            }
+
+            datasetRoot = Path.GetFullPath(root);
+            manifestLoaded = true;
+
+            if (hybridCamera != null)
+            {
+                int maximumAvailableZoom = 0;
+                foreach (int zoom in availableZooms)
+                    maximumAvailableZoom = Mathf.Max(maximumAvailableZoom, zoom);
+
+                hybridCamera.ConfigureTileZoomRange(maximumAvailableZoom);
+            }
+
+            if (hasRequestedView)
+                RefreshDesiredTiles();
+        }
+
+        public void SetView(GeoCoordinate center, int zoom)
+        {
+            if (zoom < 0 || zoom > 30)
+                throw new ArgumentOutOfRangeException(nameof(zoom));
+
+            requestedCenter = center;
+            requestedZoom = zoom;
+            hasRequestedView = true;
+
+            // Keep active geometry close to the camera. Global projected coordinates
+            // stay in double precision; Unity scene transforms use local float values.
+            if (worldFrame != null)
+            {
+                RebaseWorldOrigin(WebMercatorProjection.Project(center));
+                if (hybridCamera != null)
+                    hybridCamera.SetFocus(Vector3.zero);
+            }
+
+            if (manifestLoaded)
+                RefreshDesiredTiles();
+        }
+
+        public GeoCoordinate GetGeoCoordinateAtLocalPosition(Vector3 localPosition)
+        {
+            ProjectedCoordinate projected = worldFrame.ToProjected(localPosition);
+            return WebMercatorProjection.Unproject(projected);
+        }
+
+        public void RefreshViewFromCamera()
+        {
+            if (hybridCamera == null)
+                return;
+
+            GeoCoordinate center =
+                GetGeoCoordinateAtLocalPosition(hybridCamera.FocusPoint);
+            int zoom = hybridCamera.EstimatedTileZoom;
+            SetView(center, zoom);
+        }
+
+        public void RebaseWorldOrigin(ProjectedCoordinate newOrigin)
+        {
+            if (worldFrame == null)
+                return;
+
+            ProjectedCoordinate oldOrigin = worldFrame.Origin;
+            Vector3 originDelta = new Vector3(
+                (float)(newOrigin.Easting - oldOrigin.Easting),
+                0f,
+                (float)(newOrigin.Northing - oldOrigin.Northing));
+
+            worldFrame.Rebase(newOrigin);
+
+            // The sea plane represents the same projected world as the tiles.
+            // Reposition it relative to the new local origin as well.
+            if (waterSurface != null)
+            {
+                waterSurface.transform.localPosition = worldFrame.ToUnity(
+                    new ProjectedCoordinate(0d, 0d));
+            }
+
+            foreach (KeyValuePair<TileKey, GameObject> pair in residentTiles)
+            {
+                if (pair.Value != null)
+                {
+                    pair.Value.transform.localPosition =
+                        TerrainTileMeshFactory.GetLocalSouthWest(pair.Key, worldFrame);
+                }
+            }
+
+            foreach (KeyValuePair<TileKey, GameObject> pair in stagedTiles)
+            {
+                if (pair.Value != null)
+                {
+                    pair.Value.transform.localPosition =
+                        TerrainTileMeshFactory.GetLocalSouthWest(pair.Key, worldFrame);
+                }
+            }
+
+            if (hybridCamera != null)
+                hybridCamera.ApplyWorldOriginShift(originDelta);
+        }
+
+        public void ConfigureRuntimeBudget(
+            int minimumRadius,
+            int maximumRadius,
+            int concurrentReads,
+            int residentTileLimit)
+        {
+            tileRadius = Mathf.Clamp(minimumRadius, 1, 8);
+            maximumTileRadius = Mathf.Clamp(maximumRadius, tileRadius, 8);
+            maxConcurrentFileReads = Mathf.Clamp(concurrentReads, 1, 8);
+            maxResidentTiles = Mathf.Clamp(residentTileLimit, 9, 256);
+
+            if (manifestLoaded && hasRequestedView)
+                RefreshDesiredTiles();
+        }
+
+        public void RetryFailedTiles()
+        {
+            failedTiles.Clear();
+            StartQueuedReads();
+        }
+
+        public bool TryGetTileFailure(TileKey key, out string message)
+        {
+            return failedTiles.TryGetValue(key, out message);
+        }
+
+        private void RefreshDesiredTiles()
+        {
+            desiredTiles.Clear();
+            prioritizedDesiredTiles.Clear();
+            if (!TryResolveAvailableZoom(requestedCenter, requestedZoom, out effectiveZoom))
+            {
+                Debug.LogWarning(
+                    "REGNARIS: no terrain tile covers the requested map area at any available zoom.",
+                    this);
+                return;
+            }
+
+            TileKey center = TileKey.FromCoordinate(requestedCenter, effectiveZoom);
+            int count = 1 << effectiveZoom;
+            double tileSpan = WebMercatorProjection.GetTileBounds(
+                effectiveZoom,
+                center.X,
+                center.Y).Width;
+
+            int radiusX = tileRadius;
+            int radiusY = tileRadius;
+
+            if (hybridCamera != null && tileSpan > 0d)
+            {
+                double halfHeight = hybridCamera.CurrentHalfHeight;
+                double halfWidth = halfHeight * hybridCamera.CurrentAspect;
+                radiusX = Mathf.Clamp(
+                    Mathf.Max(tileRadius, (int)Math.Ceiling(halfWidth / tileSpan)),
+                    tileRadius,
+                    maximumTileRadius);
+                radiusY = Mathf.Clamp(
+                    Mathf.Max(tileRadius, (int)Math.Ceiling((halfHeight * 1.25d) / tileSpan)),
+                    tileRadius,
+                    maximumTileRadius);
+            }
+
+            for (int offsetY = -radiusY; offsetY <= radiusY; offsetY++)
+            {
+                int y = center.Y + offsetY;
+                if (y < 0 || y >= count)
+                    continue;
+
+                for (int offsetX = -radiusX; offsetX <= radiusX; offsetX++)
+                {
+                    int x = (center.X + offsetX) % count;
+                    if (x < 0)
+                        x += count;
+
+                    var key = new TileKey(effectiveZoom, x, y);
+                    if (manifestTiles.ContainsKey(key) && desiredTiles.Add(key))
+                        prioritizedDesiredTiles.Add(key);
+                }
+            }
+
+            prioritizedDesiredTiles.Sort((left, right) =>
+            {
+                int leftX = Math.Abs(left.X - center.X);
+                int rightX = Math.Abs(right.X - center.X);
+                leftX = Math.Min(leftX, count - leftX);
+                rightX = Math.Min(rightX, count - rightX);
+
+                int leftY = Math.Abs(left.Y - center.Y);
+                int rightY = Math.Abs(right.Y - center.Y);
+
+                int leftDistance = (leftX * leftX) + (leftY * leftY);
+                int rightDistance = (rightX * rightX) + (rightY * rightY);
+                return leftDistance.CompareTo(rightDistance);
+            });
+
+            if (desiredTiles.Count > maxResidentTiles)
+            {
+                Debug.LogError(
+                    "REGNARIS: requested view needs " + desiredTiles.Count +
+                    " tiles, above the resident tile limit " + maxResidentTiles + ".",
+                    this);
+            }
+        }
+
+        private bool TryResolveAvailableZoom(
+            GeoCoordinate centerCoordinate,
+            int requested,
+            out int resolvedZoom)
+        {
+            resolvedZoom = -1;
+            int bestDistance = int.MaxValue;
+            int searchRadius = Mathf.Min(tileRadius, 2);
+
+            // A zoom level is useful only when the current area has source data.
+            // Test the requested centre and nearby XYZ cells before selecting it.
+            foreach (int candidateZoom in availableZooms)
+            {
+                int distance = Math.Abs(candidateZoom - requested);
+                if (distance > bestDistance)
+                    continue;
+
+                TileKey center = TileKey.FromCoordinate(centerCoordinate, candidateZoom);
+                int count = 1 << candidateZoom;
+                bool hasLocalCoverage = false;
+
+                for (int offsetY = -searchRadius; offsetY <= searchRadius && !hasLocalCoverage; offsetY++)
+                {
+                    int y = center.Y + offsetY;
+                    if (y < 0 || y >= count)
+                        continue;
+
+                    for (int offsetX = -searchRadius; offsetX <= searchRadius; offsetX++)
+                    {
+                        int x = (center.X + offsetX) % count;
+                        if (x < 0)
+                            x += count;
+
+                        if (manifestTiles.ContainsKey(new TileKey(candidateZoom, x, y)))
+                        {
+                            hasLocalCoverage = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!hasLocalCoverage)
+                    continue;
+
+                if (distance < bestDistance ||
+                    (distance == bestDistance && (resolvedZoom < 0 || candidateZoom > resolvedZoom)))
+                {
+                    bestDistance = distance;
+                    resolvedZoom = candidateZoom;
+                }
+            }
+
+            return resolvedZoom >= 0;
+        }
+
+        private void StartQueuedReads()
+        {
+            if (desiredTiles.Count > maxResidentTiles)
+                return;
+
+            foreach (TileKey key in prioritizedDesiredTiles)
+            {
+                if (residentTiles.ContainsKey(key) ||
+                    stagedTiles.ContainsKey(key) ||
+                    readTasks.ContainsKey(key) ||
+                    buildRequests.ContainsKey(key) ||
+                    failedTiles.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                if (readTasks.Count >= maxConcurrentFileReads)
+                    break;
+
+                try
+                {
+                    WorldTerrainManifestTile record = manifestTiles[key];
+                    string filePath = GetSafeTilePath(record.path);
+
+                    long maximumFileBytes =
+                        (long)manifestResolution * manifestResolution * sizeof(float) +
+                        HeightTileFileReader.HeaderSize + (1024L * 1024L);
+
+                    readTasks.Add(
+                        key,
+                        Task.Run(() => ReadTileAndHash(filePath, maximumFileBytes)));
+                }
+                catch (Exception exception)
+                {
+                    failedTiles[key] = exception.Message;
+                }
+            }
+        }
+
+        private static TerrainTileReadResult ReadTileAndHash(string path, long maximumFileBytes)
+        {
+            var fileInfo = new FileInfo(path);
+            if (!fileInfo.Exists)
+                throw new FileNotFoundException("Terrain tile file was not found.", path);
+
+            if (fileInfo.Length < HeightTileFileReader.HeaderSize ||
+                fileInfo.Length > maximumFileBytes)
+            {
+                throw new InvalidDataException(
+                    "Terrain tile file size is outside the permitted range.");
+            }
+
+            byte[] bytes = File.ReadAllBytes(path);
+            using (SHA256 algorithm = SHA256.Create())
+            {
+                byte[] digest = algorithm.ComputeHash(bytes);
+                string checksum = BitConverter.ToString(digest)
+                    .Replace("-", string.Empty)
+                    .ToLowerInvariant();
+
+                return new TerrainTileReadResult(bytes, checksum);
+            }
+        }
+
+        private void ProcessCompletedReads()
+        {
+            var completedKeys = new List<TileKey>();
+
+            foreach (KeyValuePair<TileKey, Task<TerrainTileReadResult>> pair in readTasks)
+            {
+                if (!pair.Value.IsCompleted)
+                    continue;
+
+                completedKeys.Add(pair.Key);
+
+                if (pair.Value.IsFaulted || pair.Value.IsCanceled)
+                {
+                    failedTiles[pair.Key] =
+                        pair.Value.Exception?.GetBaseException().Message ??
+                        "Tile file read was cancelled.";
+                    continue;
+                }
+
+                if (!desiredTiles.Contains(pair.Key))
+                    continue;
+
+                TerrainTileReadResult readResult = pair.Value.Result;
+                WorldTerrainManifestTile record = manifestTiles[pair.Key];
+
+                if (!string.Equals(
+                        readResult.Sha256,
+                        record.checksum,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    failedTiles[pair.Key] =
+                        "Tile SHA-256 does not match the terrain manifest.";
+                    continue;
+                }
+
+                if (!HeightTileFileReader.TryDecode(
+                        readResult.Bytes,
+                        out RuntimeHeightTileData data,
+                        out string error))
+                {
+                    failedTiles[pair.Key] = error;
+                    continue;
+                }
+
+                if (data.Width != manifestResolution ||
+                    data.Height != manifestResolution)
+                {
+                    failedTiles[pair.Key] =
+                        "Tile dimensions do not match the dataset manifest.";
+                    continue;
+                }
+
+                const float metadataTolerance = 0.05f;
+                if (Mathf.Abs(data.MinimumElevation - record.minimumElevation) > metadataTolerance ||
+                    Mathf.Abs(data.MaximumElevation - record.maximumElevation) > metadataTolerance)
+                {
+                    failedTiles[pair.Key] =
+                        "Tile height range does not match the dataset manifest.";
+                    continue;
+                }
+
+                try
+                {
+                    HeightTileMeshBuildRequest request =
+                        TerrainTileMeshFactory.Schedule(
+                            data,
+                            pair.Key,
+                            worldFrame,
+                            verticalScale,
+                            jobBatchSize);
+
+                    buildRequests.Add(pair.Key, request);
+                }
+                catch (Exception exception)
+                {
+                    failedTiles[pair.Key] = exception.Message;
+                }
+            }
+
+            foreach (TileKey key in completedKeys)
+                readTasks.Remove(key);
+        }
+
+        private void ProcessCompletedMeshes()
+        {
+            var completedKeys = new List<TileKey>();
+
+            foreach (KeyValuePair<TileKey, HeightTileMeshBuildRequest> pair in buildRequests)
+            {
+                if (!pair.Value.IsCompleted)
+                    continue;
+
+                completedKeys.Add(pair.Key);
+                Mesh mesh = null;
+
+                try
+                {
+                    mesh = pair.Value.Complete();
+
+                    if (desiredTiles.Contains(pair.Key))
+                    {
+                        CreateStagedTile(pair.Key, mesh);
+                        mesh = null;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    failedTiles[pair.Key] = exception.Message;
+                }
+                finally
+                {
+                    if (mesh != null)
+                        Destroy(mesh);
+
+                    pair.Value.Dispose();
+                }
+            }
+
+            foreach (TileKey key in completedKeys)
+                buildRequests.Remove(key);
+        }
+
+        private void CreateStagedTile(TileKey key, Mesh mesh)
+        {
+            if (stagedTiles.TryGetValue(key, out GameObject previous) && previous != null)
+            {
+                Destroy(previous);
+                stagedTiles.Remove(key);
+            }
+
+            var tileObject = new GameObject("Terrain " + key);
+            tileObject.SetActive(false);
+            tileObject.transform.SetParent(tileRoot, false);
+            tileObject.transform.localPosition =
+                TerrainTileMeshFactory.GetLocalSouthWest(key, worldFrame);
+
+            TerrainTileView view = tileObject.AddComponent<TerrainTileView>();
+            view.SetMesh(mesh, terrainMaterial);
+            stagedTiles.Add(key, tileObject);
+        }
+
+        private void TryCommitDesiredTileSet()
+        {
+            if (desiredTiles.Count == 0 || desiredTiles.Count > maxResidentTiles)
+                return;
+
+            // Keep the currently visible tile set until every tile in the new
+            // coverage is ready. Staged tiles stay inactive, so old and new LOD
+            // meshes cannot overlap or create z-fighting during the handover.
+            foreach (TileKey key in desiredTiles)
+            {
+                if (failedTiles.ContainsKey(key))
+                    return;
+
+                if (!residentTiles.ContainsKey(key) && !stagedTiles.ContainsKey(key))
+                    return;
+            }
+
+            var stagedKeys = new List<TileKey>(stagedTiles.Keys);
+            foreach (TileKey key in stagedKeys)
+            {
+                GameObject tileObject = stagedTiles[key];
+                stagedTiles.Remove(key);
+
+                if (desiredTiles.Contains(key) && tileObject != null)
+                {
+                    tileObject.SetActive(true);
+                    residentTiles[key] = tileObject;
+                }
+                else if (tileObject != null)
+                {
+                    Destroy(tileObject);
+                }
+            }
+
+            var removeKeys = new List<TileKey>();
+            foreach (TileKey key in residentTiles.Keys)
+            {
+                if (!desiredTiles.Contains(key))
+                    removeKeys.Add(key);
+            }
+
+            foreach (TileKey key in removeKeys)
+            {
+                GameObject tileObject = residentTiles[key];
+                if (tileObject != null)
+                {
+                    tileObject.SetActive(false);
+                    Destroy(tileObject);
+                }
+
+                residentTiles.Remove(key);
+            }
+
+            activeZoom = effectiveZoom;
+        }
+
+        private string GetSafeTilePath(string relativePath)
+        {
+            ValidateRelativeTilePath(relativePath);
+
+            string fullPath = Path.GetFullPath(Path.Combine(datasetRoot, relativePath));
+            string rootWithSeparator = datasetRoot.TrimEnd(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+            if (!fullPath.StartsWith(rootWithSeparator, StringComparison.Ordinal))
+                throw new InvalidDataException("Tile path escapes the dataset directory.");
+
+            return fullPath;
+        }
+
+        private static void ValidateRelativeTilePath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path))
+                throw new InvalidDataException("Tile path must be relative.");
+
+            string normalized = path.Replace('\\', '/');
+            string[] segments = normalized.Split('/');
+
+            foreach (string segment in segments)
+            {
+                if (segment == ".." || segment == "." || segment.Length == 0)
+                    throw new InvalidDataException("Tile path contains an invalid segment.");
+            }
+
+            if (!normalized.EndsWith(".rght", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Tile path must use the .rght extension.");
+        }
+
+        private static void ValidateSha256(string checksum, TileKey key)
+        {
+            if (string.IsNullOrWhiteSpace(checksum) || checksum.Length != 64)
+                throw new InvalidDataException("Tile SHA-256 is invalid for " + key);
+
+            foreach (char value in checksum)
+            {
+                if (!Uri.IsHexDigit(value))
+                    throw new InvalidDataException("Tile SHA-256 is invalid for " + key);
+            }
+        }
+
+        private static void ValidateManifest(WorldTerrainManifest manifest)
+        {
+            if (manifest == null ||
+                manifest.schemaVersion != 1 ||
+                string.IsNullOrWhiteSpace(manifest.datasetId) ||
+                manifest.coordinateReferenceSystem != "EPSG:3857" ||
+                manifest.tileScheme != "XYZ" ||
+                manifest.tileFormat != "RGHT" ||
+                manifest.payloadCompression != "deflate" ||
+                manifest.elevationUnit != "metre" ||
+                string.IsNullOrWhiteSpace(manifest.verticalDatum) ||
+                manifest.tileResolution < 17 ||
+                manifest.tileResolution > HeightTileFileReader.MaximumRuntimeResolution ||
+                ((manifest.tileResolution - 1) & (manifest.tileResolution - 2)) != 0 ||
+                manifest.availableZooms == null ||
+                manifest.availableZooms.Length == 0 ||
+                manifest.tiles == null)
+            {
+                throw new InvalidDataException(
+                    "Terrain manifest metadata is not supported by this runtime.");
+            }
+
+            var uniqueZooms = new HashSet<int>();
+            foreach (int zoom in manifest.availableZooms)
+            {
+                if (zoom < 0 || zoom > 30 || !uniqueZooms.Add(zoom))
+                    throw new InvalidDataException(
+                        "Terrain manifest has an invalid or duplicate zoom level.");
+            }
+        }
+
+        private static bool IsFinite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
+
+        private void OnDestroy()
+        {
+            disposed = true;
+
+            foreach (HeightTileMeshBuildRequest request in buildRequests.Values)
+            {
+                if (request != null)
+                    request.Dispose();
+            }
+
+            foreach (GameObject tileObject in stagedTiles.Values)
+            {
+                if (tileObject != null)
+                    DestroyOwnedObject(tileObject);
+            }
+
+            stagedTiles.Clear();
+            buildRequests.Clear();
+            readTasks.Clear();
+
+            if (ownedTerrainMaterial != null)
+                DestroyOwnedObject(ownedTerrainMaterial);
+
+            if (ownedWaterMaterial != null)
+                DestroyOwnedObject(ownedWaterMaterial);
+
+            if (waterSurface != null)
+                DestroyOwnedObject(waterSurface);
+        }
+
+        private static void DestroyOwnedObject(UnityEngine.Object value)
+        {
+            if (Application.isPlaying)
+                Destroy(value);
+            else
+                DestroyImmediate(value);
+        }
+    }
+}

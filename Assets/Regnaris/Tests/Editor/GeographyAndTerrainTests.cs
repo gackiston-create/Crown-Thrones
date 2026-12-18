@@ -1,0 +1,328 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using NUnit.Framework;
+using Regnaris.Geography;
+using Regnaris.Streaming;
+using Regnaris.Terrain;
+using UnityEngine;
+
+namespace Regnaris.Tests
+{
+    public sealed class GeographyAndTerrainTests
+    {
+        [Test]
+        public void Projection_RoundTripsRepresentativeCoordinates()
+        {
+            var source = new GeoCoordinate(51.5074d, -0.1278d);
+            GeoCoordinate result = WebMercatorProjection.Unproject(
+                WebMercatorProjection.Project(source));
+
+            Assert.That(result.Latitude, Is.EqualTo(source.Latitude).Within(1e-8d));
+            Assert.That(result.Longitude, Is.EqualTo(source.Longitude).Within(1e-8d));
+        }
+
+        [Test]
+        public void Projection_ClampsLatitudeToMercatorLimit()
+        {
+            ProjectedCoordinate projected =
+                WebMercatorProjection.Project(new GeoCoordinate(90d, 0d));
+            GeoCoordinate result = WebMercatorProjection.Unproject(projected);
+
+            Assert.That(
+                result.Latitude,
+                Is.EqualTo(WebMercatorProjection.MaximumLatitude).Within(1e-8d));
+        }
+
+
+        [Test]
+        public void LocalWorldFrame_UsesNearestWrappedWorldCopy()
+        {
+            double halfWorld = WebMercatorProjection.WorldHalfWidthMetres;
+            var frame = new LocalWorldFrame(new ProjectedCoordinate(halfWorld - 1000d, 0d));
+            Vector3 local = frame.ToUnity(new ProjectedCoordinate(-halfWorld + 1000d, 0d));
+
+            Assert.That(local.x, Is.EqualTo(2000f).Within(0.1f));
+        }
+
+        [Test]
+        public void TileKey_EquatorAndPrimeMeridianUseExpectedXyz()
+        {
+            TileKey key = TileKey.FromCoordinate(new GeoCoordinate(0d, 0d), 2);
+
+            Assert.AreEqual(2, key.X);
+            Assert.AreEqual(2, key.Y);
+            Assert.AreEqual(2, key.Zoom);
+        }
+
+        [Test]
+        public void TileBounds_AdjacentTilesShareExactProjectedEdge()
+        {
+            ProjectedBounds west = WebMercatorProjection.GetTileBounds(4, 5, 7);
+            ProjectedBounds east = WebMercatorProjection.GetTileBounds(4, 6, 7);
+
+            Assert.AreEqual(west.East, east.West);
+            Assert.AreEqual(west.North, east.North);
+            Assert.AreEqual(west.South, east.South);
+        }
+
+
+        [Test]
+        public void HybridCamera_MapsZoomProgressToAvailableTileLevels()
+        {
+            var cameraObject = new GameObject("Hybrid Camera Test");
+            Camera nativeCamera = cameraObject.AddComponent<Camera>();
+            HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
+
+            try
+            {
+                hybrid.Configure(Vector3.zero, 0f, 22000000f, 1000f);
+                hybrid.ConfigureTileZoomRange(11);
+                hybrid.SetZoomForTileLevel(7);
+
+                Assert.AreEqual(7, hybrid.EstimatedTileZoom);
+                Assert.That(
+                    hybrid.CurrentHalfHeight,
+                    Is.EqualTo(22000000f / Mathf.Pow(2f, 7f)).Within(2f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
+        public void TileMesh_RasterNorthRowMapsToPositiveUnityZ()
+        {
+            float[] northToSouthSamples = { 10f, 20f, 30f, 40f };
+            Mesh mesh = HeightTileMeshBuilder.Build(
+                2,
+                northToSouthSamples,
+                100f,
+                1f,
+                Vector3.zero);
+
+            try
+            {
+                Vector3[] vertices = mesh.vertices;
+
+                Assert.AreEqual(30f, vertices[0].y, 1e-5f);
+                Assert.AreEqual(10f, vertices[2].y, 1e-5f);
+                Assert.AreEqual(0f, vertices[0].z, 1e-5f);
+                Assert.AreEqual(100f, vertices[2].z, 1e-5f);
+                Assert.Greater(mesh.normals[0].y, 0f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void TileMesh_NodataSamplesDoNotCreateNanVertices()
+        {
+            float[] samples = { float.NaN, 1f, 2f, float.NaN };
+            Mesh mesh = HeightTileMeshBuilder.Build(
+                2,
+                samples,
+                50f,
+                1f,
+                Vector3.zero);
+
+            try
+            {
+                foreach (Vector3 vertex in mesh.vertices)
+                {
+                    Assert.IsFalse(float.IsNaN(vertex.y));
+                    Assert.IsFalse(float.IsInfinity(vertex.y));
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mesh);
+            }
+        }
+
+
+        [Test]
+        public void TileMesh_NodataCellsAreLeftForWaterLayer()
+        {
+            float[] samples = { 10f, float.NaN, 30f, 40f };
+            Mesh mesh = HeightTileMeshBuilder.Build(
+                2,
+                samples,
+                100f,
+                1f,
+                Vector3.zero);
+
+            try
+            {
+                Assert.AreEqual(0, mesh.triangles.Length);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void RghtReader_DecodesHeaderAndPreservesNodata()
+        {
+            byte[] bytes = BuildRghtTile(2, 2, new[] { 10f, float.NaN, 30f, 40f });
+            bool success = HeightTileFileReader.TryDecode(
+                bytes,
+                out RuntimeHeightTileData data,
+                out string error);
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual(2, data.Width);
+            Assert.AreEqual(2, data.Height);
+            Assert.IsTrue(data.HasNoData);
+            Assert.AreEqual(10f, data.MinimumElevation, 1e-5f);
+            Assert.AreEqual(40f, data.MaximumElevation, 1e-5f);
+            Assert.IsTrue(float.IsNaN(data.Samples[1]));
+        }
+
+        [Test]
+        public void RghtReader_RejectsDamagedPayloadChecksum()
+        {
+            byte[] bytes = BuildRghtTile(2, 2, new[] { 10f, 20f, 30f, 40f });
+            bytes[HeightTileFileReader.HeaderSize] ^= 0x40;
+
+            bool success = HeightTileFileReader.TryDecode(
+                bytes,
+                out RuntimeHeightTileData data,
+                out string error);
+
+            Assert.IsFalse(success);
+            Assert.IsNull(data);
+            StringAssert.Contains("CRC32", error);
+        }
+
+        [Test]
+        public void BurstBuilder_UsesSameNorthSouthSampleOrientation()
+        {
+            byte[] bytes = BuildRghtTile(2, 2, new[] { 10f, 20f, 30f, 40f });
+            Assert.IsTrue(HeightTileFileReader.TryDecode(
+                bytes,
+                out RuntimeHeightTileData data,
+                out string error), error);
+
+            using (HeightTileMeshBuildRequest request =
+                   BurstHeightTileMeshBuilder.Schedule(
+                       data,
+                       100f,
+                       2f,
+                       Vector3.zero,
+                       1))
+            {
+                Mesh mesh = request.Complete();
+                try
+                {
+                    Vector3[] vertices = mesh.vertices;
+                    Assert.AreEqual(60f, vertices[0].y, 1e-4f);
+                    Assert.AreEqual(20f, vertices[2].y, 1e-4f);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(mesh);
+                }
+            }
+        }
+
+        private static byte[] BuildRghtTile(int width, int height, float[] samples)
+        {
+            Assert.AreEqual(width * height, samples.Length);
+
+            float minimum = float.PositiveInfinity;
+            float maximum = float.NegativeInfinity;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                if (float.IsNaN(samples[i]))
+                    continue;
+
+                minimum = Math.Min(minimum, samples[i]);
+                maximum = Math.Max(maximum, samples[i]);
+            }
+
+            using (var payloadStream = new MemoryStream())
+            using (var payloadWriter = new BinaryWriter(payloadStream))
+            {
+                for (int i = 0; i < samples.Length; i++)
+                    WriteSingleLittleEndian(payloadWriter, samples[i]);
+
+                byte[] payload = payloadStream.ToArray();
+                uint crc = ComputeCrc32(payload);
+
+                using (var stream = new MemoryStream())
+                using (var writer = new BinaryWriter(stream))
+                {
+                    writer.Write(Encoding.ASCII.GetBytes("RGHT"));
+                    WriteUInt16LittleEndian(writer, HeightTileFileReader.CurrentVersion);
+                    WriteUInt16LittleEndian(writer, 1);
+                    WriteUInt32LittleEndian(writer, (uint)width);
+                    WriteUInt32LittleEndian(writer, (uint)height);
+                    WriteSingleLittleEndian(writer, minimum);
+                    WriteSingleLittleEndian(writer, maximum);
+                    WriteSingleLittleEndian(writer, float.NaN);
+                    WriteUInt32LittleEndian(writer, crc);
+                    using (var compressed = new MemoryStream())
+                    {
+                        using (var deflater = new DeflateStream(
+                                   compressed,
+                                   CompressionMode.Compress,
+                                   true))
+                        {
+                            deflater.Write(payload, 0, payload.Length);
+                        }
+
+                        writer.Write(compressed.ToArray());
+                    }
+
+                    return stream.ToArray();
+                }
+            }
+        }
+
+        private static void WriteUInt16LittleEndian(BinaryWriter writer, ushort value)
+        {
+            writer.Write((byte)(value & 0xFF));
+            writer.Write((byte)((value >> 8) & 0xFF));
+        }
+
+        private static void WriteUInt32LittleEndian(BinaryWriter writer, uint value)
+        {
+            writer.Write((byte)(value & 0xFF));
+            writer.Write((byte)((value >> 8) & 0xFF));
+            writer.Write((byte)((value >> 16) & 0xFF));
+            writer.Write((byte)((value >> 24) & 0xFF));
+        }
+
+        private static void WriteSingleLittleEndian(BinaryWriter writer, float value)
+        {
+            byte[] bytes = BitConverter.GetBytes(value);
+            if (!BitConverter.IsLittleEndian)
+                Array.Reverse(bytes);
+
+            writer.Write(bytes);
+        }
+
+        private static uint ComputeCrc32(byte[] bytes)
+        {
+            uint crc = 0xFFFFFFFFu;
+
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                crc ^= bytes[i];
+                for (int bit = 0; bit < 8; bit++)
+                {
+                    uint mask = (uint)-(int)(crc & 1u);
+                    crc = (crc >> 1) ^ (0xEDB88320u & mask);
+                }
+            }
+
+            return ~crc;
+        }
+    }
+}

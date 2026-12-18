@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "regnaris-world-terrain",
+  "description": "Initial empty manifest. Production tiles are added only after raster validation and packaging.",
+  "coordinateReferenceSystem": "EPSG:3857",
+  "tileScheme": "XYZ",
+  "tileFormat": "RGHT",
+  "payloadCompression": "deflate",
+  "elevationUnit": "metre",
+  "verticalDatum": "UNSPECIFIED",
+  "sampleEncoding": "float32",
+  "tileResolution": 257,
+  "availableZooms": [],
+  "tiles": []
+}
