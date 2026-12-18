@@ -137,6 +137,14 @@ def main() -> int:
             if "<<<<<<< " in source or ">>>>>>> " in source:
                 errors.append(f"merge conflict marker found: {relative}")
 
+    setup_path = ROOT / "Assets/Regnaris/Editor/RegnarisProjectSetup.cs"
+    if setup_path.is_file():
+        setup_source = setup_path.read_text(encoding="utf-8")
+        if 'PlayerSettings.SetPropertyInt(' not in setup_source:
+            errors.append(
+                "cloud project setup must configure Input System through PlayerSettings API"
+            )
+
     errors.extend(validate_natural_runtime(ROOT))
 
     if errors:
