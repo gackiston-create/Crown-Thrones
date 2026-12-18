@@ -156,3 +156,5 @@ The natural-world pipeline uses the GLWD v2 main-class grid at 15 arc-seconds (a
 The downloader queries the public Figshare API for the combined-class GeoTIFF archive, verifies the archive and extracted main-class raster, and writes a source manifest. The generator converts the selected GLWD classes into natural water, wetland, and mangrove texture classes. The original source archive and raster are not included in the Android package. Only derived RGBA tiles and source provenance are packaged.
 
 The cloud downloader uses the canonical Zenodo download endpoint, resumes interrupted transfers with HTTP Range requests, and verifies the published MD5 before writing the source manifest. The large source raster is never packaged with the Android build.
+
+The current downloader selects the 100 m GeoTIFF from the Zenodo record metadata, uses the record's binary content endpoint, resumes interrupted HTTP Range transfers, and verifies the published MD5 before accepting the source.
