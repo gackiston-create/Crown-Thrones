@@ -188,7 +188,7 @@ def validate_workflow_runner_stability(root: Path = ROOT) -> list[str]:
             errors.append(f"workflow job missing: {job_name}")
             continue
 
-        next_job = workflow_text.find("\\n  ", start + len(marker))
+        next_job = workflow_text.find("\n  ", start + len(marker))
         block = workflow_text[start:] if next_job < 0 else workflow_text[start:start + next_job]
         if "timeout-minutes: 360" not in block:
             errors.append(
