@@ -23,6 +23,7 @@ class NaturalManifestValidationTests(unittest.TestCase):
     def _build_dataset(self, root: Path) -> Path:
         source = root / "worldcover.tif"
         output = root / "output"
+        source_manifest = root / "worldcover-source-manifest.json"
         with rasterio.open(
             source,
             "w",
@@ -44,14 +45,19 @@ class NaturalManifestValidationTests(unittest.TestCase):
                 1,
             )
 
+        source_manifest.write_text(
+            json.dumps({"tiles": [{"path": source.name}]}),
+            encoding="utf-8",
+        )
+
         from types import SimpleNamespace
         args = SimpleNamespace(
-            worldcover=[str(source)],
+            worldcover=[str(source_manifest)],
             naturalness=[],
             bare_ground_mask=[],
             forest_management=[],
             hydrography=[],
-                wetlands=[],
+            wetlands=[],
             snow_mask=[],
             rivers=[],
             river_min_zoom=4,
@@ -77,6 +83,15 @@ class NaturalManifestValidationTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             errors = validate(manifest_path)
             self.assertTrue(any("policy" in error for error in errors))
+
+    def test_source_manifest_checksum_mismatch_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            manifest_path = self._build_dataset(Path(temporary))
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["sourceManifests"]["worldcover"][0]["sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            errors = validate(manifest_path)
+            self.assertTrue(any("source manifest SHA-256 mismatch" in error for error in errors))
 
     def test_checksum_mismatch_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
