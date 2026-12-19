@@ -46,7 +46,7 @@ jobs:
       - name: Install geospatial pipeline
         working-directory: project
         run: python -m pip install -r Tools/geodata/requirements.txt
-      - name: Download higher-detail NOAA ETOPO 30-arc-second subset for Europe, Mediterranean and Caucasus
+      - name: Download higher-detail NOAA ETOPO 15-arc-second subset for Europe, Mediterranean and Caucasus
         working-directory: project
         run: |
           python Tools/geodata/download_etopo_region.py \
@@ -61,7 +61,7 @@ jobs:
             --dataset-id regnaris-etopo2022-regional-preview \
             --dataset-type DTM \
             --vertical-datum EGM2008 \
-            --source-attribution "NOAA NCEI ETOPO 2022 30 Arc-Second Global Relief Model" \
+            --source-attribution "NOAA NCEI ETOPO 2022 15 Arc-Second Global Relief Model" \
             --source-license "CC0 1.0 Universal" \
             --source-doi "10.25921/fd45-gt74" \
             --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
