@@ -134,25 +134,13 @@ namespace Regnaris.Editor
                 throw new InvalidDataException(
                     "Blender FBX contains no Unity mesh: " + assetPath);
 
-            // Blender stores its native scene Z-up. FBX import preserves the
-            // source vertex basis in the mesh data, so bake the axis swap here:
-            // Blender (east, north, elevation) -> Unity (east, elevation, north).
-            // Reverse winding because swapping Y/Z changes handedness.
+            // The Blender FBX exporter already converts native Z-up geometry
+            // into Unity's Y-up basis (axis_up=Y, axis_forward=-Z). Applying a
+            // second Y/Z swap here would turn northing into vertical height and
+            // push elevation sideways, leaving the center tile invisible under
+            // the water plane. Preserve the imported basis and original winding.
             Mesh mesh = UnityEngine.Object.Instantiate(filter.sharedMesh);
             mesh.name = filter.sharedMesh.name + " (REGNARIS Unity axes)";
-            Vector3[] vertices = mesh.vertices;
-            for (int i = 0; i < vertices.Length; i++)
-                vertices[i] = new Vector3(vertices[i].x, vertices[i].z, vertices[i].y);
-            mesh.vertices = vertices;
-
-            int[] triangles = mesh.triangles;
-            for (int i = 0; i < triangles.Length; i += 3)
-            {
-                int swap = triangles[i + 1];
-                triangles[i + 1] = triangles[i + 2];
-                triangles[i + 2] = swap;
-            }
-            mesh.triangles = triangles;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
 
