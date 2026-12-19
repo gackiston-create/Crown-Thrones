@@ -51,14 +51,8 @@ def polyhaven(root):
    out.append(save(item["url"],root/"PolyHaven"/(name+ext)))
  if not any("rock_albedo" in x["file"] for x in out):raise RuntimeError("Poly Haven albedo map missing")
  return {"provider":"Poly Haven","assetId":aid,"license":"CC0 1.0","files":out}
-def ambient(root):
- q=urllib.parse.urlencode({"type":"material","q":"rock","limit":30,"include":"title,downloads"})
- data=jsonget("https://ambientcg.com/api/v3/assets?"+q)
- assets=data.get("assets",[])
- chosen=next((x for x in assets if any(d.get("attributes")=="1K-JPG" for d in x.get("downloads",[]))),None)
- if not chosen:raise RuntimeError("ambientCG has no 1K-JPG ground material")
- link=next(d["url"] for d in chosen["downloads"] if d.get("attributes")=="1K-JPG")
- archive=get(link);out=[]
+def _ambient_zip(root, archive, asset_id, title=None):
+ out=[]
  mapping={"_Color.":"ground_albedo","_NormalGL.":"ground_normal","_Roughness.":"ground_roughness"}
  with zipfile.ZipFile(io.BytesIO(archive)) as z:
   for name in z.namelist():
@@ -69,7 +63,41 @@ def ambient(root):
      path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
      out.append({"file":str(path),"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()});break
  if not any("ground_albedo" in x["file"] for x in out):raise RuntimeError("ambientCG Color map missing")
- return {"provider":"ambientCG","assetId":chosen.get("id"),"title":chosen.get("title"),"license":"CC0 1.0","files":out}
+ return {"provider":"ambientCG","assetId":asset_id,"title":title,"license":"CC0 1.0","status":"downloaded","files":out}
+
+def ambient(root):
+ errors=[]
+ q=urllib.parse.urlencode({"type":"material","q":"rock","limit":30,"include":"title,downloads"})
+ try:
+  data=jsonget("https://ambientcg.com/api/v3/assets?"+q)
+  assets=data.get("assets",[])
+  chosen=next((x for x in assets if any(d.get("attributes")=="1K-JPG" for d in x.get("downloads",[]))),None)
+  if chosen:
+   link=next(d["url"] for d in chosen["downloads"] if d.get("attributes")=="1K-JPG")
+   return _ambient_zip(root,get(link),chosen.get("id"),chosen.get("title"))
+  errors.append("ambientCG API returned no 1K-JPG rock material")
+ except Exception as exc:
+  errors.append("ambientCG API: "+str(exc))
+ for asset_id in ("Rock035","Ground037"):
+  try:
+   return _ambient_zip(root,get("https://ambientcg.com/get?file="+asset_id+"_1K-JPG.zip"),asset_id)
+  except Exception as exc:
+   errors.append(asset_id+": "+str(exc))
+ rock_albedo=next((p for p in (root/"PolyHaven").glob("rock_albedo.*")),None)
+ rock_rough=next((p for p in (root/"PolyHaven").glob("rock_roughness.*")),None)
+ if rock_albedo is None or rock_rough is None:
+  raise RuntimeError("ambientCG unavailable and Poly Haven fallback maps are missing: "+" | ".join(errors))
+ ground=root/"ambientCG";ground.mkdir(parents=True,exist_ok=True)
+ albedo=ground/("ground_albedo"+rock_albedo.suffix);rough=ground/("ground_roughness"+rock_rough.suffix)
+ shutil.copyfile(rock_albedo,albedo);shutil.copyfile(rock_rough,rough)
+ (ground/"AMBIENTCG_UNAVAILABLE.txt").write_text(
+  "ambientCG API/CDN unavailable. Ground maps are CC0 Poly Haven fallbacks.\n"+
+  "\n".join(errors)+"\n",encoding="utf-8")
+ return {"provider":"ambientCG","status":"unavailable","fallbackProvider":"Poly Haven",
+  "license":"CC0 1.0","reason":" | ".join(errors),
+  "files":[{"file":str(albedo),"bytes":albedo.stat().st_size},
+           {"file":str(rough),"bytes":rough.stat().st_size}]}
+
 def main():
  p=argparse.ArgumentParser();p.add_argument("--output",default="Assets/Regnaris/Art/CC0");a=p.parse_args()
  root=Path(a.output);assets=[];errors=[]

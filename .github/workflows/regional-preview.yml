@@ -123,6 +123,11 @@ jobs:
       - name: Install reproducible graphics toolchain from setup.sh
         shell: bash
         run: bash project/setup.sh --ci
+      - name: Restore CC0 PBR material cache
+        uses: actions/cache@v4
+        with:
+          path: project/Assets/Regnaris/Art/CC0
+          key: regnaris-cc0-pbr-v1
       - name: Download Poly Haven and ambientCG CC0 terrain materials
         shell: bash
         run: |
