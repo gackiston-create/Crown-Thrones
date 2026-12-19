@@ -43,7 +43,8 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
 -            camera.farClipPlane = 5000000f;
              HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
 +            hybrid.TerrainReliefCeiling = 9000f * PreviewVerticalExaggeration * 2f;
-             hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
+ -           hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
++            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.30f);
  
              var lightObject = new GameObject("REGNARIS Preview Key Light");
 @@ -162,10 +169,13 @@
@@ -819,10 +820,3 @@ diff --git a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader b/Assets/Regnar
 -                half depthBlend = saturate(0.52h + ripple * 0.18h);
 +                half depthBlend = saturate(0.52h + ripple * 0.045h);
                  half3 color = lerp(_DeepColor.rgb, _ShallowColor.rgb, depthBlend);
-
-diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/Editor/RegionalPreviewRender.cs
---- a/Assets/Regnaris/Editor/RegionalPreviewRender.cs
-+++ b/Assets/Regnaris/Editor/RegionalPreviewRender.cs
-@@ -132,7 +132,7 @@
--            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
-+            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.30f);
