@@ -65,7 +65,7 @@ jobs:
             --source-license "CC0 1.0 Universal" \
             --source-doi "10.25921/fd45-gt74" \
             --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
-            --zoom-min 0 --zoom-max 6 --resolution 513 \
+            --zoom-min 0 --zoom-max 6 --resolution 1025 \
             --threads 4 --max-tiles 500
       - name: Verify every generated RGHT tile
         working-directory: project
