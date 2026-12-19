@@ -20,8 +20,8 @@ from download_etopo_region import (  # noqa: E402
 
 class EtopoRegionalSourceTests(unittest.TestCase):
     def test_region_downloader_uses_30_arc_second_product(self) -> None:
-        self.assertIn("_30s.nc", DATASET_URL)
-        self.assertIn("30 Arc-Second", DATASET_NAME)
+        self.assertIn("_15s.nc", DATASET_URL)
+        self.assertIn("15 Arc-Second", DATASET_NAME)
         self.assertEqual(RESOLUTION_ARC_SECONDS, 30)
         self.assertIn(DATASET_NAME, ATTRIBUTION)
 
