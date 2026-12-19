@@ -10,7 +10,7 @@ if [[ "$MODE" != "--check" ]]; then
   if [[ "$(id -u)" -eq 0 ]]; then SUDO=; else SUDO=sudo; fi
   command -v apt-get >/dev/null 2>&1 || { echo "Debian/Ubuntu only" >&2; exit 3; }
   $SUDO apt-get update -qq
-  $SUDO apt-get install -y --no-install-recommends blender ffmpeg imagemagick python3-numpy libopengl0 libgl1
+  $SUDO apt-get install -y --no-install-recommends blender ffmpeg imagemagick python3-numpy libopengl0 libgl1 libegl1 libegl-mesa0
   python -m pip install --upgrade pip
   python -m pip install numpy pillow opencv-python-headless scikit-image trimesh pymeshlab imageio
   python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
