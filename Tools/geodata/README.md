@@ -179,6 +179,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --glwd BuildData/GLWD/glwd-source-manifest.json \
   --rivers BuildData/HydroRIVERS/HydroRIVERS_v10.gdb \
   --river-min-zoom 4 \
+  --worldcover-min-zoom 2 \
   --output BuildData/NaturalLandCover \
   --dataset-id regnaris-natural-world-v1 \
   --zoom-min 4 --zoom-max 6 --resolution 257 --max-tiles 6000
@@ -205,7 +206,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
 ```
 
-Remote mode stores the public COG URLs, object sizes, and S3 ETags in the manifest. The generator builds lazy GDAL VRT mosaics and reads the COGs through HTTP range requests. It does not download the full WorldCover collection. Each derived tile is still written locally and receives its own SHA-256 checksum.
+Remote mode stores the public COG URLs, object sizes, and S3 ETags in the manifest. The generator builds lazy GDAL VRT mosaics and reads the COGs through HTTP range requests. It does not download the full WorldCover collection. Each derived tile is still written locally and receives its own SHA-256 checksum. To keep the global overview tiles within hosted-runner memory limits, zoom levels 0 and 1 use the verified GLWD water/wetland layer without reading the full 2,651-tile WorldCover mosaic; WorldCover detail starts at zoom 2. This changes only the source detail available at those two overview levels, not the terrain elevation dataset.
 
 ## GLWD v2 natural water and wetland layer
 
