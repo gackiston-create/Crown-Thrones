@@ -248,3 +248,10 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
+
+### Blender tool evaluation: completed, not counted as a terrain-quality lap
+- Added a dedicated headless Blender CI workflow and a reproducible geometry smoke test.
+- Successful run: [REGNARIS Blender Geometry Smoke Test](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50519877151).
+- Verified Blender 4.0.2 generated a displaced subdivided mesh with 16,641 vertices, non-zero elevation range (0.158495), saved a native .blend file, reopened it, and passed structural/finite-value assertions. The resulting artifact was uploaded successfully.
+- Decision: keep Blender as an independently tested asset-authoring/procedural-geometry tool, but do not install it in every Unity render job. The current production preview pipeline already creates runtime terrain meshes from verified NOAA RGHT tiles; adding a second Blender-generated terrain representation without a defined Unity import/use path would duplicate geometry and complicate provenance. Its dedicated CI test remains available for future Blender-authored assets.
+- The Blender evaluation is closed. No Package A/B/C lap is counted because this was a tool-capability test, not a verified improvement to the rendered game.
