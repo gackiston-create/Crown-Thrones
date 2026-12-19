@@ -838,41 +838,6 @@ new file mode 100644
 +
 +if __name__ == "__main__":
 +    sys.exit(main(sys.argv[1:]))
-diff --git a/docs/AUDIT_REPORT_FA.md b/docs/AUDIT_REPORT_FA.md
-new file mode 100644
---- /dev/null	1970-01-01 00:00:00.000000000 +0000
-+++ b/docs/AUDIT_REPORT_FA.md	2026-12-19 12:37:26.957842638 +0000
-@@ -0,0 +1,29 @@
-+# گزارش ممیزی رندر زمین REGNARIS (۱۹ دسامبر ۲۰۲۶)
-+
-+## وضعیت راستی‌آزمایی
-+این تغییرات **در محیط بدون Unity و بدون اینترنت** نوشته شدند. کد C# کامپایل نشده، رندر Unity اجرا نشده و APK ساخته نشده است. فقط بخش‌های Python (اعتبارسنج تصویر و تست‌ها) واقعاً اجرا و تست شده‌اند. هیچ‌یک از اصلاحات رندر تا زمان اجرای Workflow `regional-preview` و بررسی چشمی سه تصویر تأییدشده تلقی نمی‌شود.
-+
-+## ریشه‌های خرابی رندر (به ترتیب اثر)
-+
-+1. **دقت Depth Buffer (علت نوارها و لکه‌ها).** `near = distance × 5e-6` در فاصله‌ی ۷۳۱ کیلومتری یعنی Near ≈ ۳٫۷ متر و Far ≈ ۱۵۴۵ کیلومتر. در Depth ۲۴بیتی کوچک‌ترین گام قابل تفکیک ≈ **۸٫۷ کیلومتر** می‌شود، بزرگ‌تر از کل ناهمواری (≤ ۴٫۸ کیلومتر) و بزرگ‌تر از فاصله‌ی نمونه‌ها (≈ ۲٫۴ کیلومتر). نتیجه: Z-fighting بین مثلث‌های همسایه و با صفحه‌ی آب، به شکل نوارهای افقی. Near جدید ۲٪ فاصله است (گام Depth ≈ ۲٫۲ متر).
-+2. **ناهمواری عملاً صفر در سایه‌زنی.** ارتفاع بدون اغراق و بدون تصحیح Mercator روی کاشی ۶۲۶ کیلومتری، نرمال‌ها را تقریباً عمودی می‌کند و نور یکنواخت می‌شود. Web Mercator فاصله‌ی افقی را در ۴۶٫۵° شمالی ۱٫۴۵ برابر می‌کند ولی ارتفاع بر حسب متر واقعی بود، پس ناهمواری مسطح‌تر از واقعیت بود. اکنون ارتفاع در Job با `cosh(northing/R)` تصحیح می‌شود و پیش‌نمایش اغراق ۶× دارد (در `preview-report.txt` ثبت می‌شود).
-+3. **Aliasing نویز Shader (علت نقطه‌های پراکنده).** طول موج نویز ۸۳۳ و ۳۰۹ متر است ولی هر پیکسل ≈ ۷۲۴ متر را می‌پوشاند. اکنون هر Octave با `fwidth` وقتی به زیر ۲ پیکسل می‌رسد محو می‌شود.
-+4. **اعتبارسنجی بی‌معنی.** فقط پیکسل‌های غیرپس‌زمینه شمرده می‌شد. اکنون `Tools/ci/validate_render_image.py` پوشش، کنتراست، لکه‌ای بودن (speckle)، نوارهای افقی و انسجام ساختار را می‌سنجد و در Workflow اجرا می‌شود. روی تصاویر مصنوعی خوب/بد با ۶ تست کالیبره شده است.
-+
-+## مشکلات دیگر که اصلاح شدند
-+- `Camera.aspect` پس از ماتریس سفارشی با چرخش صفحه به‌روز نمی‌شد (کشیدگی احتمالی نقشه در اندروید). اکنون از اندازه‌ی پیکسلی هدف رندر استفاده می‌شود.
-+- Shaderهای Shadow (فاصله‌ی سایه ۲۰ تا ۹۰ متر در دنیایی با صدها کیلومتر) حذف شدند: کمتر شدن Variantها و حجم، و حذف Shadow Map بی‌مصرف. تنظیمات URP موبایل (بدون Shadow/HDR، MSAA ۴×) در `ConfigureUrpForMobile` اعمال می‌شود.
-+- اسکریپت پیش‌نمایش اکنون از همان مسیر تولیدی (Burst + تصحیح Mercator) استفاده می‌کند، نه یک Builder جداگانه.
-+
-+## فایل‌های تغییرکرده
-+`HybridProjectionCamera.cs`، `BurstHeightTileMeshBuilder.cs`، `TerrainTileMeshFactory.cs`، `TerrainTileStreamingController.cs` (سقف ناهمواری برای Near)، `WorldTerrain.shader`، `RegnarisProjectSetup.cs`، `RegionalPreviewRender.cs`، `GeographyAndTerrainTests.cs` (+۳ تست)، `regional-preview.yml`، `requirements.txt`، `Tools/ci/validate_render_image.py` و تست آن.
-+
-+## آنچه بررسی نشد یا باقی مانده
-+- `TerrainTileStreamingController` (۱۲۴۹ خط)، کنترل لمسی، `NaturalLandCoverTileLoader` و عملکرد LOD/Streaming/حافظه فقط سرسری مرور شدند؛ ممیزی عمیق آن‌ها انجام نشده است. LOD واقعی (مثلاً کاهش رزولوشن کاشی‌های دور) پیاده‌سازی نشده.
-+- مرز کاشی‌ها: نرمال‌های مشترک در Streamer هست ولی شکاف بین سطوح مختلف زوم (Skirt/Stitching) بررسی نشده.
-+- رنگ ارتفاعی (`_HeightScale`) هنوز بر پایه‌ی ارتفاع اغراق‌شده است و باید با مقدار `verticalScale` تنظیم شود.
-+- ساخت APK: فقط Development APK با IL2CPP/ARM64 تعریف شده؛ Release با امضا (Keystore از GitHub Secrets) و تست روی گوشی واقعی وجود ندارد. پروژه آماده‌ی انتشار نیست.
-+- رندر GitHub Actions با llvmpipe است؛ معیار نهایی باید روی GPU واقعی (Mali/Adreno) سنجیده شود.
-+
-+## گام بعدی
-+۱) Commit و اجرای Workflow `regional-preview` و بررسی چشمی سه تصویر و `render-quality.json`. ۲) اگر کامپایل خطا داد، متن خطا را بفرستید تا اصلاح شود. ۳) سپس Development APK و تست روی دستگاه.
-
 diff --git a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader b/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
 --- a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
 +++ b/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
