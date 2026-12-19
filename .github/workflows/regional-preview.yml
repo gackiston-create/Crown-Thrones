@@ -133,6 +133,21 @@ jobs:
           test -s project/BuildData/Previews/Caucasus_perspective.png
           file project/BuildData/Previews/*.png
           ls -lh project/BuildData/Previews
+      - name: Set up Python for image validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install image validation dependencies
+        run: python -m pip install numpy pillow
+      - name: Validate terrain render quality
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/validate_render_image.py \
+            project/BuildData/Previews/Alps_Central_Europe_perspective.png \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png \
+            project/BuildData/Previews/Caucasus_perspective.png \
+            --json project/BuildData/Previews/render-quality.json
       - name: Upload Unity perspective renders
         uses: actions/upload-artifact@v4
         with:
