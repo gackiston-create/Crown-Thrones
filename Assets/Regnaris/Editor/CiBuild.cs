@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using Regnaris.Bootstrap;
+using Regnaris.Streaming;
+using Regnaris.Terrain;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
