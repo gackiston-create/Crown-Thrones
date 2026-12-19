@@ -46,7 +46,7 @@ displace.strength = 0.22
 displace.mid_level = 0.5
 bpy.ops.object.modifier_apply(modifier=displace.name)
 
-# Exercise Blender's bundled OpenImageDenoise path with a real headless PNG render.
+# Produce a deterministic headless PNG; the external Intel OIDN CLI denoises it in the next CI step.
 from mathutils import Vector
 scene = bpy.context.scene
 material = bpy.data.materials.new("REGNARIS_OIDN_SmokeMaterial")
@@ -67,10 +67,7 @@ light_data.energy = 350
 light_data.shape = "DISK"
 light_data.size = 2.0
 light.rotation_euler = (Vector((0, 0, 0)) - light.location).to_track_quat("-Z", "Y").to_euler()
-scene.render.engine = "CYCLES"
-scene.cycles.device = "CPU"
-scene.cycles.samples = 8
-scene.cycles.use_denoising = False
+scene.render.engine = "BLENDER_EEVEE_NEXT"
 scene.render.resolution_x = 256
 scene.render.resolution_y = 256
 scene.render.resolution_percentage = 100
