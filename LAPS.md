@@ -163,4 +163,16 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Downloaded and inspected the ZIP, report and quality JSON. All three PNGs open correctly and pass the validator; the report identifies the expected 30-arc-second ETOPO source and 3x preview relief.
 
 
+
+
+### Package A, Lap 006: lower the perspective camera pitch to expose actual terrain depth
+- Change: reduced the perspective camera pitch from 42° to 32°. This moves the preview away from a near-top-down shaded-relief presentation and exposes more side-facing terrain slopes and a visible horizon.
+- Workflow: [Run #100](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507821462), both terrain generation and Unity rendering succeeded.
+- Artifact: [REGNARIS-Unity-Perspective-Previews](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507821462/artifacts/17317878311).
+- Inspection: all three 1600x900 images passed validation. Alps and Aegean previews now show a clear horizon and more convincing 3D perspective; the Aegean terrain/islands read as raised landforms rather than a flat relief plate. The lower pitch leaves some sky/background in frame and reduces image coverage to approximately 0.87, which is an intentional composition trade-off to show depth. The material still is not photorealistic and coastlines remain coarse.
+
+### Package C, Round 006: verify lower-pitch render and artifact integrity
+- Run #100 completed terrain generation, RGHT verification, Unity rendering, all image checks and artifact upload.
+- Downloaded artifact [17317878311](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507821462/artifacts/17317878311); verified all three PNGs and the report/quality JSON. All images are 1600x900 and open correctly. Coverage is 0.872 / 0.874 / 0.870; the lower coverage is the expected horizon/sky composition rather than a failed render.
+
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
