@@ -6,7 +6,8 @@
     "Unity.Collections",
     "Unity.Mathematics",
     "Unity.InputSystem",
-    "UnityEngine.UnityWebRequestModule"
+    "UnityEngine.UnityWebRequestModule",
+    "UnityEngine.ImageConversionModule"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
