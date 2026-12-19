@@ -20,6 +20,7 @@ namespace Regnaris.Editor
         private const int PreviewZoom = 6;
         private const int ImageWidth = 1600;
         private const int ImageHeight = 900;
+        private const float PreviewVerticalExaggeration = 3f;
 
         private static readonly (string Name, double Latitude, double Longitude)[] Regions =
         {
@@ -81,6 +82,7 @@ namespace Regnaris.Editor
             // assets under Assets/. Force synchronous import before loading meshes.
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Directory.CreateDirectory(outputRoot);
             int completed = 0;
             foreach (var region in Regions)
@@ -137,6 +139,43 @@ namespace Regnaris.Editor
             return mesh;
         }
 
+
+        private static Mesh LoadBlenderTerrainMesh(string regionName, float expectedTileSize)
+        {
+            string assetPath =
+                "Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_" +
+                regionName + ".fbx";
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (model == null)
+                throw new FileNotFoundException(
+                    "Blender-generated Unity terrain FBX was not imported: " + assetPath);
+
+            MeshFilter filter = model.GetComponentInChildren<MeshFilter>(true);
+            if (filter == null || filter.sharedMesh == null)
+                throw new InvalidDataException(
+                    "Blender FBX contains no Unity mesh: " + assetPath);
+
+            Mesh mesh = filter.sharedMesh;
+            Bounds bounds = mesh.bounds;
+            float tolerance = expectedTileSize * 0.02f;
+            if (Mathf.Abs(bounds.size.x - expectedTileSize) > tolerance ||
+                Mathf.Abs(bounds.size.z - expectedTileSize) > tolerance)
+                throw new InvalidDataException(
+                    "Blender FBX footprint does not match the RGHT tile: " +
+                    assetPath + " bounds=" + bounds.size +
+                    " expected=" + expectedTileSize);
+
+            if (bounds.size.y < 0.01f || mesh.vertexCount < 10000)
+                throw new InvalidDataException(
+                    "Blender FBX is flat or under-resolved: " + assetPath);
+
+            Debug.Log(
+                "REGNARIS Blender FBX loaded " + regionName +
+                ": vertices=" + mesh.vertexCount +
+                ", bounds=" + bounds.size);
+            return mesh;
+        }
+
         private static void RenderRegion(
             string name,
             double latitude,
@@ -152,7 +191,8 @@ namespace Regnaris.Editor
             TileKey center = TileKey.FromCoordinate(coordinate, PreviewZoom);
             ProjectedBounds centerBounds = center.GetProjectedBounds();
             float tileSize = (float)centerBounds.Width;
-            var focus = new Vector3(0f, 450f, 0f);
+            var focus = new Vector3(0f, 0f, 0f);
+            var previewFrame = new LocalWorldFrame(projectedCenter);
 
             var root = new GameObject("REGNARIS Preview " + name);
             var cameraObject = new GameObject("REGNARIS Preview Camera");
@@ -162,10 +202,9 @@ namespace Regnaris.Editor
             camera.backgroundColor = new Color(0.055f, 0.075f, 0.105f, 1f);
             camera.fieldOfView = 48f;
             camera.aspect = (float)ImageWidth / ImageHeight;
-            camera.nearClipPlane = 0.5f;
-            camera.farClipPlane = 5000000f;
             HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
-            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
+            hybrid.TerrainReliefCeiling = 9000f * PreviewVerticalExaggeration * 2f;
+            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.30f);
 
             var lightObject = new GameObject("REGNARIS Preview Key Light");
             Light keyLight = lightObject.AddComponent<Light>();
@@ -204,16 +243,16 @@ namespace Regnaris.Editor
                         Mesh mesh;
                         if (key.X == center.X && key.Y == center.Y)
                         {
-                            // The center tile is the actual Blender-authored mesh
-                            // generated from this exact RGHT tile by the CI bridge.
+                            // The center tile is exported by Blender from this exact
+                            // verified RGHT tile and imported as a native Unity FBX mesh.
                             mesh = LoadBlenderTerrainMesh(name, (float)bounds.Width);
                         }
                         else
                         {
                             string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
                             RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
-                            mesh = HeightTileMeshBuilder.Build(
-                                data, (float)bounds.Width, 1f, Vector3.zero);
+                            mesh = TerrainTileMeshFactory.Build(
+                                data, key, previewFrame, PreviewVerticalExaggeration, true);
                             ownedMeshes.Add(mesh);
                         }
                         var tileObject = new GameObject("Terrain " + key);
@@ -244,7 +283,7 @@ namespace Regnaris.Editor
 
                 var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
                 {
-                    antiAliasing = 2,
+                    antiAliasing = 4,
                     name = "REGNARIS " + name + " Render"
                 };
                 target.Create();
@@ -295,6 +334,8 @@ namespace Regnaris.Editor
                     "REGNARIS preview diagnostics " + name +
                     ": meshes=" + meshObjects.Count +
                     ", visiblePixels=" + visiblePixelCount +
+                    ", near=" + camera.nearClipPlane +
+                    ", far=" + camera.farClipPlane +
                     ", cameraPosition=" + camera.transform.position +
                     ", focus=" + focus);
 
