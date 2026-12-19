@@ -219,6 +219,7 @@ jobs:
             --climate BuildData/Climate/koppen-geiger-source-manifest.json \
             --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
             --river-min-zoom 4 \
+            # WorldCover COGs are spatially subset per tile from zoom 4 onward. \
             --worldcover-min-zoom 4 \
             --output BuildData/NaturalLandCover \
             --dataset-id regnaris-natural-world-v1 \
