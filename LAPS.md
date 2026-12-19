@@ -6,8 +6,8 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ## Counters
 
 - Package A (photorealistic graphics + true 3D geometry): **4 / 100**
-- Package B (bug-fixing): **2 / ~10**
-- Package C (render generation and delivery reliability): **2 / ~10**
+- Package B (bug-fixing): **3 / ~10**
+- Package C (render generation and delivery reliability): **3 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -113,6 +113,22 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Run [#92](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506355581) failed at patch application because Package A Lap 004/its follow-on material edit inserted new shader code inside a hunk that the CI patch still attempted to replace.
 - Run [#93](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506428772) confirmed the same conflict. Neither run reached Unity or produced a render; neither counts as a completed A lap.
 - Recovery: moved the filtered-detail shader changes from the CI-only patch into the actual runtime `WorldTerrain.shader`, and removed that shader's diff block from `patches/regnaris-fixes.patch`. This makes the runtime game and preview use the same shader and prevents the patch from rewriting already-edited shader code. Run #94 is the end-to-end verification of this repair and the mineral/soil color response change; B Round 003 is not counted until that run passes.
+
+
+
+### Material experiment after Lap 004: mineral/soil color response (not counted)
+- Commit [f7592ce](https://github.com/gackiston-create/Crown-Thrones/commit/f7592ceede953070318792eb90739d602a7b5b6fc7abd8d1d65766e4b6aad8cb) added continuous world-space mineral/soil tint variation and a slight slope darkening response.
+- Run [#94](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506433409) successfully rendered the change. Pixel differences versus Run #91 are substantial (MAE: Alps 6.018, Greece 2.733, Caucasus 5.386).
+- Visual inspection shows the color breakup is too mottled/blocky on broad low-relief areas and does not yet read as convincing natural material. The render passes structural checks, but the visual result is not accepted as an improvement. This experiment is explicitly **not counted** toward Package A; it becomes a material artifact to correct in a later iteration.
+
+### Package B, Round 003: remove conflicting shader patch hunk
+- Root cause: shader edits were being made in the real runtime source while the CI patch independently rewrote the same shader section. This made patch application fragile and caused Runs #92 and #93 to fail before rendering.
+- Fix: moved the CI-required filtered-detail shader behavior into the actual runtime `WorldTerrain.shader` and removed the duplicate shader diff from `patches/regnaris-fixes.patch`. The game and preview now share the same shader implementation instead of depending on a second, overlapping copy.
+- Verification: [Run #94](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506433409) applied the remaining patch successfully, generated and verified terrain, completed all three Unity renders, passed all image checks, and uploaded the render artifact.
+
+### Package C, Round 003: verify output after shader-patch restructuring
+- [Run #94](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506433409) completed successfully. Downloaded artifact [17317277712](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506433409/artifacts/17317277712) (5,348,054 bytes) and verified the ZIP contains three valid 1600x900 PNGs, `preview-report.txt`, and `render-quality.json`.
+- All three images opened and passed the render validator. The report identifies 30-arc-second ETOPO, 1025x1025 RGHT tiles, Burst/Mercator mesh generation, and the actual graphics device. This verifies delivery after the shader and patch restructuring.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
