@@ -480,6 +480,8 @@ class RiverRasterizer:
                 dst_nodata=0,
                 resampling=Resampling.max,
                 init_dest_nodata=True,
+                warp_mem_limit=64,
+                num_threads=1,
             )
             output |= warped
 
@@ -583,7 +585,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             GDAL_HTTP_MULTIRANGE="YES",
             GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
             CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.TIF",
-            GDAL_CACHEMAX=512,
+            GDAL_CACHEMAX=128,
         ):
             vrt_paths = {
                 name: build_mosaic_vrt(paths, vrt_directory / f"{name}.vrt")
@@ -756,9 +758,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
                 for y in range(y0, y1 + 1):
                     for x in range(x0, x1 + 1):
                         processed_tiles += 1
-                        if processed_tiles % 100 == 0:
+                        if processed_tiles == 1 or processed_tiles % 10 == 0:
                             print(
-                                f"Processed {processed_tiles}/{tile_count} candidate tiles; "
+                                f"Starting tile {processed_tiles}/{tile_count} "
+                                f"(z={zoom}, x={x}, y={y}); "
                                 f"wrote {len(records)} natural tiles",
                                 flush=True,
                             )
@@ -788,6 +791,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                         if resampling is None else resampling
                                     ),
                                     init_dest_nodata=True,
+                                    warp_mem_limit=64,
+                                    num_threads=1,
                                 )
                                 valid = (
                                     np.isfinite(tile)
