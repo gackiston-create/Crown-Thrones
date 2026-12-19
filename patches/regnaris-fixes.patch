@@ -73,19 +73,7 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
              hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
  
              var lightObject = new GameObject("REGNARIS Preview Key Light");
-@@ -137,3 +144,10 @@
-             var meshObjects = new List<GameObject>();
-             var ownedMeshes = new List<Mesh>();
-+            Material previewWaterMaterial = waterMaterial != null ? new Material(waterMaterial) : null;
-+            if (previewWaterMaterial != null)
-+            {
-+                if (previewWaterMaterial.HasProperty("_WaveScale")) previewWaterMaterial.SetFloat("_WaveScale", 0.000012f);
-+                if (previewWaterMaterial.HasProperty("_WaveSpeed")) previewWaterMaterial.SetFloat("_WaveSpeed", 0f);
-+                if (previewWaterMaterial.HasProperty("_Opacity")) previewWaterMaterial.SetFloat("_Opacity", 0.96f);
-+            }
-             try
-
-@@ -162,10 +176,13 @@
+@@ -162,10 +169,13 @@
                              0f,
                              (float)(bounds.South - projectedCenter.Northing));
  
@@ -101,14 +89,7 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
                          tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
                          tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
                          meshObjects.Add(tileObject);
-@@ -188,3 +209,3 @@
-                     water.transform.localScale = new Vector3(
-                         tileSize * 0.31f, 1f, tileSize * 0.31f);
--                    water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
-+                    water.GetComponent<MeshRenderer>().sharedMaterial = previewWaterMaterial;
-                     Collider collider = water.GetComponent<Collider>();
-
-@@ -192,7 +213,7 @@
+@@ -192,7 +202,7 @@
  
                  var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
                  {
@@ -117,8 +98,7 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
                      name = "REGNARIS " + name + " Render"
                  };
                  target.Create();
-
-@@ -243,6 +266,8 @@
+@@ -243,6 +253,8 @@
                      "REGNARIS preview diagnostics " + name +
                      ": meshes=" + meshObjects.Count +
                      ", visiblePixels=" + visiblePixelCount +
@@ -126,13 +106,6 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
 +                    ", far=" + camera.farClipPlane +
                      ", cameraPosition=" + camera.transform.position +
                      ", focus=" + focus);
-
-@@ -258,3 +282,4 @@
-             finally
-             {
-+                if (previewWaterMaterial != null) UnityEngine.Object.DestroyImmediate(previewWaterMaterial);
-                 foreach (Mesh mesh in ownedMeshes)
-                     if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
  
 diff --git a/Assets/Regnaris/Editor/RegnarisProjectSetup.cs b/Assets/Regnaris/Editor/RegnarisProjectSetup.cs
 --- a/Assets/Regnaris/Editor/RegnarisProjectSetup.cs	2026-12-19 12:14:15.000000000 +0000
