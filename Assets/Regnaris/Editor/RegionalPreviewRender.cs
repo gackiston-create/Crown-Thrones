@@ -30,7 +30,15 @@ namespace Regnaris.Editor
 
         public static void Render()
         {
+            // The terrain shader is authored for URP. A fresh CI checkout does
+            // not have a pipeline asset assigned until project setup runs;
+            // without this, Unity falls back to the Built-in renderer and the
+            // URP-only terrain shader produces no visible pixels.
+            RegnarisProjectSetup.ConfigureUrpForMobile();
             CiBuild.GenerateStartupScene();
+
+            if (GraphicsSettings.currentRenderPipeline == null)
+                throw new InvalidOperationException("URP was not activated; refusing to render with the Built-in pipeline.");
 
             // GameCI runs the Editor inside its build container and does not
             // consistently forward arbitrary workflow environment variables.
