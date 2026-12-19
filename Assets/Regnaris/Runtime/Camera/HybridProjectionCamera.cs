@@ -20,7 +20,7 @@ namespace Regnaris.CameraSystem
         [SerializeField, Range(0f, 1f)] private float perspectiveFullZoom = 0.98f;
         [SerializeField, Range(0, 24)] private int maximumTileZoom = 11;
         [SerializeField, Range(45f, 90f)] private float orthographicPitch = 90f;
-        [SerializeField, Range(0f, 89f)] private float cameraPitch = 62f;
+        [SerializeField, Range(0f, 89f)] private float cameraPitch = 42f;
         [SerializeField] private float cameraYaw;
         [SerializeField, Min(0.01f)] private float minimumNearClip = 0.1f;
         [SerializeField, Min(100f)] private float maximumFarClip = 50000000f;
