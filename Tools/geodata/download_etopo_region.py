@@ -241,6 +241,7 @@ def download_subset(
                     )
 
                 vrt_options = {
+                    "src_crs": source.crs or target_crs,
                     "crs": target_crs,
                     "transform": target_transform,
                     "width": width,
