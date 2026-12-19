@@ -54,6 +54,7 @@ Shader "Regnaris/WorldWater"
             {
                 float4 positionHCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
+                float waterEyeDepth : TEXCOORD1;
             };
 
             Varyings Vert(Attributes input)
@@ -63,6 +64,7 @@ Shader "Regnaris/WorldWater"
                     GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionHCS = positionInputs.positionCS;
                 output.positionWS = positionInputs.positionWS;
+                output.waterEyeDepth = -TransformWorldToView(positionInputs.positionWS).z;
                 return output;
             }
 
@@ -82,8 +84,7 @@ Shader "Regnaris/WorldWater"
                 float2 screenUV = input.positionHCS.xy / _ScaledScreenParams.xy;
                 float sceneRawDepth = SampleSceneDepth(screenUV);
                 float sceneEyeDepth = LinearEyeDepth(sceneRawDepth, _ZBufferParams);
-                float waterEyeDepth = input.positionHCS.w;
-                float seabedDepthMetres = max(0.0, sceneEyeDepth - waterEyeDepth);
+                float seabedDepthMetres = max(0.0, sceneEyeDepth - input.waterEyeDepth);
                 half bathymetryBlend = saturate(seabedDepthMetres / 2400.0);
                 half depthBlend = saturate(bathymetryBlend * 0.90h + 0.05h + ripple * 0.05h);
                 half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, depthBlend);
