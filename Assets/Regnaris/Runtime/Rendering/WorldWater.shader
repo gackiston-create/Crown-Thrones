@@ -30,10 +30,11 @@ Shader "Regnaris/WorldWater"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma target 2.0
+            #pragma target 3.0
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             float4 _RegnarisWorldOrigin;
 
             CBUFFER_START(UnityPerMaterial)
@@ -74,8 +75,18 @@ Shader "Regnaris/WorldWater"
                                (_WaveScale * 1.7) - _Time.y * (_WaveSpeed * 0.68);
 
                 half ripple = (sin(phaseA) + cos(phaseB)) * 0.5h;
-                half depthBlend = saturate(0.52h + ripple * 0.12h);
-                half3 color = lerp(_DeepColor.rgb, _ShallowColor.rgb, depthBlend);
+
+                // Sample the opaque seabed beneath the transparent water plane.
+                // This produces real bathymetric colour falloff at coasts and
+                // across shelves instead of assigning depth from a fake wave.
+                float2 screenUV = input.positionHCS.xy / _ScaledScreenParams.xy;
+                float sceneRawDepth = SampleSceneDepth(screenUV);
+                float sceneEyeDepth = LinearEyeDepth(sceneRawDepth, _ZBufferParams);
+                float waterEyeDepth = input.positionHCS.w;
+                float seabedDepthMetres = max(0.0, sceneEyeDepth - waterEyeDepth);
+                half bathymetryBlend = saturate(seabedDepthMetres / 2400.0);
+                half depthBlend = saturate(bathymetryBlend * 0.90h + 0.05h + ripple * 0.05h);
+                half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, depthBlend);
 
                 // Two analytic wave gradients give the flat ocean plane a
                 // continuous lighting normal without adding dense mesh vertices.
