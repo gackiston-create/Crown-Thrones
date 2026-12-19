@@ -13,6 +13,9 @@ permissions:
 
 jobs:
   regional-terrain:
+    concurrency:
+      group: regional-preview-${{ github.ref }}
+      cancel-in-progress: true
     name: Generate bounded NOAA terrain for preview regions
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[regional-preview]')
     runs-on: ubuntu-24.04
@@ -83,6 +86,9 @@ jobs:
           compression-level: 0
 
   unity-perspective-render:
+    concurrency:
+      group: regional-preview-${{ github.ref }}
+      cancel-in-progress: true
     name: Render real terrain in Unity perspective
     needs: regional-terrain
     runs-on: ubuntu-24.04
