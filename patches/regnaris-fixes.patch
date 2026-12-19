@@ -407,7 +407,6 @@ diff --git a/Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs
 diff --git a/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs b/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs
 --- a/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs	2026-12-19 12:14:15.000000000 +0000
 +++ b/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs	2026-12-19 12:35:19.988763471 +0000
-
 @@ -162,6 +162,13 @@
          public float VerticalScale;
          public float3 LocalOrigin;
