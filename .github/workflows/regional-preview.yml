@@ -1,5 +1,5 @@
 name: REGNARIS Regional Perspective Previews
-# Patch validation loop trigger (stable patch with calibrated relief and calmer seas)
+# Patch validation loop trigger (stable patch without audit-doc addition)
 
 on:
   push:
