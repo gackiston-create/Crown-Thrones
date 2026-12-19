@@ -96,7 +96,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: REGNARIS-regional-terrain-source
-          path: BuildData/WorldData
+          path: project/BuildData/WorldData
       - name: Render regional Unity screenshots
         uses: game-ci/unity-builder@v6.0.1
         env:
@@ -115,15 +115,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s BuildData/Previews/Alps_Central_Europe_perspective.png
-          test -s BuildData/Previews/Greece_Aegean_Anatolia_perspective.png
-          test -s BuildData/Previews/Caucasus_perspective.png
-          file BuildData/Previews/*.png
-          ls -lh BuildData/Previews
+          test -s project/BuildData/Previews/Alps_Central_Europe_perspective.png
+          test -s project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png
+          test -s project/BuildData/Previews/Caucasus_perspective.png
+          file project/BuildData/Previews/*.png
+          ls -lh project/BuildData/Previews
       - name: Upload Unity perspective renders
         uses: actions/upload-artifact@v4
         with:
           name: REGNARIS-Unity-Perspective-Previews
-          path: BuildData/Previews
+          path: project/BuildData/Previews
           if-no-files-found: error
           retention-days: 30
