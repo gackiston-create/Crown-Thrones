@@ -114,6 +114,14 @@ jobs:
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
+      - name: Install Blender for procedural terrain geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender
+          blender --background --factory-startup --python-expr \
+            "import bpy; print('REGNARIS_BLENDER_READY=' + bpy.app.version_string)"
       - name: Render regional Unity screenshots
         uses: game-ci/unity-builder@v6.0.1
         env:
