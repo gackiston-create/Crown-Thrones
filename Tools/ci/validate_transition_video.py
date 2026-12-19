@@ -23,10 +23,19 @@ def main():
   gray=cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY);std=float(gray.std());mean=float(gray.mean())
   corner=rgb[0,0].astype(np.int16);coverage=float(np.any(np.abs(rgb.astype(np.int16)-corner)>3,axis=2).mean())
   clipped=float(np.mean(np.all(rgb>=250,axis=2)))
+  h,w=gray.shape
+  center=rgb[int(h*0.30):int(h*0.70),int(w*0.30):int(w*0.70)].astype(np.float32)
+  # REGNARIS terrain renders are earth-toned; sea is blue/cyan. This catches
+  # a camera transition that points into empty ocean while outer pixels remain visible.
+  center_land=((center[:,:,0]>40.0)&(center[:,:,0]>center[:,:,2]*1.12)&
+               (center[:,:,1]>center[:,:,2]*1.04)).mean()
   if mean<4 and float(np.mean(gray<8))>0.98 or std<1 or coverage<0.005 or clipped>0.995:
    raise RuntimeError(f"Black/blank/burnt frame {f.name}: mean={mean:.2f} std={std:.2f} coverage={coverage:.4f} clipped={clipped:.4f}")
+  if center_land<0.01:
+   raise RuntimeError(f"Transition lost terrain at image center in {f.name}: center_land_coverage={center_land:.4f}")
   rgb_frames.append(rgb);gray_frames.append(gray)
-  frame_checks.append({"frame":f.name,"meanLuma":mean,"lumaStd":std,"coverage":coverage,"clippedFraction":clipped})
+  frame_checks.append({"frame":f.name,"meanLuma":mean,"lumaStd":std,"coverage":coverage,
+   "centerLandCoverage":float(center_land),"clippedFraction":clipped})
  with Path(a.timing).open(newline="",encoding="utf-8") as f:timing=list(csv.DictReader(f))
  if len(timing)!=len(files):raise RuntimeError(f"Timing rows {len(timing)} != frames {len(files)}")
  render_ms=[float(x["render_ms"]) for x in timing]
@@ -69,6 +78,7 @@ def main():
    "meanRenderFps":float(np.mean([1000/x for x in render_ms])),"minimumRenderFps":float(np.min([1000/x for x in render_ms])),"videoFps":a.fps},
   "frameChecks":{"minimumCoverage":float(min(x["coverage"] for x in frame_checks)),
    "minimumLumaStd":float(min(x["lumaStd"] for x in frame_checks)),
+   "minimumCenterLandCoverage":float(min(x["centerLandCoverage"] for x in frame_checks)),
    "maximumClippedFraction":float(max(x["clippedFraction"] for x in frame_checks)),"invalidFrames":0},
   "keyframes":[str(keydir/f"transition_{p:03d}.png") for p in (0,25,50,75,100)]}
  metrics=Path(a.metrics);metrics.parent.mkdir(parents=True,exist_ok=True);metrics.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
