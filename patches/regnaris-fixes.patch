@@ -578,7 +578,7 @@ diff --git a/Assets/Regnaris/Tests/Editor/GeographyAndTerrainTests.cs b/Assets/R
              Assert.AreEqual(width * height, samples.Length);
 diff --git a/Tools/ci/tests/test_validate_render_image.py b/Tools/ci/tests/test_validate_render_image.py
 new file mode 100644
---- a/Tools/ci/tests/test_validate_render_image.py	1970-01-01 00:00:00.000000000 +0000
+--- /dev/null	1970-01-01 00:00:00.000000000 +0000
 +++ b/Tools/ci/tests/test_validate_render_image.py	2026-12-19 12:36:33.460817279 +0000
 @@ -0,0 +1,92 @@
 +import sys
@@ -675,7 +675,7 @@ new file mode 100644
 +    unittest.main()
 diff --git a/Tools/ci/validate_render_image.py b/Tools/ci/validate_render_image.py
 new file mode 100644
---- a/Tools/ci/validate_render_image.py	1970-01-01 00:00:00.000000000 +0000
+--- /dev/null	1970-01-01 00:00:00.000000000 +0000
 +++ b/Tools/ci/validate_render_image.py	2026-12-19 12:36:42.295328930 +0000
 @@ -0,0 +1,160 @@
 +#!/usr/bin/env python3
@@ -840,7 +840,7 @@ new file mode 100644
 +    sys.exit(main(sys.argv[1:]))
 diff --git a/docs/AUDIT_REPORT_FA.md b/docs/AUDIT_REPORT_FA.md
 new file mode 100644
---- a/docs/AUDIT_REPORT_FA.md	1970-01-01 00:00:00.000000000 +0000
+--- /dev/null	1970-01-01 00:00:00.000000000 +0000
 +++ b/docs/AUDIT_REPORT_FA.md	2026-12-19 12:37:26.957842638 +0000
 @@ -0,0 +1,29 @@
 +# گزارش ممیزی رندر زمین REGNARIS (۱۹ دسامبر ۲۰۲۶)
