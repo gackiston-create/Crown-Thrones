@@ -22,6 +22,7 @@ from generate_natural_tiles import (  # noqa: E402
     rasterize_river_sources,
     resolve_rasters,
     rgba_from_classes,
+    subset_mosaic_vrt,
     write_png,
 )
 from regnaris_geodata.natural_landcover import (  # noqa: E402
@@ -481,6 +482,48 @@ class NaturalTileGenerationTests(unittest.TestCase):
                 values,
                 np.array([[10, 10, 20, 20], [10, 10, 20, 20]], dtype=np.uint8),
             )
+
+    def test_worldcover_subset_vrt_contains_only_intersecting_cogs(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = [root / "west.tif", root / "east.tif"]
+            for path, left, value in ((paths[0], 0, 10), (paths[1], 2, 20)):
+                with rasterio.open(
+                    path,
+                    "w",
+                    driver="GTiff",
+                    width=2,
+                    height=2,
+                    count=1,
+                    dtype="uint8",
+                    crs="EPSG:4326",
+                    transform=from_origin(left, 2, 1, 1),
+                    nodata=0,
+                ) as dataset:
+                    dataset.write(np.full((2, 2), value, dtype=np.uint8), 1)
+
+            source_vrt = build_mosaic_vrt(paths, root / "worldcover.vrt")
+            subset_vrt, source_count = subset_mosaic_vrt(
+                source_vrt,
+                root / "subsets" / "west.vrt",
+                (0.0, 0.0, 2.0, 2.0),
+            )
+
+            self.assertIsNotNone(subset_vrt)
+            self.assertEqual(source_count, 1)
+            with rasterio.open(subset_vrt) as subset:
+                np.testing.assert_array_equal(
+                    subset.read(1),
+                    np.array([[10, 10, 0, 0], [10, 10, 0, 0]], dtype=np.uint8),
+                )
+
+            missing_vrt, missing_count = subset_mosaic_vrt(
+                source_vrt,
+                root / "subsets" / "missing.vrt",
+                (20.0, 20.0, 22.0, 22.0),
+            )
+            self.assertIsNone(missing_vrt)
+            self.assertEqual(missing_count, 0)
 
     def test_generator_requires_glwd_and_builds_natural_river_overlay(self) -> None:
         import fiona
