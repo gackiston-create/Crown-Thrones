@@ -214,7 +214,7 @@ def validate_natural_source_warp_strategy(root: Path = ROOT) -> list[str]:
         "def subset_mosaic_vrt(",
         "worldcover-subsets",
         "GDAL_HTTP_MAX_RETRY=5",
-        "label=\"WorldCover\"",
+        "label=f\"WorldCover (",
         "--worldcover-min-zoom\", type=int, default=4",
     ):
         if token not in generator:
