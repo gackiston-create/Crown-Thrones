@@ -24,17 +24,22 @@ def polyhaven(root):
    if score>=2:scored.append((score,key))
   if not scored:raise RuntimeError("Poly Haven has no rock terrain material")
   aid=sorted(scored,reverse=True)[0][1]
- tree=jsonget("https://api.polyhaven.com/files/"+urllib.parse.quote(aid)).get("textures",{})
- maps=None
- for res in ("1k","2k"):
-  for fmt in ("jpg","png"):
-   if tree.get(res,{}).get(fmt):maps=tree[res][fmt];break
-  if maps:break
- if not maps:raise RuntimeError("Poly Haven texture maps missing for "+aid)
+ files=jsonget("https://api.polyhaven.com/files/"+urllib.parse.quote(aid))
+ def pick_map(aliases):
+  for alias in aliases:
+   node=next((v for k,v in files.items() if k.lower()==alias.lower()),None)
+   if not isinstance(node,dict):continue
+   for res in ("1k","2k"):
+    for fmt in ("jpg","png"):
+     item=node.get(res,{}).get(fmt)
+     if isinstance(item,dict) and item.get("url"):return item
+  return None
  out=[]
- for key,name in (("diffuse","rock_albedo"),("nor_gl","rock_normal"),("rough","rock_roughness")):
-  item=maps.get(key)
-  if item and item.get("url"):
+ for aliases,name in ((("Diffuse","diff","Color","albedo"),"rock_albedo"),
+                      (("nor_gl","Normal","normal"),"rock_normal"),
+                      (("Rough","rough","Roughness"),"rock_roughness")):
+  item=pick_map(aliases)
+  if item:
    ext=Path(urllib.parse.urlparse(item["url"]).path).suffix or ".jpg"
    out.append(save(item["url"],root/"PolyHaven"/(name+ext)))
  if not any("rock_albedo" in x["file"] for x in out):raise RuntimeError("Poly Haven albedo map missing")
