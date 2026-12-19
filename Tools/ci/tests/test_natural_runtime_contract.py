@@ -34,6 +34,16 @@ class NaturalRuntimeContractTests(unittest.TestCase):
 
         self.assertEqual(validate_unity_build_automation_hook(ROOT), [])
 
+    def test_remote_worldcover_warps_are_spatially_bounded(self) -> None:
+        from validate_project import validate_natural_source_warp_strategy
+
+        self.assertEqual(validate_natural_source_warp_strategy(ROOT), [])
+
+    def test_android_waits_for_editmode_tests_when_they_run(self) -> None:
+        from validate_project import validate_android_test_gate
+
+        self.assertEqual(validate_android_test_gate(ROOT), [])
+
     def test_workflow_uses_stable_hosted_runners(self) -> None:
         from validate_project import validate_workflow_runner_stability
 
