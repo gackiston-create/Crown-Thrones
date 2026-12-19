@@ -29,6 +29,12 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
+      - name: Apply REGNARIS terrain fix patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch --dry-run --batch -p1 -d project < patches/regnaris-fixes.patch
+          patch --batch --forward -p1 -d project < patches/regnaris-fixes.patch
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -92,6 +98,12 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
+      - name: Apply REGNARIS terrain fix patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch --dry-run --batch -p1 -d project < patches/regnaris-fixes.patch
+          patch --batch --forward -p1 -d project < patches/regnaris-fixes.patch
       - name: Download regional terrain artifact
         uses: actions/download-artifact@v4
         with:
