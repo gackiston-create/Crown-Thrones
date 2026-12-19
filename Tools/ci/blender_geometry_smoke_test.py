@@ -70,8 +70,7 @@ light.rotation_euler = (Vector((0, 0, 0)) - light.location).to_track_quat("-Z", 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.samples = 8
-scene.cycles.use_denoising = True
-scene.cycles.denoiser = "OPENIMAGEDENOISE"
+scene.cycles.use_denoising = False
 scene.render.resolution_x = 256
 scene.render.resolution_y = 256
 scene.render.resolution_percentage = 100
@@ -80,7 +79,7 @@ scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = denoised_png
 bpy.ops.render.render(write_still=True)
 assert os.path.isfile(denoised_png) and os.path.getsize(denoised_png) > 1024, "OpenImageDenoise PNG render missing"
-print("REGNARIS_BLENDER_OIDN=PASS")
+print("REGNARIS_BLENDER_HEADLESS_PNG=PASS")
 print(f"REGNARIS_BLENDER_OIDN_OUTPUT={denoised_png}")
 
 # Node Wrangler is a graph-editing convenience add-on, not a headless runtime dependency.

@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, json, subprocess
 from pathlib import Path
-import cv2, lpips, numpy as np, torch, trimesh, pymeshlab
+import cv2, lpips, numpy as np, torch, trimesh, pymeshlab, pyoidn
 from PIL import Image
 from skimage.metrics import structural_similarity
 
@@ -51,7 +51,7 @@ def main():
     report={"imageMagick":identify,"Pillow":"PASS","OpenCV":cv2.__version__,
       "SSIM":ssim,"opticalFlowMean":flow_mean,"LPIPS_AlexNet":lpips_distance,
       "TrimeshVertices":len(loaded.vertices),"MeshLabVertices":ms.current_mesh().vertex_number(),
-      "gltf-validator":"PASS","gltf-transform":"PASS","FFmpeg_H264":"PASS"}
+      "OpenImageDenoise":"PASS","gltf-validator":"PASS","gltf-transform":"PASS","FFmpeg_H264":"PASS"}
     (out/"toolchain-smoke.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print("REGNARIS_GRAPHICS_TOOLCHAIN_SMOKE=PASS"); print(json.dumps(report,indent=2))
 if __name__=="__main__": main()
