@@ -5,9 +5,9 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **2 / 100**
-- Package B (bug-fixing): **1 / ~10**
-- Package C (render generation and delivery reliability): **1 / ~10**
+- Package A (photorealistic graphics + true 3D geometry): **3 / 100**
+- Package B (bug-fixing): **2 / ~10**
+- Package C (render generation and delivery reliability): **2 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -62,5 +62,22 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 - Follow-up Run [#83](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504972353) passed terrain generation and full file verification (208 tiles, 1025x1025), but Unity rejected the tile before mesh construction: `HeightTileFileReader.MaximumRuntimeResolution` was still 513. No preview artifact was produced; Package A Lap 003 remains incomplete.
 - Fixed the final runtime guard in [ac7c5aa](https://github.com/gackiston-create/Crown-Thrones/commit/ac7c5aa9ea6f86aa962611e762377de6bbf05436f40a3bb709768e9790764485), raising the Unity RGHT reader ceiling to 1025, and added an Editor regression test that decodes a real 1025x1025 RGHT payload in [4a9d983](https://github.com/gackiston-create/Crown-Thrones/commit/4a9d9833c07659a85fcaa915330cb91b3b9a1ef970ad35c78ed68c534c449987). The failed render is recorded as debugging, not as a completed lap. Counters remain A 2/100, B 1/~10, C 1/~10.
+
+
+
+### Package A, Lap 003: match terrain mesh density to the 30-arc-second source DEM
+- Change: regional RGHT tiles raised from 513x513 to 1025x1025 so the mesh can represent the native NOAA 30-arc-second elevation sampling with less spatial undersampling.
+- Supporting pipeline changes: generator and manifest validator resolution ceilings raised to 1025; Unity RGHT reader runtime ceiling raised to 1025. The first attempt exposed two downstream 513-sample guards, which were repaired before the successful render.
+- Workflow: [Run #87](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278), both NOAA generation and Unity rendering succeeded. Duplicate validation run [#86](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505579352) also completed successfully.
+- Artifact: [REGNARIS-Unity-Perspective-Previews](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278/artifacts/17316961840); source terrain artifact size approximately 597 MB.
+- Inspection: all three 1600x900 images passed automated validation. Compared with the 513x513 render from Run #79, RGB mean absolute differences were Alps 4.070, Greece 1.877 and Caucasus 3.222; 24.2% to 46.6% of pixels changed by more than two levels. Alps terrain features are visibly crisper and more finely resolved, though the current procedural material and lighting still look synthetic and the relief has some sharp/faceted texture. This is a genuine mesh sampling improvement, not a claim of photorealism.
+
+### Package B, Round 002: remove all 513-sample runtime/manifest bottlenecks
+- The 1025-sample rollout first failed at the generator ceiling (Run #81), then at manifest validation (Run #82), and then at the Unity reader guard (Run #83). These were successive layers of one compatibility defect, not completed laps.
+- Generator, manifest validator and runtime RGHT reader now consistently accept 2^n+1 tile dimensions up to 1025. Run #87 confirms successful decode and render at 1025x1025.
+
+### Package C, Round 002: verify high-resolution terrain delivery
+- Run #87 completed data generation, artifact transfer, Unity mesh generation, image validation and preview upload. Three preview PNGs plus report/quality metadata were delivered in artifact [17316961840](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278/artifacts/17316961840).
+- The 1025x1025 source terrain archive is approximately 597 MB. Rendering takes materially longer than the 513 grid, but completed successfully on the hosted runner. Keep this cost visible when later optimizing APK/runtime memory and download size.
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
