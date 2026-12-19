@@ -206,7 +206,7 @@ python Tools/geodata/generate_natural_tiles.py \
   --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
 ```
 
-Remote mode stores the public COG URLs, object sizes, and S3 ETags in the manifest. The generator builds lazy GDAL VRT mosaics and reads the COGs through HTTP range requests. It does not download the full WorldCover collection. Each derived tile is still written locally and receives its own SHA-256 checksum. To keep the global overview tiles through zoom 3 within hosted-runner memory limits, zoom levels 0 through 3 use the verified GLWD water/wetland layer without reading the full 2,651-tile WorldCover mosaic; WorldCover detail starts at zoom 4. This changes only the source detail available at those four overview levels, not the terrain elevation dataset.
+Remote mode stores the public COG URLs, object sizes, and S3 ETags in the manifest. The generator builds lazy GDAL VRT mosaics and reads the COGs through HTTP range requests. It does not download the full WorldCover collection. Each derived tile is still written locally and receives its own SHA-256 checksum. To keep low-zoom processing bounded, zoom levels 0 through 3 use the verified GLWD water/wetland layer because their 257-pixel output cannot resolve the 10 m WorldCover source. At zoom 4 and above, the generator creates a tile-local VRT containing only the WorldCover COGs intersecting that tile; the global source index is parsed once and reused. This avoids sending all 2,651 remote COG references through every warp while preserving the source data needed at the output resolution.
 
 ## GLWD v2 natural water and wetland layer
 
