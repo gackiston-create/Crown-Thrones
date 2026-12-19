@@ -47,7 +47,7 @@ namespace Regnaris.Terrain
     {
         public const int HeaderSize = 32;
         public const ushort CurrentVersion = 1;
-        public const int MaximumRuntimeResolution = 513;
+        public const int MaximumRuntimeResolution = 1025;
         private const ushort DeflateFlag = 1;
 
         private static readonly byte[] Magic = { 0x52, 0x47, 0x48, 0x54 };
