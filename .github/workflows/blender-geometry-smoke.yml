@@ -48,6 +48,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REGNARIS-Blender-Geometry-Smoke-Test
-          path: BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.blend
+          path: |
+            BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.blend
+            BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.glb
           if-no-files-found: error
           retention-days: 7
