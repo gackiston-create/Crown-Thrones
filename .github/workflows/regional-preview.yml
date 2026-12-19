@@ -210,6 +210,7 @@ jobs:
           test -s project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png
           test -s project/BuildData/Previews/Caucasus_perspective.png
           file project/BuildData/Previews/*.png
+          identify -format '%f %wx%h %[channels]\\n' project/BuildData/Previews/*.png
           ls -lh project/BuildData/Previews
       - name: Verify graphics toolchain after Unity rendering
         run: bash project/setup.sh --check
