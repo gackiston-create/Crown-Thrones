@@ -13,6 +13,12 @@ Shader "Regnaris/WorldTerrain"
         _NaturalMask ("Natural Land Cover", 2D) = "black" {}
         _NaturalMaskEnabled ("Natural Land Cover Enabled", Float) = 0
         _NaturalMaskStrength ("Natural Land Cover Blend", Range(0, 1)) = 0.58
+        _RockAlbedo ("CC0 Rock Albedo", 2D) = "white" {}
+        _RockRoughness ("CC0 Rock Roughness", 2D) = "gray" {}
+        _GroundAlbedo ("CC0 Ground Albedo", 2D) = "white" {}
+        _GroundRoughness ("CC0 Ground Roughness", 2D) = "gray" {}
+        _PbrTextureScale ("PBR World Texture Scale", Float) = 0.0005
+        _PbrTextureStrength ("PBR Texture Strength", Range(0, 1)) = 0.45
     }
 
     SubShader
@@ -44,10 +50,16 @@ Shader "Regnaris/WorldTerrain"
                 float _DetailStrength;
                 float _NaturalMaskEnabled;
                 float _NaturalMaskStrength;
+                float _PbrTextureScale;
+                float _PbrTextureStrength;
             CBUFFER_END
 
             TEXTURE2D(_NaturalMask);
             SAMPLER(sampler_NaturalMask);
+            TEXTURE2D(_RockAlbedo); SAMPLER(sampler_RockAlbedo);
+            TEXTURE2D(_RockRoughness); SAMPLER(sampler_RockRoughness);
+            TEXTURE2D(_GroundAlbedo); SAMPLER(sampler_GroundAlbedo);
+            TEXTURE2D(_GroundRoughness); SAMPLER(sampler_GroundRoughness);
             float4 _RegnarisWorldOrigin;
 
             struct Attributes
@@ -155,6 +167,39 @@ Shader "Regnaris/WorldTerrain"
                 terrainColor *= 1.0h + detail * _DetailStrength;
                 terrainColor *= 1.0h - rockBySlope * 0.08h;
 
+                float3 triWeights = pow(abs(normalWS), 4.0);
+                triWeights /= max(0.0001, triWeights.x + triWeights.y + triWeights.z);
+                float2 uvX = stablePositionWS.zy * _PbrTextureScale;
+                float2 uvY = stablePositionWS.xz * _PbrTextureScale;
+                float2 uvZ = stablePositionWS.xy * _PbrTextureScale;
+                float textureFootprint = max(fwidth(stablePositionWS.x), fwidth(stablePositionWS.z)) * _PbrTextureScale;
+                half textureFade = 1.0h - (half)smoothstep(0.35, 1.25, textureFootprint);
+                half3 rockAlbedo =
+                    SAMPLE_TEXTURE2D(_RockAlbedo, sampler_RockAlbedo, uvX).rgb * triWeights.x +
+                    SAMPLE_TEXTURE2D(_RockAlbedo, sampler_RockAlbedo, uvY).rgb * triWeights.y +
+                    SAMPLE_TEXTURE2D(_RockAlbedo, sampler_RockAlbedo, uvZ).rgb * triWeights.z;
+                half3 groundAlbedo =
+                    SAMPLE_TEXTURE2D(_GroundAlbedo, sampler_GroundAlbedo, uvX).rgb * triWeights.x +
+                    SAMPLE_TEXTURE2D(_GroundAlbedo, sampler_GroundAlbedo, uvY).rgb * triWeights.y +
+                    SAMPLE_TEXTURE2D(_GroundAlbedo, sampler_GroundAlbedo, uvZ).rgb * triWeights.z;
+                half rockRoughness =
+                    SAMPLE_TEXTURE2D(_RockRoughness, sampler_RockRoughness, uvX).r * triWeights.x +
+                    SAMPLE_TEXTURE2D(_RockRoughness, sampler_RockRoughness, uvY).r * triWeights.y +
+                    SAMPLE_TEXTURE2D(_RockRoughness, sampler_RockRoughness, uvZ).r * triWeights.z;
+                half groundRoughness =
+                    SAMPLE_TEXTURE2D(_GroundRoughness, sampler_GroundRoughness, uvX).r * triWeights.x +
+                    SAMPLE_TEXTURE2D(_GroundRoughness, sampler_GroundRoughness, uvY).r * triWeights.y +
+                    SAMPLE_TEXTURE2D(_GroundRoughness, sampler_GroundRoughness, uvZ).r * triWeights.z;
+                half3 pbrColor = lerp(terrainColor * groundAlbedo * 1.65h,
+                                      terrainColor * rockAlbedo * 1.65h, rockBySlope);
+                half pbrBlend = saturate(_PbrTextureStrength * textureFade);
+                terrainColor = lerp(terrainColor, pbrColor, pbrBlend);
+                half smoothness = 1.0h - lerp(groundRoughness, rockRoughness, rockBySlope);
+                half3 viewDirection = normalize(GetWorldSpaceViewDir(input.positionWS));
+                half3 halfDirection = normalize(mainLight.direction + viewDirection);
+                half specular = pow(saturate(dot(normalWS, halfDirection)),
+                                    lerp(8.0h, 96.0h, smoothness)) *
+                                smoothness * pbrBlend * 0.16h;
 
                 half4 naturalMask = SAMPLE_TEXTURE2D(_NaturalMask, sampler_NaturalMask, input.uv);
                 terrainColor = lerp(
@@ -165,7 +210,7 @@ Shader "Regnaris/WorldTerrain"
                 half3 ambient = SampleSH(normalWS);
                 half directLighting = 0.20h + ndotl * 0.80h;
                 half3 direct = terrainColor * mainLight.color * directLighting;
-                half3 shaded = direct + terrainColor * ambient * 0.34h;
+                half3 shaded = direct + terrainColor * ambient * 0.34h + mainLight.color * specular;
                 return half4(saturate(shaded), 1.0h);
             }
             ENDHLSL

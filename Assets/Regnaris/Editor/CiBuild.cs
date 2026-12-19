@@ -102,6 +102,7 @@ namespace Regnaris.Editor
                 WaterMaterialPath,
                 WaterShaderPath,
                 "REGNARIS World Water");
+            RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
 
             Scene scene;
             GameObject worldRoot;

@@ -355,6 +355,8 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
+      - name: Download CC0 PBR terrain materials
+        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0
       - name: Download generated global terrain data
         uses: actions/download-artifact@v4
         with:

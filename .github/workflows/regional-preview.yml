@@ -17,7 +17,7 @@ jobs:
       group: regional-preview-${{ github.ref }}
       cancel-in-progress: true
     name: Generate bounded NOAA terrain for preview regions
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[regional-preview]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[regional-preview]') || contains(github.event.head_commit.message, '[graphics]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -123,6 +123,11 @@ jobs:
       - name: Install reproducible graphics toolchain from setup.sh
         shell: bash
         run: bash project/setup.sh --ci
+      - name: Download Poly Haven and ambientCG CC0 terrain materials
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/download_cc0_materials.py --output project/Assets/Regnaris/Art/CC0
       - name: Smoke-test every graphics and validation tool
         shell: bash
         run: |

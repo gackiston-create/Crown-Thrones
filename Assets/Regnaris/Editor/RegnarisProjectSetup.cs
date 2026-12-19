@@ -14,6 +14,32 @@ namespace Regnaris.Editor
         private const string RendererPath = SettingsFolder + "/Regnaris_UniversalRenderer.asset";
         private const string PipelinePath = SettingsFolder + "/Regnaris_URP.asset";
 
+        public static void ConfigureCc0TerrainTextures(Material material)
+        {
+            const string root = "Assets/Regnaris/Art/CC0/";
+            Texture2D rockAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_albedo.jpg");
+            Texture2D rockRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_roughness.jpg");
+            Texture2D groundAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_albedo.jpg");
+            Texture2D groundRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_roughness.jpg");
+            if (rockAlbedo == null) rockAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_albedo.png");
+            if (rockRoughness == null) rockRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_roughness.png");
+            if (groundAlbedo == null) groundAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_albedo.png");
+            if (groundRoughness == null) groundRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_roughness.png");
+            if (rockAlbedo == null || rockRoughness == null || groundAlbedo == null || groundRoughness == null)
+            {
+                Debug.LogWarning("REGNARIS: CC0 PBR maps unavailable; using procedural terrain fallback.");
+                return;
+            }
+            material.SetTexture("_RockAlbedo", rockAlbedo);
+            material.SetTexture("_RockRoughness", rockRoughness);
+            material.SetTexture("_GroundAlbedo", groundAlbedo);
+            material.SetTexture("_GroundRoughness", groundRoughness);
+            material.SetFloat("_PbrTextureScale", 0.0005f);
+            material.SetFloat("_PbrTextureStrength", 0.45f);
+            EditorUtility.SetDirty(material);
+            Debug.Log("REGNARIS: Poly Haven and ambientCG CC0 PBR textures assigned.");
+        }
+
         private static void ConfigureNewInputSystem()
         {
             // The PlayerSettings asset is not guaranteed to exist in a fresh
