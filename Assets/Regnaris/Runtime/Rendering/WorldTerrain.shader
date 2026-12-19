@@ -8,8 +8,8 @@ Shader "Regnaris/WorldTerrain"
         _HeightScale ("Height Blend Scale", Float) = 0.00018
         _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.68
         _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.90
-        _DetailScale ("Surface Detail Scale", Float) = 0.0012
-        _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.055
+        _DetailScale ("Surface Detail Scale", Float) = 0.00016
+        _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.10
         _NaturalMask ("Natural Land Cover", 2D) = "black" {}
         _NaturalMaskEnabled ("Natural Land Cover Enabled", Float) = 0
         _NaturalMaskStrength ("Natural Land Cover Blend", Range(0, 1)) = 0.58
