@@ -904,11 +904,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                 merged[valid] = tile[valid]
                             return merged
 
-                        # The global z0/z1 tiles span enormous areas. Reading
-                        # all 2,651 remote 10 m WorldCover COGs for those two
-                        # overview levels is wasteful and can exhaust hosted
-                        # runner resources. GLWD still supplies verified
-                        # global water/wetland features at those scales.
+                        # Global zooms 0-3 have output pixels far larger than the 10 m source
+                        # resolution. Keep those overviews on verified GLWD data;
+                        # at zoom 4+, use a tile-local VRT containing only COGs
+                        # intersecting this tile rather than warping the global
+                        # 2,651-source mosaic on every request.
                         source_classes = np.zeros(shape, dtype=np.uint8)
                         if (
                             worldcover
