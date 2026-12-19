@@ -161,13 +161,6 @@ jobs:
             project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb \
             project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb \
             --report project/BuildData/Previews/BlenderGeometry/mesh-validation.json
-      - name: Denoise Blender headless PNG with Intel Open Image Denoise
-        shell: bash
-        run: |
-          set -euo pipefail
-          python project/Tools/ci/denoise_image_oidn.py \
-            --input project/BuildData/Previews/BlenderGeometry/blender_oidn_denoise_smoke.png \
-            --output project/BuildData/Previews/BlenderGeometry/blender_oidn_denoised.png
       - name: Validate Blender interchange smoke test
         shell: bash
         run: |
@@ -179,6 +172,13 @@ jobs:
             --python project/Tools/ci/blender_geometry_smoke_test.py
           test -s project/BuildData/Previews/BlenderGeometry/regnaris_procedural_terrain_smoke_test.blend
           test -s project/BuildData/Previews/BlenderGeometry/regnaris_procedural_terrain_smoke_test.glb
+      - name: Denoise Blender headless PNG with Intel Open Image Denoise
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/denoise_image_oidn.py \
+            --input project/BuildData/Previews/BlenderGeometry/blender_oidn_denoise_smoke.png \
+            --output project/BuildData/Previews/BlenderGeometry/blender_oidn_denoised.png
       - name: Upload Blender-generated terrain and diagnostics
         uses: actions/upload-artifact@v4
         with:
