@@ -1,5 +1,6 @@
 name: REGNARIS Regional Perspective Previews
 # Patch validation loop trigger (stable patch with ocean shading context)
+# [regional-preview] verify tighter camera framing and lower viewing angle
 
 on:
   push:
