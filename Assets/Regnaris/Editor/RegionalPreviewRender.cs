@@ -189,7 +189,23 @@ namespace Regnaris.Editor
                 };
                 target.Create();
                 camera.targetTexture = target;
-                camera.Render();
+                if (GraphicsSettings.currentRenderPipeline != null)
+                {
+                    // Camera.Render() bypasses Scriptable Render Pipelines.
+                    // Unity 6 URP/HDRP cameras must be rendered through a request.
+                    var request = new RenderPipeline.StandardRequest
+                    {
+                        destination = target
+                    };
+                    if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                        throw new InvalidOperationException(
+                            "The active render pipeline does not support StandardRequest screenshots.");
+                    RenderPipeline.SubmitRenderRequest(camera, request);
+                }
+                else
+                {
+                    camera.Render();
+                }
 
                 RenderTexture previous = RenderTexture.active;
                 RenderTexture.active = target;
@@ -197,6 +213,30 @@ namespace Regnaris.Editor
                 image.ReadPixels(new Rect(0, 0, ImageWidth, ImageHeight), 0, 0);
                 image.Apply(false, false);
                 RenderTexture.active = previous;
+
+                // Fail the job if the camera only captured its clear color.
+                Color32[] pixels = image.GetPixels32();
+                Color32 referencePixel = pixels[0];
+                int visiblePixelCount = 0;
+                for (int i = 1; i < pixels.Length; i++)
+                {
+                    Color32 pixel = pixels[i];
+                    if (Mathf.Abs(pixel.r - referencePixel.r) > 3 ||
+                        Mathf.Abs(pixel.g - referencePixel.g) > 3 ||
+                        Mathf.Abs(pixel.b - referencePixel.b) > 3)
+                        visiblePixelCount++;
+                }
+                if (visiblePixelCount < (ImageWidth * ImageHeight) / 100)
+                    throw new InvalidDataException(
+                        "Perspective render is effectively blank for " + name +
+                        " (" + visiblePixelCount + " non-background pixels).");
+
+                Debug.Log(
+                    "REGNARIS preview diagnostics " + name +
+                    ": meshes=" + meshObjects.Count +
+                    ", visiblePixels=" + visiblePixelCount +
+                    ", cameraPosition=" + camera.transform.position +
+                    ", focus=" + focus);
 
                 File.WriteAllBytes(
                     Path.Combine(outputRoot, name + "_perspective.png"),
