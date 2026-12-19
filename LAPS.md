@@ -6,8 +6,8 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ## Counters
 
 - Package A (photorealistic graphics + true 3D geometry): **7 / 100**
-- Package B (bug-fixing): **6 / ~10**
-- Package C (render generation and delivery reliability): **8 / ~10**
+- Package B (bug-fixing): **7 / ~10**
+- Package C (render generation and delivery reliability): **9 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -200,6 +200,17 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Change: the regional-preview workflow now uploads a diagnostics archive immediately after Unity has produced the PNGs, before running the perceptual quality validator. A later validation failure can no longer erase access to the raw rendered evidence.
 - Verification: [Run #112](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510108343) completed successfully and uploaded both diagnostics artifact [17319130812](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510108343/artifacts/17319130812) and final artifact [17319215535](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510108343/artifacts/17319215535).
 - Downloaded and inspected both ZIPs. The diagnostics archive contains all three non-empty PNGs and the preview report; the final archive additionally contains `render-quality.json`. SHA-256 hashes of the three PNGs match exactly between both artifacts. All three images are 1600x900 and the final validator reports no problems. This closes the gap observed in Runs #104-109, where a quality-check failure prevented access to the just-rendered images.
+
+
+
+### Package B, Round 007: correct NOAA ETOPO regional provenance metadata
+- Root cause: the regional downloader fetched the 30-arc-second NetCDF endpoint and wrote `resolutionArcSeconds: 30`, but its GeoTIFF `SOURCE` tag and `dataset` field still incorrectly identified the product as 60 arc-seconds.
+- Fix: introduced one canonical `DATASET_NAME` and `RESOLUTION_ARC_SECONDS` constant and used them consistently for the GeoTIFF tags and source manifest. Added unit tests that assert the 30s URL, attribution, dataset name and resolution stay aligned.
+- Verification: [Run #116](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510876649) completed both jobs successfully. The report in the downloaded artifact confirms NOAA ETOPO 2022 30 Arc-Second, 1025x1025 RGHT tiles, EGM2008 and CC0; all three images pass validation.
+
+### Package C, Round 009: verify render artifact after source-metadata correction
+- [Run #116](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510876649) completed terrain generation, Unity rendering, diagnostics upload, image validation and final artifact upload.
+- Downloaded artifact [17318543595](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510876649/artifacts/17318543595), opened all three 1600x900 PNGs and checked `preview-report.txt` and `render-quality.json`. All quality problem lists are empty, and the report now consistently attributes the source as 30 arc-seconds.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
