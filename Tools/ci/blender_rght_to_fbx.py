@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 import struct
 import zlib
 
@@ -153,7 +154,12 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--sample-stride", type=int, default=2)
     parser.add_argument("--vertical-exaggeration", type=float, default=3.0)
-    args = parser.parse_args()
+    argv = sys.argv
+    if "--" in argv:
+        argv = argv[argv.index("--") + 1:]
+    else:
+        argv = argv[1:]
+    args = parser.parse_args(argv)
     if args.sample_stride < 1:
         raise ValueError("sample stride must be >= 1")
     if not math.isfinite(args.vertical_exaggeration) or args.vertical_exaggeration <= 0:
