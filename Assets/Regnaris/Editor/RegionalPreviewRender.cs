@@ -134,15 +134,51 @@ namespace Regnaris.Editor
                 throw new InvalidDataException(
                     "Blender FBX contains no Unity mesh: " + assetPath);
 
-            // The Blender FBX exporter already converts native Z-up geometry
-            // into Unity's Y-up basis (axis_up=Y, axis_forward=-Z). Applying a
-            // second Y/Z swap here would turn northing into vertical height and
-            // push elevation sideways, leaving the center tile invisible under
-            // the water plane. Preserve the imported basis and original winding.
+            // Blender's FBX exporter writes Unity Y-up but maps northing to
+            // negative Z (axis_forward=-Z). The renderer's LocalWorldFrame uses
+            // positive Z north, so reflect Z and normalize the southwest corner
+            // to (0,0). Without this, the center tile is displaced by one full
+            // tile span and the sea plane occupies the center of the render.
             Mesh mesh = UnityEngine.Object.Instantiate(filter.sharedMesh);
             mesh.name = filter.sharedMesh.name + " (REGNARIS Unity axes)";
-            mesh.RecalculateNormals();
+            Vector3[] vertices = mesh.vertices;
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] = new Vector3(vertices[i].x, vertices[i].y, -vertices[i].z);
+            mesh.vertices = vertices;
             mesh.RecalculateBounds();
+
+            Bounds unnormalizedBounds = mesh.bounds;
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] = new Vector3(
+                    vertices[i].x - unnormalizedBounds.min.x,
+                    vertices[i].y,
+                    vertices[i].z - unnormalizedBounds.min.z);
+            mesh.vertices = vertices;
+            mesh.RecalculateBounds();
+
+            // Reflecting Z changes handedness. Correct triangle winding only if
+            // the imported mesh normals point down after the coordinate fix.
+            mesh.RecalculateNormals();
+            float normalYSum = 0f;
+            Vector3[] normals = mesh.normals;
+            for (int i = 0; i < normals.Length; i++)
+                normalYSum += normals[i].y;
+            if (normalYSum < 0f)
+            {
+                int[] triangles = mesh.triangles;
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    int swap = triangles[i + 1];
+                    triangles[i + 1] = triangles[i + 2];
+                    triangles[i + 2] = swap;
+                }
+                mesh.triangles = triangles;
+                mesh.RecalculateNormals();
+                normalYSum = 0f;
+                normals = mesh.normals;
+                for (int i = 0; i < normals.Length; i++)
+                    normalYSum += normals[i].y;
+            }
 
             Bounds bounds = mesh.bounds;
             float tolerance = expectedTileSize * 0.02f;
@@ -156,11 +192,18 @@ namespace Regnaris.Editor
             if (bounds.size.y < 0.01f || mesh.vertexCount < 10000)
                 throw new InvalidDataException(
                     "Blender FBX is flat or under-resolved: " + assetPath);
+            if (Mathf.Abs(bounds.min.x) > tolerance || Mathf.Abs(bounds.min.z) > tolerance ||
+                normalYSum <= 0f)
+                throw new InvalidDataException(
+                    "Blender FBX origin/winding validation failed: " + assetPath +
+                    " bounds=" + bounds + " normalYSum=" + normalYSum);
 
             Debug.Log(
                 "REGNARIS Blender FBX loaded " + regionName +
                 ": vertices=" + mesh.vertexCount +
-                ", bounds=" + bounds.size);
+                ", bounds=" + bounds.size +
+                ", origin=" + bounds.min +
+                ", meanNormalY=" + (normalYSum / mesh.vertexCount));
             return mesh;
         }
 
