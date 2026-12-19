@@ -219,7 +219,7 @@ jobs:
             --climate BuildData/Climate/koppen-geiger-source-manifest.json \
             --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
             --river-min-zoom 4 \
-            --worldcover-min-zoom 2 \
+            --worldcover-min-zoom 4 \
             --output BuildData/NaturalLandCover \
             --dataset-id regnaris-natural-world-v1 \
             --zoom-min 0 \
