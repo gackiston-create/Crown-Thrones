@@ -27,10 +27,11 @@ The active workflow is `.github/workflows/ci.yml`. It uses GitHub-hosted runners
 - `[build]` validates the project, builds both datasets, runs Unity EditMode tests, and builds the ARM64 Android APK when license secrets are available.
 - Manual workflow dispatch can select the Android build or either data pipeline.
 
-Unity Personal CI requires three repository Actions secrets:
-- `UNITY_LICENSE`: contents of the activated `.ulf` license file.
+The Android APK workflow requires two repository Actions secrets:
 - `UNITY_EMAIL`: Unity account email.
 - `UNITY_PASSWORD`: Unity account password.
+
+The optional `UNITY_LICENSE` secret contains a legacy `.ulf` file and enables the separate EditMode test job. The APK build uses Personal account activation without requiring that file.
 
 Do not put license data, passwords, signing keys, or keystores in repository files. Do not send account passwords in chat.
 
