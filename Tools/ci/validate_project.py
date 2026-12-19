@@ -198,6 +198,55 @@ def validate_workflow_runner_stability(root: Path = ROOT) -> list[str]:
     return errors
 
 
+
+def validate_natural_source_warp_strategy(root: Path = ROOT) -> list[str]:
+    """Guard the remote COG spatial-subset strategy and useful zoom threshold."""
+    generator_path = root / "Tools/geodata/generate_natural_tiles.py"
+    workflow_path = root / ".github/workflows/ci.yml"
+    errors: list[str] = []
+    if not generator_path.is_file():
+        errors.append("natural tile generator is missing")
+        return errors
+
+    generator = generator_path.read_text(encoding="utf-8")
+    for token in (
+        "@lru_cache(maxsize=2)",
+        "def subset_mosaic_vrt(",
+        "worldcover-subsets",
+        "GDAL_HTTP_MAX_RETRY=5",
+        "label=\"WorldCover\"",
+        "worldcover_min_zoom\", type=int, default=4",
+    ):
+        if token not in generator:
+            errors.append(f"natural source warp strategy is missing: {token}")
+
+    if not workflow_path.is_file():
+        errors.append("workflow file is missing for natural source warp validation")
+    elif "--worldcover-min-zoom 4" not in workflow_path.read_text(encoding="utf-8"):
+        errors.append("natural data workflow must use --worldcover-min-zoom 4")
+    return errors
+
+
+def validate_android_test_gate(root: Path = ROOT) -> list[str]:
+    """Ensure APK builds wait for EditMode tests when they actually run."""
+    workflow_path = root / ".github/workflows/ci.yml"
+    if not workflow_path.is_file():
+        return ["workflow file missing for Android test-gate validation"]
+
+    workflow = workflow_path.read_text(encoding="utf-8")
+    required = (
+        "needs: [license-check, world-terrain-data, natural-river-data, unity-editmode]",
+        "always()",
+        "needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped'",
+        "needs.natural-river-data.result == 'success'",
+    )
+    return [
+        f"Android build gate is missing: {token}"
+        for token in required
+        if token not in workflow
+    ]
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -276,6 +325,8 @@ def main() -> int:
     errors.extend(validate_build_shader_references(ROOT))
     errors.extend(validate_unity_build_automation_hook(ROOT))
     errors.extend(validate_workflow_runner_stability(ROOT))
+    errors.extend(validate_natural_source_warp_strategy(ROOT))
+    errors.extend(validate_android_test_gate(ROOT))
 
     if errors:
         print("REGNARIS repository validation failed:")
