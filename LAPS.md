@@ -213,4 +213,13 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Downloaded artifact [17318543595](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510876649/artifacts/17318543595), opened all three 1600x900 PNGs and checked `preview-report.txt` and `render-quality.json`. All quality problem lists are empty, and the report now consistently attributes the source as 30 arc-seconds.
 
 
+
+### Run #120: validate the water eye-depth correction (not counted)
+- Commit [3331026](https://github.com/gackiston-create/Crown-Thrones/commit/33310262869065af4389d3cc540fc252c45f7390b2bd97e2e9a4ac098ba36e09) changed the water shader to pass view-space water depth explicitly instead of reading `SV_POSITION.w`.
+- Run [#120](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50511644049) completed successfully. NOAA terrain generation and full RGHT verification passed; Unity rendered all three regions; all PNGs were 1600x900; diagnostics and final artifacts uploaded.
+- Downloaded and opened all three images. Pixel comparison against Run #118 shows no perceptible change (MAE 0.0000 Alps, 0.0148 Greece, 0.0049 Caucasus; no pixels differ by more than two RGB levels). The shader change is effectively equivalent in this camera/render path and does not demonstrate a visual improvement, so it is **not counted** as Package A or B.
+- Artifact: [REGNARIS-Unity-Perspective-Previews](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50511644049/artifacts/17319806674). Archive is 4,219,165 bytes and contains three readable 1600x900 PNGs, report and quality JSON. All automated checks passed. The water still reads as a stylized flat teal plane with visible repeated wave bands; convincing seabed depth coloration is not yet demonstrated.
+- Non-fatal runner noise: XKB key-symbol warnings, Unity license-return warning, and Node 20/deprecation notices. Unity render and artifact upload succeeded despite these messages.
+
+
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
