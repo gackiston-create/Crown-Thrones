@@ -49,19 +49,22 @@ namespace Regnaris.Editor
             if (rockRoughness == null) rockRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_roughness.png");
             if (groundAlbedo == null) groundAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_albedo.png");
             if (groundRoughness == null) groundRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_roughness.png");
-            if (rockAlbedo == null || rockRoughness == null || groundAlbedo == null || groundRoughness == null)
+            bool hasAny = rockAlbedo != null || rockRoughness != null ||
+                          groundAlbedo != null || groundRoughness != null;
+            if (!hasAny)
             {
-                Debug.LogWarning("REGNARIS: CC0 PBR maps unavailable; using procedural terrain fallback.");
+                Debug.LogWarning("REGNARIS: no CC0 PBR maps available; using procedural terrain fallback.");
                 return;
             }
-            material.SetTexture("_RockAlbedo", rockAlbedo);
-            material.SetTexture("_RockRoughness", rockRoughness);
-            material.SetTexture("_GroundAlbedo", groundAlbedo);
-            material.SetTexture("_GroundRoughness", groundRoughness);
+            if (rockAlbedo != null) material.SetTexture("_RockAlbedo", rockAlbedo);
+            if (rockRoughness != null) material.SetTexture("_RockRoughness", rockRoughness);
+            if (groundAlbedo != null) material.SetTexture("_GroundAlbedo", groundAlbedo);
+            if (groundRoughness != null) material.SetTexture("_GroundRoughness", groundRoughness);
             material.SetFloat("_PbrTextureScale", 0.0005f);
-            material.SetFloat("_PbrTextureStrength", 0.45f);
+            material.SetFloat("_PbrTextureStrength",
+                rockAlbedo != null && groundAlbedo != null ? 0.45f : 0.22f);
             EditorUtility.SetDirty(material);
-            Debug.Log("REGNARIS: Poly Haven and ambientCG CC0 PBR textures assigned.");
+            Debug.Log("REGNARIS: available Poly Haven / ambientCG CC0 PBR maps assigned (partial maps use procedural defaults).");
         }
 
         private static void ConfigureNewInputSystem()
