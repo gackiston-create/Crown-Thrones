@@ -677,7 +677,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
             GDAL_HTTP_MULTIRANGE="YES",
             GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
             CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.TIF",
-            GDAL_CACHEMAX=128,\n            GDAL_HTTP_MAX_RETRY=5,\n            GDAL_HTTP_RETRY_DELAY=2,\n            GDAL_HTTP_TIMEOUT=60,\n            GDAL_HTTP_CONNECTTIMEOUT=30,
+            GDAL_CACHEMAX=128,
+            GDAL_HTTP_MAX_RETRY=5,
+            GDAL_HTTP_RETRY_DELAY=2,
+            GDAL_HTTP_TIMEOUT=60,
+            GDAL_HTTP_CONNECTTIMEOUT=30,
         ):
             vrt_paths = {
                 name: build_mosaic_vrt(paths, vrt_directory / f"{name}.vrt")
