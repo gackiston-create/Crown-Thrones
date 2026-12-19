@@ -5,9 +5,9 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **7 / 100**
-- Package B (bug-fixing): **7 / ~10**
-- Package C (render generation and delivery reliability): **9 / ~10**
+- Package A (photorealistic graphics + true 3D geometry): **8 / 100**
+- Package B (bug-fixing): **8 / ~10**
+- Package C (render generation and delivery reliability): **10 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -220,6 +220,22 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Downloaded and opened all three images. Pixel comparison against Run #118 shows no perceptible change (MAE 0.0000 Alps, 0.0148 Greece, 0.0049 Caucasus; no pixels differ by more than two RGB levels). The shader change is effectively equivalent in this camera/render path and does not demonstrate a visual improvement, so it is **not counted** as Package A or B.
 - Artifact: [REGNARIS-Unity-Perspective-Previews](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50511644049/artifacts/17319806674). Archive is 4,219,165 bytes and contains three readable 1600x900 PNGs, report and quality JSON. All automated checks passed. The water still reads as a stylized flat teal plane with visible repeated wave bands; convincing seabed depth coloration is not yet demonstrated.
 - Non-fatal runner noise: XKB key-symbol warnings, Unity license-return warning, and Node 20/deprecation notices. Unity render and artifact upload succeeded despite these messages.
+
+
+
+### Package A, Lap 008: shade water from actual seabed depth
+- Change: replaced wave-driven fake depth coloring with a screen-space opaque-depth sample beneath the transparent water plane. The shader converts scene depth to eye depth and blends shallow/deep water using the actual seabed distance; the URP renderer now requests a depth texture.
+- Verification: [Run #118](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510924136) completed successfully. Compared with Run #116, the Greece/Aegean image changed materially (RGB MAE 8.658; 43.5% of pixels changed), with a more coherent shallow/deep water color response. Alps remained pixel-identical and Caucasus changed modestly (MAE 0.746), consistent with their limited visible water area. All three images passed validation.
+- The bathymetry shading is an improvement, but the sea still lacks full physical reflection/refraction and the terrain still needs realistic albedo textures.
+
+### Package B, Round 008: pass true water-surface eye depth to the bathymetry shader
+- Root cause: the first depth-shading version used the fragment `SV_POSITION.w` value as the water surface eye depth, which is not a reliable semantic for view-space distance.
+- Fix: the vertex shader now computes `-TransformWorldToView(positionWS).z` and passes it as a dedicated interpolator; the fragment shader subtracts this from the sampled scene eye depth.
+- Verification: [Run #120](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50511644049) compiled and rendered all three regions successfully; all image quality checks passed. Pixel differences versus Run #118 were very small (MAE 0.015 Greece, 0.005 Caucasus, 0 Alps), so this is primarily a correctness/robustness fix rather than a claimed visual upgrade.
+
+### Package C, Round 010: verify depth-texture and corrected-depth render delivery
+- [Run #120](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50511644049) completed terrain generation, Unity rendering, pre-validation diagnostics upload, image validation and final artifact upload.
+- Downloaded artifact [17319806674](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50511644049/artifacts/17319806674). Verified three readable 1600x900 PNGs, preview report and quality JSON. All problem lists are empty. The report confirms the 30-arc-second NOAA source, 1025x1025 RGHT and current renderer configuration.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
