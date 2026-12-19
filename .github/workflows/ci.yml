@@ -211,6 +211,7 @@ jobs:
           key: hydrorivers-gdb-v1-${{ runner.os }}
       - name: Generate global natural land-cover and river tiles
         run: |
+          # WorldCover COGs are spatially subset per tile from zoom 4 onward.
           python Tools/geodata/generate_natural_tiles.py \
             --worldcover BuildData/WorldCover/worldcover-source-manifest.json \
             --forest-management BuildData/ForestManagement/forest-management-source-manifest.json \
@@ -219,7 +220,6 @@ jobs:
             --climate BuildData/Climate/koppen-geiger-source-manifest.json \
             --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
             --river-min-zoom 4 \
-            # WorldCover COGs are spatially subset per tile from zoom 4 onward. \
             --worldcover-min-zoom 4 \
             --output BuildData/NaturalLandCover \
             --dataset-id regnaris-natural-world-v1 \
