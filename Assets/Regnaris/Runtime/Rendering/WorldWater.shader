@@ -33,6 +33,7 @@ Shader "Regnaris/WorldWater"
             #pragma target 2.0
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             float4 _RegnarisWorldOrigin;
 
             CBUFFER_START(UnityPerMaterial)
@@ -73,14 +74,35 @@ Shader "Regnaris/WorldWater"
                                (_WaveScale * 1.7) - _Time.y * (_WaveSpeed * 0.68);
 
                 half ripple = (sin(phaseA) + cos(phaseB)) * 0.5h;
-                half depthBlend = saturate(0.52h + ripple * 0.18h);
+                half depthBlend = saturate(0.52h + ripple * 0.12h);
                 half3 color = lerp(_DeepColor.rgb, _ShallowColor.rgb, depthBlend);
 
-                half3 viewDirection = normalize(GetWorldSpaceViewDir(input.positionWS));
-                half fresnel = pow(1.0h - saturate(viewDirection.y), 3.0h);
-                color = lerp(color, half3(0.60h, 0.82h, 0.86h), fresnel * 0.24h);
+                // Two analytic wave gradients give the flat ocean plane a
+                // continuous lighting normal without adding dense mesh vertices.
+                float slopeA = cos(phaseA) * _WaveScale;
+                float slopeB = -sin(phaseB) * (_WaveScale * 1.7);
+                float2 waveSlope = float2(
+                    slopeA - slopeB * 0.41,
+                    slopeA * 0.73 + slopeB);
+                half3 waterNormal = normalize(half3(
+                    -waveSlope.x * 520.0,
+                    1.0,
+                    -waveSlope.y * 520.0));
 
-                return half4(color, _Opacity);
+                half3 viewDirection = normalize(GetWorldSpaceViewDir(input.positionWS));
+                half facing = saturate(dot(waterNormal, viewDirection));
+                half fresnel = pow(1.0h - facing, 5.0h);
+                color = lerp(color, half3(0.60h, 0.82h, 0.86h), fresnel * 0.28h);
+
+                Light mainLight = GetMainLight();
+                half3 halfVector = normalize(mainLight.direction + viewDirection);
+                half specular = pow(saturate(dot(waterNormal, halfVector)), 96.0h);
+                color += mainLight.color * specular * 0.42h;
+
+                half microRipple = sin(phaseA * 2.3 + phaseB * 1.7);
+                color *= 0.985h + microRipple * 0.015h;
+
+                return half4(saturate(color), _Opacity);
             }
             ENDHLSL
         }
