@@ -135,10 +135,21 @@ Shader "Regnaris/WorldTerrain"
 
                 float3 stablePositionWS = input.positionWS + float3(
                     _RegnarisWorldOrigin.x, 0.0, _RegnarisWorldOrigin.y);
+                // Broad mineral/soil variation is tied to projected world metres,
+                // not tile UVs, so neighbouring tiles share a continuous pattern.
                 float detailA = ValueNoise(stablePositionWS * _DetailScale);
                 float detailB = ValueNoise(stablePositionWS * (_DetailScale * 2.7));
                 half detail = (half)((detailA - 0.5) * 0.65 + (detailB - 0.5) * 0.35);
+
+                // Break the single beige material into subtle cool exposed rock
+                // and warmer weathered ground. The pattern remains deterministic
+                // across tile boundaries and uses no extra texture downloads.
+                half mineralBlend = smoothstep(0.28h, 0.72h, (half)detailA);
+                half3 coolMineral = terrainColor * half3(0.88h, 0.94h, 1.04h);
+                half3 warmSoil = terrainColor * half3(1.08h, 1.01h, 0.90h);
+                terrainColor = lerp(coolMineral, warmSoil, mineralBlend);
                 terrainColor *= 1.0h + detail * _DetailStrength;
+                terrainColor *= 1.0h - rockBySlope * 0.08h;
 
                 half4 naturalMask = SAMPLE_TEXTURE2D(_NaturalMask, sampler_NaturalMask, input.uv);
                 terrainColor = lerp(
