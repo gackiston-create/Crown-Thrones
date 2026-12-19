@@ -6,8 +6,8 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ## Counters
 
 - Package A (photorealistic graphics + true 3D geometry): **5 / 100**
-- Package B (bug-fixing): **3 / ~10**
-- Package C (render generation and delivery reliability): **4 / ~10**
+- Package B (bug-fixing): **4 / ~10**
+- Package C (render generation and delivery reliability): **5 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -140,6 +140,16 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ### Package C, Round 004: verify output after material shader adjustment
 - [Run #97](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507136226) completed terrain generation, RGHT verification, Unity rendering, image validation and artifact upload.
 - Downloaded artifact [17317521829](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507136226/artifacts/17317521829) and verified it contains three non-empty, readable 1600x900 PNGs plus the report and JSON quality metrics. All three validator results contain no problems.
+
+
+
+### Package B, Round 004: remove aliased mineral tint artifact
+- The first mineral/soil tint experiment produced unnatural blocky mottling, even after the transition was softened. Commit [a1cd046](https://github.com/gackiston-create/Crown-Thrones/commit/a1cd046e388a4eaacb22e09b9f71df8c615455045604c93a0c2a73dbf00e92f7) removed the aliased color-mask blend while retaining filtered, continuous low-amplitude world-space surface detail and slope response.
+- Verification: [Run #98](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507174858) completed both jobs successfully. Visual inspection of all three 1600x900 renders confirms the blocky cool/warm color patches are gone; all automated image checks pass.
+
+### Package C, Round 005: verify artifact after visual regression repair
+- [Run #98](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507174858) successfully generated terrain, rendered three regions, validated images and uploaded artifact [17318190137](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507174858/artifacts/17318190137).
+- Downloaded and inspected the archive. It contains three valid 1600x900 PNGs and the report/quality JSON; all images open and pass validation. This confirms the output remains deliverable after reverting the problematic material tint.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
