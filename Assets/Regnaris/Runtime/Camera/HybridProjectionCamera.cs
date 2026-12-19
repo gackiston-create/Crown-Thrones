@@ -168,7 +168,15 @@ namespace Regnaris.CameraSystem
             Matrix4x4 perspective = Matrix4x4.Perspective(
                 perspectiveFieldOfView, aspect, nearClip, farClip);
             controlledCamera.projectionMatrix =
-                Matrix4x4.Lerp(orthographic, perspective, ProjectionBlend);
+                LerpMatrix(orthographic, perspective, ProjectionBlend);
+        }
+
+        private static Matrix4x4 LerpMatrix(Matrix4x4 from, Matrix4x4 to, float t)
+        {
+            Matrix4x4 result = new Matrix4x4();
+            for (int i = 0; i < 16; i++)
+                result[i] = Mathf.Lerp(from[i], to[i], t);
+            return result;
         }
 
         private void OnDisable()
