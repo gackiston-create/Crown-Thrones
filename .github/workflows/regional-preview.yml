@@ -53,7 +53,7 @@ jobs:
         working-directory: project
         run: |
           python Tools/geodata/download_etopo_region.py \
-            --bbox 0 20 70 60 \
+            --bbox 0 30 55 52 \
             --output ../BuildData/Source
       - name: Generate regional REGNARIS RGHT tile pyramid
         working-directory: project
