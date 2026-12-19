@@ -35,7 +35,7 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
 +        // True-to-scale relief (1x, with Mercator correction applied in the mesh
 +        // builder) is almost invisible at a 600 km tile size, so previews use a
 +        // documented exaggeration. It is recorded in preview-report.txt.
-+        private const float PreviewVerticalExaggeration = 6f;
++        private const float PreviewVerticalExaggeration = 4f;
 +
          private static readonly (string Name, double Latitude, double Longitude)[] Regions =
          {
@@ -89,6 +89,13 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
                          tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
                          tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
                          meshObjects.Add(tileObject);
+@@ -188,3 +197,3 @@
+                     water.transform.localScale = new Vector3(
+                         tileSize * 0.31f, 1f, tileSize * 0.31f);
+-                    water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
++                    water.GetComponent<MeshRenderer>().sharedMaterial = previewWaterMaterial;
+                     Collider collider = water.GetComponent<Collider>();
+
 @@ -192,7 +202,7 @@
  
                  var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
@@ -98,6 +105,13 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
                      name = "REGNARIS " + name + " Render"
                  };
                  target.Create();
+@@ -258,3 +267,4 @@
+             finally
+             {
++                if (previewWaterMaterial != null) UnityEngine.Object.DestroyImmediate(previewWaterMaterial);
+                 foreach (Mesh mesh in ownedMeshes)
+                     if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
+
 @@ -243,6 +253,8 @@
                      "REGNARIS preview diagnostics " + name +
                      ": meshes=" + meshObjects.Count +
