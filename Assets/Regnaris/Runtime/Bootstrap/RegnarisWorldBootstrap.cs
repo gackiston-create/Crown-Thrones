@@ -145,7 +145,7 @@ namespace Regnaris.Bootstrap
 
         private static void EnsureDirectionalLight()
         {
-            if (Object.FindFirstObjectByType<Light>() != null)
+            if (Object.FindAnyObjectByType<Light>() != null)
                 return;
 
             var lightObject = new GameObject("REGNARIS Key Light");
