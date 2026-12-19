@@ -203,6 +203,83 @@ namespace Regnaris.Terrain
             int centerIndex = (z * resolution) + x;
             Vector3 center = positions[centerIndex];
 
+            // A five-point derivative suppresses one-sample DEM noise while
+            // retaining the real large-scale slope. Use one-sided five-point
+            // stencils at the tile edge so the normal remains well-defined.
+            if (coordinate >= 2 && coordinate <= limit - 2)
+            {
+                if (IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -2) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 2))
+                {
+                    Vector3 pMinus2 = GetAxisPosition(positions, resolution, x, z, alongX, -2);
+                    Vector3 pMinus1 = GetAxisPosition(positions, resolution, x, z, alongX, -1);
+                    Vector3 pPlus1 = GetAxisPosition(positions, resolution, x, z, alongX, 1);
+                    Vector3 pPlus2 = GetAxisPosition(positions, resolution, x, z, alongX, 2);
+                    return (pMinus2 - 8f * pMinus1 + 8f * pPlus1 - pPlus2) / 12f;
+                }
+            }
+            else if (coordinate == 0 && limit >= 4)
+            {
+                if (IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 2) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 3) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 4))
+                {
+                    Vector3 p1 = GetAxisPosition(positions, resolution, x, z, alongX, 1);
+                    Vector3 p2 = GetAxisPosition(positions, resolution, x, z, alongX, 2);
+                    Vector3 p3 = GetAxisPosition(positions, resolution, x, z, alongX, 3);
+                    Vector3 p4 = GetAxisPosition(positions, resolution, x, z, alongX, 4);
+                    return (-25f * center + 48f * p1 - 36f * p2 + 16f * p3 - 3f * p4) / 12f;
+                }
+            }
+            else if (coordinate == 1 && limit >= 4)
+            {
+                if (IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 2) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 3))
+                {
+                    Vector3 pMinus1 = GetAxisPosition(positions, resolution, x, z, alongX, -1);
+                    Vector3 pPlus1 = GetAxisPosition(positions, resolution, x, z, alongX, 1);
+                    Vector3 pPlus2 = GetAxisPosition(positions, resolution, x, z, alongX, 2);
+                    Vector3 pPlus3 = GetAxisPosition(positions, resolution, x, z, alongX, 3);
+                    return (-3f * pMinus1 - 10f * center + 18f * pPlus1 -
+                            6f * pPlus2 + pPlus3) / 12f;
+                }
+            }
+            else if (coordinate == limit - 1 && limit >= 4)
+            {
+                if (IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, 1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -2) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -3))
+                {
+                    Vector3 pMinus1 = GetAxisPosition(positions, resolution, x, z, alongX, -1);
+                    Vector3 pMinus2 = GetAxisPosition(positions, resolution, x, z, alongX, -2);
+                    Vector3 pMinus3 = GetAxisPosition(positions, resolution, x, z, alongX, -3);
+                    Vector3 pPlus1 = GetAxisPosition(positions, resolution, x, z, alongX, 1);
+                    return (3f * pPlus1 + 10f * center - 18f * pMinus1 +
+                            6f * pMinus2 - pMinus3) / 12f;
+                }
+            }
+            else if (coordinate == limit && limit >= 4)
+            {
+                if (IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -1) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -2) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -3) &&
+                    IsAxisSampleFinite(sourceHeights, resolution, x, z, alongX, -4))
+                {
+                    Vector3 pMinus1 = GetAxisPosition(positions, resolution, x, z, alongX, -1);
+                    Vector3 pMinus2 = GetAxisPosition(positions, resolution, x, z, alongX, -2);
+                    Vector3 pMinus3 = GetAxisPosition(positions, resolution, x, z, alongX, -3);
+                    Vector3 pMinus4 = GetAxisPosition(positions, resolution, x, z, alongX, -4);
+                    return (25f * center - 48f * pMinus1 + 36f * pMinus2 -
+                            16f * pMinus3 + 3f * pMinus4) / 12f;
+                }
+            }
+
             bool hasPrevious = previous >= 0 &&
                 IsFinite(sourceHeights[RasterIndex(
                     alongX ? previous : x,
@@ -276,6 +353,35 @@ namespace Regnaris.Terrain
             }
 
             return alongX ? Vector3.right : Vector3.forward;
+        }
+
+        private static bool IsAxisSampleFinite(
+            NativeArray<float> sourceHeights,
+            int resolution,
+            int x,
+            int z,
+            bool alongX,
+            int offset)
+        {
+            int sampleX = alongX ? x + offset : x;
+            int sampleZ = alongX ? z : z + offset;
+            if (sampleX < 0 || sampleX >= resolution ||
+                sampleZ < 0 || sampleZ >= resolution)
+                return false;
+            return IsFinite(sourceHeights[RasterIndex(sampleX, sampleZ, resolution)]);
+        }
+
+        private static Vector3 GetAxisPosition(
+            Vector3[] positions,
+            int resolution,
+            int x,
+            int z,
+            bool alongX,
+            int offset)
+        {
+            int sampleX = alongX ? x + offset : x;
+            int sampleZ = alongX ? z : z + offset;
+            return positions[(sampleZ * resolution) + sampleX];
         }
 
         private static int RasterIndex(int x, int z, int resolution) =>
