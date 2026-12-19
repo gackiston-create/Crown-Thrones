@@ -271,6 +271,46 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void BurstBuilder_ProducesConsistentGridNormalsForPlanarTerrain()
+        {
+            const int resolution = 4;
+            var samples = new float[resolution * resolution];
+            for (int z = 0; z < resolution; z++)
+            {
+                for (int x = 0; x < resolution; x++)
+                {
+                    int rasterIndex = ((resolution - 1 - z) * resolution) + x;
+                    samples[rasterIndex] = (2f * x) + (3f * z);
+                }
+            }
+
+            Vector3 expected = Vector3.Cross(
+                new Vector3(0f, 3f, 1f),
+                new Vector3(1f, 2f, 0f)).normalized;
+
+            using (HeightTileMeshBuildRequest request =
+                   BurstHeightTileMeshBuilder.Schedule(
+                       resolution,
+                       samples,
+                       3f,
+                       1f,
+                       Vector3.zero,
+                       1))
+            {
+                Mesh mesh = request.Complete();
+                try
+                {
+                    foreach (Vector3 normal in mesh.normals)
+                        Assert.Greater(Vector3.Dot(normal, expected), 0.999f);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(mesh);
+                }
+            }
+        }
+
+        [Test]
         public void BurstBuilder_UsesSameNorthSouthSampleOrientation()
         {
             byte[] bytes = BuildRghtTile(2, 2, new[] { 10f, 20f, 30f, 40f });
