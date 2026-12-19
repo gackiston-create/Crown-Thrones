@@ -146,6 +146,7 @@ namespace Regnaris.Editor
                 Mathf.Abs(sourceBounds.size.x - expectedTileSize) <= expectedTileSize * 0.02f &&
                 Mathf.Abs(sourceBounds.size.y - expectedTileSize) <= expectedTileSize * 0.02f &&
                 sourceBounds.size.z < expectedTileSize * 0.5f;
+            float normalYSum = 0f;
             if (sourceIsZUp)
             {
                 Vector3[] vertices = mesh.vertices;
@@ -156,7 +157,6 @@ namespace Regnaris.Editor
 
                 // Axis permutation changes handedness. Correct winding only
                 // when the measured normals point down in Unity's Y-up space.
-                float normalYSum = 0f;
                 Vector3[] normals = mesh.normals;
                 for (int i = 0; i < normals.Length; i++)
                     normalYSum += normals[i].y;
@@ -186,6 +186,10 @@ namespace Regnaris.Editor
             mesh.vertices = normalizedVertices;
             mesh.RecalculateBounds();
             mesh.RecalculateNormals();
+            normalYSum = 0f;
+            Vector3[] finalNormals = mesh.normals;
+            for (int i = 0; i < finalNormals.Length; i++)
+                normalYSum += finalNormals[i].y;
 
             Bounds bounds = mesh.bounds;
             float tolerance = expectedTileSize * 0.02f;
