@@ -120,8 +120,10 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends blender
-          blender --background --factory-startup --python-expr \
-            "import bpy; print('REGNARIS_BLENDER_READY=' + bpy.app.version_string)"
+          REGNARIS_BLENDER_TEST_OUTPUT="$GITHUB_WORKSPACE/BuildData/BlenderSmokeTest" \
+            blender --background --factory-startup \
+            --python project/Tools/ci/blender_geometry_smoke_test.py
+          test -s BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.blend
       - name: Render regional Unity screenshots
         uses: game-ci/unity-builder@v6.0.1
         env:
