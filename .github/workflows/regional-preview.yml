@@ -1,4 +1,5 @@
 name: REGNARIS Regional Perspective Previews
+# Patch validation loop trigger
 
 on:
   push:
