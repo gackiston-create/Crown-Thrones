@@ -15,7 +15,8 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
              ("Alps_Central_Europe", 46.5d, 9.0d),
 @@ -91,7 +96,9 @@
                  Path.Combine(outputRoot, "preview-report.txt"),
- -                "Source: NOAA ETOPO 2022 60 Arc-Second, EGM2008, CC0 1.0\\n" +\n+                "Source: NOAA ETOPO 2022 30 Arc-Second, EGM2008, CC0 1.0\\n" +
+-                "Source: NOAA ETOPO 2022 60 Arc-Second, EGM2008, CC0 1.0\n" +
++                "Source: NOAA ETOPO 2022 30 Arc-Second, EGM2008, CC0 1.0\n" +
                  "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
 -                "Renderer: Unity HeightTileMeshBuilder + HybridProjectionCamera (perspective blend 1.0)\n" +
 +                "Renderer: Unity TerrainTileMeshFactory (Burst, Mercator-corrected) + HybridProjectionCamera (perspective blend 1.0)\n" +
