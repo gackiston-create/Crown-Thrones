@@ -14,11 +14,14 @@ A push commit with `[license-check]` runs only the Unity Personal secret-presenc
 
 ## Required repository secrets
 
-The Unity jobs require these GitHub Actions secrets:
+The Android APK build requires these GitHub Actions secrets:
 
-- `UNITY_LICENSE`: the Unity Personal licence file content.
 - `UNITY_EMAIL`: the Unity account email.
 - `UNITY_PASSWORD`: the Unity account password.
+
+Optional:
+
+- `UNITY_LICENSE`: legacy ULF file content. The current APK path can activate a Personal seat using email/password without this file. The EditMode test job still uses the ULF-based runner and runs only when all three secrets are present.
 
 Do not put these values in source files or commit them to the repository.
 
