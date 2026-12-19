@@ -105,12 +105,6 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
                      name = "REGNARIS " + name + " Render"
                  };
                  target.Create();
-@@ -258,3 +267,4 @@
-             finally
-             {
-+                if (previewWaterMaterial != null) UnityEngine.Object.DestroyImmediate(previewWaterMaterial);
-                 foreach (Mesh mesh in ownedMeshes)
-                     if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
 
 @@ -243,6 +253,8 @@
                      "REGNARIS preview diagnostics " + name +
@@ -120,6 +114,13 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
 +                    ", far=" + camera.farClipPlane +
                      ", cameraPosition=" + camera.transform.position +
                      ", focus=" + focus);
+
+@@ -258,3 +267,4 @@
+             finally
+             {
++                if (previewWaterMaterial != null) UnityEngine.Object.DestroyImmediate(previewWaterMaterial);
+                 foreach (Mesh mesh in ownedMeshes)
+                     if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
  
 diff --git a/Assets/Regnaris/Editor/RegnarisProjectSetup.cs b/Assets/Regnaris/Editor/RegnarisProjectSetup.cs
 --- a/Assets/Regnaris/Editor/RegnarisProjectSetup.cs	2026-12-19 12:14:15.000000000 +0000
