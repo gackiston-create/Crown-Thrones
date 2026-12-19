@@ -64,7 +64,7 @@ def read_rght(path, expected_sha):
     return width, height, samples, min(finite), max(finite), actual_sha
 
 
-def build_tile(name, record, data_root, output_root, stride):
+def build_tile(name, record, data_root, output_root, stride, vertical_exaggeration):
     source = os.path.abspath(os.path.join(data_root, record["path"]))
     width, height, samples, minimum, maximum, digest = read_rght(source, record.get("checksum"))
     if width != height:
@@ -75,17 +75,24 @@ def build_tile(name, record, data_root, output_root, stride):
     if sampled[-1] != width - 1:
         sampled.append(width - 1)
     out_res = len(sampled)
-    tile_span = (2.0 * math.pi * 6378137.0) / (1 << int(record["z"]))
+    earth_radius = 6378137.0
+    world_half_width = math.pi * earth_radius
+    tile_span = (2.0 * world_half_width) / (1 << int(record["z"]))
+    tile_north = world_half_width - int(record["y"]) * tile_span
     vertices = []
     valid = []
     for row in sampled:
         northing_fraction = 1.0 - (row / (height - 1))
+        northing = tile_north - (row / (height - 1)) * tile_span
+        mercator_radians = max(-math.pi, min(math.pi, northing / earth_radius))
+        mercator_scale = math.cosh(mercator_radians)
         for col in sampled:
             value = samples[row * width + col]
             valid.append(math.isfinite(value))
+            elevation = value * vertical_exaggeration * mercator_scale if math.isfinite(value) else 0.0
             vertices.append((tile_span * col / (width - 1),
                              tile_span * northing_fraction,
-                             value if math.isfinite(value) else 0.0))
+                             elevation))
     faces = []
     for row in range(out_res - 1):
         for col in range(out_res - 1):
@@ -129,13 +136,13 @@ def build_tile(name, record, data_root, output_root, stride):
         f"REGNARIS_BLENDER_TILE={name} z={record['z']} x={record['x']} y={record['y']} "
         f"source={width}x{height} mesh={out_res}x{out_res} "
         f"vertices={len(vertices)} faces={len(faces)} "
-        f"elevation={minimum:.3f}:{maximum:.3f} sha256={digest} fbx={fbx_path}"
+        f"elevation={minimum:.3f}:{maximum:.3f} exaggeration={vertical_exaggeration}x sha256={digest} fbx={fbx_path}"
     )
     return {
         "region": name, "z": record["z"], "x": record["x"], "y": record["y"],
         "sourceResolution": width, "blenderResolution": out_res,
         "vertices": len(vertices), "faces": len(faces),
-        "minimumElevationMetres": minimum, "maximumElevationMetres": maximum,
+        "minimumElevationMetres": minimum, "maximumElevationMetres": maximum, "verticalExaggeration": vertical_exaggeration,
         "sourceSha256": digest, "fbx": os.path.basename(fbx_path),
     }
 
@@ -145,9 +152,12 @@ def main():
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--sample-stride", type=int, default=2)
+    parser.add_argument("--vertical-exaggeration", type=float, default=3.0)
     args = parser.parse_args()
     if args.sample_stride < 1:
         raise ValueError("sample stride must be >= 1")
+    if not math.isfinite(args.vertical_exaggeration) or args.vertical_exaggeration <= 0:
+        raise ValueError("vertical exaggeration must be a positive finite number")
     manifest_path = os.path.abspath(args.manifest)
     data_root = os.path.dirname(manifest_path)
     output_root = os.path.abspath(args.output)
@@ -166,7 +176,7 @@ def main():
         record = records.get((PREVIEW_ZOOM, x, y))
         if record is None:
             raise FileNotFoundError(f"Manifest lacks center tile for {name}: z{PREVIEW_ZOOM}/{x}/{y}")
-        results.append(build_tile(name, record, data_root, output_root, args.sample_stride))
+        results.append(build_tile(name, record, data_root, output_root, args.sample_stride, args.vertical_exaggeration))
 
     blend_path = os.path.join(output_root, "REGNARIS_Real_RGHT_Terrain.blend")
     bpy.ops.object.select_all(action="SELECT")
@@ -179,6 +189,8 @@ def main():
         "verticalDatum": manifest.get("verticalDatum", ""),
         "elevationUnit": manifest.get("elevationUnit", ""),
         "blenderVersion": bpy.app.version_string,
+        "verticalExaggeration": args.vertical_exaggeration,
+        "mercatorVerticalCorrection": True,
         "regions": results,
         "blend": os.path.basename(blend_path),
     }
