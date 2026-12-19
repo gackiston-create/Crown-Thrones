@@ -86,7 +86,8 @@ namespace Regnaris.Editor
             foreach (var region in Regions)
             {
                 RenderRegion(region.Name, region.Latitude, region.Longitude,
-                    dataRoot, outputRoot, records, terrainMaterial, waterMaterial);
+                    dataRoot, outputRoot, records, terrainMaterial, waterMaterial,
+                    region.Name == "Alps_Central_Europe");
                 completed++;
                 Debug.Log("REGNARIS regional preview rendered: " + region.Name);
             }
@@ -176,6 +177,109 @@ namespace Regnaris.Editor
         }
 
 
+        private static void RenderTransitionSequence(
+            Camera camera,
+            HybridProjectionCamera hybrid,
+            string outputRoot,
+            string regionName)
+        {
+            // The start is the fully orthographic/top-down local map state.
+            // The end is the fully perspective state used by the game camera.
+            const int frameCount = 61;
+            const int width = 960;
+            const int height = 540;
+            const int videoFps = 30;
+            const float startZoom = 0.70f;
+            const float endZoom = 1.0f;
+
+            string sequenceRoot = Path.Combine(outputRoot, "transition-frames", regionName);
+            Directory.CreateDirectory(sequenceRoot);
+            string timingPath = Path.Combine(outputRoot, "transition-frame-timing.csv");
+            var timing = new System.Text.StringBuilder();
+            timing.AppendLine("frame,progress,zoom,projection_blend,render_ms,fps,camera_x,camera_y,camera_z");
+
+            var sequenceTarget = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
+            {
+                antiAliasing = 1,
+                name = "REGNARIS 2D-to-3D Transition"
+            };
+            sequenceTarget.Create();
+            RenderTexture previousTarget = camera.targetTexture;
+            RenderTexture previousActive = RenderTexture.active;
+            float previousAspect = camera.aspect;
+            var frame = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.aspect = (float)width / height;
+                camera.targetTexture = sequenceTarget;
+                for (int index = 0; index < frameCount; index++)
+                {
+                    float progress = index / (float)(frameCount - 1);
+                    float eased = progress * progress * (3f - 2f * progress);
+                    float zoom = Mathf.Lerp(startZoom, endZoom, eased);
+                    hybrid.SetZoom(zoom);
+
+                    Matrix4x4 projection = camera.projectionMatrix;
+                    for (int element = 0; element < 16; element++)
+                    {
+                        float value = projection[element];
+                        if (float.IsNaN(value) || float.IsInfinity(value))
+                            throw new InvalidDataException(
+                                "Non-finite camera projection matrix at transition frame " + index);
+                    }
+
+                    var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                    if (GraphicsSettings.currentRenderPipeline != null)
+                    {
+                        var request = new RenderPipeline.StandardRequest { destination = sequenceTarget };
+                        if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                            throw new InvalidOperationException(
+                                "URP does not support the transition screenshot request.");
+                        RenderPipeline.SubmitRenderRequest(camera, request);
+                    }
+                    else
+                    {
+                        camera.Render();
+                    }
+
+                    RenderTexture.active = sequenceTarget;
+                    frame.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                    frame.Apply(false, false);
+                    byte[] png = frame.EncodeToPNG();
+                    string framePath = Path.Combine(sequenceRoot, "frame_" + index.ToString("D5") + ".png");
+                    File.WriteAllBytes(framePath, png);
+                    stopwatch.Stop();
+
+                    float milliseconds = Mathf.Max(0.001f, (float)stopwatch.Elapsed.TotalMilliseconds);
+                    Vector3 position = camera.transform.position;
+                    timing.Append(index).Append(',')
+                        .Append(progress.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(zoom.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(hybrid.ProjectionBlend.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(milliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append((1000f / milliseconds).ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(position.x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(position.y.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(position.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).AppendLine();
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previousActive;
+                camera.targetTexture = previousTarget;
+                camera.aspect = previousAspect;
+                UnityEngine.Object.DestroyImmediate(frame);
+                sequenceTarget.Release();
+                UnityEngine.Object.DestroyImmediate(sequenceTarget);
+            }
+
+            File.WriteAllText(timingPath, timing.ToString());
+            Debug.Log(
+                "REGNARIS transition PNG sequence rendered: region=" + regionName +
+                ", frames=" + frameCount + ", fps=" + videoFps +
+                ", startProjectionBlend=0, endProjectionBlend=1, output=" + sequenceRoot);
+        }
+
         private static void RenderRegion(
             string name,
             double latitude,
@@ -184,7 +288,8 @@ namespace Regnaris.Editor
             string outputRoot,
             Dictionary<TileKey, WorldTerrainManifestTile> records,
             Material terrainMaterial,
-            Material waterMaterial)
+            Material waterMaterial,
+            bool captureTransition)
         {
             var coordinate = new GeoCoordinate(latitude, longitude);
             ProjectedCoordinate projectedCenter = WebMercatorProjection.Project(coordinate);
@@ -288,6 +393,8 @@ namespace Regnaris.Editor
                 };
                 target.Create();
                 camera.targetTexture = target;
+                if (captureTransition)
+                    RenderTransitionSequence(camera, hybrid, outputRoot, name);
                 if (GraphicsSettings.currentRenderPipeline != null)
                 {
                     // Camera.Render() bypasses Scriptable Render Pipelines.
