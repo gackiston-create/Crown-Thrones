@@ -5,9 +5,9 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **4 / 100**
+- Package A (photorealistic graphics + true 3D geometry): **5 / 100**
 - Package B (bug-fixing): **3 / ~10**
-- Package C (render generation and delivery reliability): **3 / ~10**
+- Package C (render generation and delivery reliability): **4 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -129,6 +129,17 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ### Package C, Round 003: verify output after shader-patch restructuring
 - [Run #94](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506433409) completed successfully. Downloaded artifact [17317277712](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506433409/artifacts/17317277712) (5,348,054 bytes) and verified the ZIP contains three valid 1600x900 PNGs, `preview-report.txt`, and `render-quality.json`.
 - All three images opened and passed the render validator. The report identifies 30-arc-second ETOPO, 1025x1025 RGHT tiles, Burst/Mercator mesh generation, and the actual graphics device. This verifies delivery after the shader and patch restructuring.
+
+
+
+### Package A, Lap 005: soften procedural mineral tint transitions
+- Change: widened the mineral blend transition and reduced the cool-rock/warm-soil tint amplitudes to avoid hard, blocky color patches on low-relief terrain.
+- Verification: [Run #97](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507136226) completed both workflow jobs successfully. The three 1600x900 images passed the render-quality validator and the ZIP artifact [17317521829](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507136226/artifacts/17317521829) was downloaded and inspected.
+- Visual comparison against Run #94 shows the mottled mineral patches are less aggressive (MAE: Alps 3.064, Greece 1.670, Caucasus 3.126). The surface still lacks real albedo/roughness/vegetation texture and is not yet photorealistic, but the obvious color breakup is softened without breaking geometry or delivery.
+
+### Package C, Round 004: verify output after material shader adjustment
+- [Run #97](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507136226) completed terrain generation, RGHT verification, Unity rendering, image validation and artifact upload.
+- Downloaded artifact [17317521829](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507136226/artifacts/17317521829) and verified it contains three non-empty, readable 1600x900 PNGs plus the report and JSON quality metrics. All three validator results contain no problems.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
