@@ -819,3 +819,10 @@ diff --git a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader b/Assets/Regnar
 -                half depthBlend = saturate(0.52h + ripple * 0.18h);
 +                half depthBlend = saturate(0.52h + ripple * 0.045h);
                  half3 color = lerp(_DeepColor.rgb, _ShallowColor.rgb, depthBlend);
+
+diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/Editor/RegionalPreviewRender.cs
+--- a/Assets/Regnaris/Editor/RegionalPreviewRender.cs
++++ b/Assets/Regnaris/Editor/RegionalPreviewRender.cs
+@@ -132,7 +132,7 @@
+-            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
++            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.30f);
