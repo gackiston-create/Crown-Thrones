@@ -6,7 +6,7 @@ The GitHub Actions workflow uses the pinned `ubuntu-24.04` runner image. The ter
 
 ## Request a build from a push
 
-A push commit whose message contains `[build]` runs project validation, both global data pipelines, the Unity Personal licence check, Unity EditMode tests, and the ARM64 Android APK build. The Unity and APK jobs run only when the license is ready and the tests pass.
+A push commit whose message contains `[build]` runs project validation, both global data pipelines, the Unity Personal credential check, and the ARM64 Android APK build. The APK uses GameCI's Personal account activation when the email and password are present. EditMode tests run when the optional legacy ULF secret is also present; the APK waits for those tests when they run, and proceeds when that test job is skipped.
 
 Other data triggers are available: `[natural]` rebuilds only the natural-world layers, while `[data]` rebuilds both terrain and natural-world datasets. You can also start the workflow manually and select `build_android`, `build_world_data`, or `build_natural_data`.
 
