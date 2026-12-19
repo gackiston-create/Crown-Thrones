@@ -32,10 +32,17 @@ namespace Regnaris.Editor
         {
             CiBuild.GenerateStartupScene();
 
+            // GameCI runs the Editor inside its build container and does not
+            // consistently forward arbitrary workflow environment variables.
+            // Keep the data and output paths inside the Unity project so the
+            // renderer remains deterministic across runner/container boundaries.
+            string projectRoot = Directory.GetCurrentDirectory();
             string dataRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_DATA");
             string outputRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_OUTPUT");
-            if (string.IsNullOrWhiteSpace(dataRoot) || string.IsNullOrWhiteSpace(outputRoot))
-                throw new InvalidOperationException("REGNARIS_PREVIEW_DATA and REGNARIS_PREVIEW_OUTPUT are required.");
+            if (string.IsNullOrWhiteSpace(dataRoot))
+                dataRoot = Path.Combine(projectRoot, "BuildData", "WorldData");
+            if (string.IsNullOrWhiteSpace(outputRoot))
+                outputRoot = Path.Combine(projectRoot, "BuildData", "Previews");
 
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
                 throw new InvalidOperationException("Unity has no graphics device; perspective screenshots cannot be rendered.");
