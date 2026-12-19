@@ -77,6 +77,10 @@ namespace Regnaris.Editor
             if (terrainMaterial == null)
                 throw new InvalidOperationException("REGNARIS world terrain material is missing.");
 
+            // Blender has already converted the real RGHT center tiles into FBX
+            // assets under Assets/. Force synchronous import before loading meshes.
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
             Directory.CreateDirectory(outputRoot);
             int completed = 0;
             foreach (var region in Regions)
@@ -89,11 +93,48 @@ namespace Regnaris.Editor
 
             File.WriteAllText(
                 Path.Combine(outputRoot, "preview-report.txt"),
-                "Source: NOAA ETOPO 2022 60 Arc-Second, EGM2008, CC0 1.0\n" +
+                "Source: NOAA ETOPO 2022 15 Arc-Second, EGM2008, CC0 1.0\n" +
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
-                "Renderer: Unity HeightTileMeshBuilder + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Renderer: Blender RGHT-to-FBX center mesh + Unity RGHT neighbouring meshes + HybridProjectionCamera (perspective blend 1.0)\n" +
                 "Rendered regions: " + completed + "\n");
             AssetDatabase.Refresh();
+        }
+
+
+        private static Mesh LoadBlenderTerrainMesh(string regionName, float expectedTileSize)
+        {
+            string assetPath =
+                "Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_" +
+                regionName + ".fbx";
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (model == null)
+                throw new FileNotFoundException(
+                    "Blender-generated Unity terrain FBX was not imported: " + assetPath);
+
+            MeshFilter filter = model.GetComponentInChildren<MeshFilter>(true);
+            if (filter == null || filter.sharedMesh == null)
+                throw new InvalidDataException(
+                    "Blender FBX contains no Unity mesh: " + assetPath);
+
+            Mesh mesh = filter.sharedMesh;
+            Bounds bounds = mesh.bounds;
+            float tolerance = expectedTileSize * 0.02f;
+            if (Mathf.Abs(bounds.size.x - expectedTileSize) > tolerance ||
+                Mathf.Abs(bounds.size.z - expectedTileSize) > tolerance)
+                throw new InvalidDataException(
+                    "Blender FBX footprint does not match the RGHT tile: " +
+                    assetPath + " bounds=" + bounds.size +
+                    " expected=" + expectedTileSize);
+
+            if (bounds.size.y < 0.01f || mesh.vertexCount < 10000)
+                throw new InvalidDataException(
+                    "Blender FBX is flat or under-resolved: " + assetPath);
+
+            Debug.Log(
+                "REGNARIS Blender FBX loaded " + regionName +
+                ": vertices=" + mesh.vertexCount +
+                ", bounds=" + bounds.size);
+            return mesh;
         }
 
         private static void RenderRegion(
@@ -154,22 +195,33 @@ namespace Regnaris.Editor
                         if (!records.TryGetValue(key, out WorldTerrainManifestTile record))
                             continue;
 
-                        string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
-                        RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
                         ProjectedBounds bounds = key.GetProjectedBounds();
                         var localOrigin = new Vector3(
                             (float)(bounds.West - projectedCenter.Easting),
                             0f,
                             (float)(bounds.South - projectedCenter.Northing));
 
-                        Mesh mesh = HeightTileMeshBuilder.Build(
-                            data, (float)bounds.Width, 1f, localOrigin);
+                        Mesh mesh;
+                        if (key.X == center.X && key.Y == center.Y)
+                        {
+                            // The center tile is the actual Blender-authored mesh
+                            // generated from this exact RGHT tile by the CI bridge.
+                            mesh = LoadBlenderTerrainMesh(name, (float)bounds.Width);
+                        }
+                        else
+                        {
+                            string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
+                            RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
+                            mesh = HeightTileMeshBuilder.Build(
+                                data, (float)bounds.Width, 1f, Vector3.zero);
+                            ownedMeshes.Add(mesh);
+                        }
                         var tileObject = new GameObject("Terrain " + key);
                         tileObject.transform.SetParent(root.transform, false);
                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        tileObject.transform.localPosition = localOrigin;
                         tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
                         meshObjects.Add(tileObject);
-                        ownedMeshes.Add(mesh);
                     }
                 }
 
