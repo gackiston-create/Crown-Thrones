@@ -138,7 +138,8 @@ jobs:
             --python project/Tools/ci/blender_rght_to_fbx.py -- \
             --manifest project/BuildData/WorldData/world-terrain.json \
             --output project/Assets/Regnaris/Generated/BlenderTerrain \
-            --sample-stride 2
+            --sample-stride 2 \\
+            --vertical-exaggeration 3
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.fbx
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.fbx
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.fbx
