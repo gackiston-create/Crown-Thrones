@@ -59,4 +59,8 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Remote GitHub branch history and contents were inspected. There is no persistent local checkout exposed in this session, so a local working-tree `git status` cannot be truthfully reported; the remote branch consists of committed GitHub objects.
 
 
+
+- Follow-up Run [#83](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504972353) passed terrain generation and full file verification (208 tiles, 1025x1025), but Unity rejected the tile before mesh construction: `HeightTileFileReader.MaximumRuntimeResolution` was still 513. No preview artifact was produced; Package A Lap 003 remains incomplete.
+- Fixed the final runtime guard in [ac7c5aa](https://github.com/gackiston-create/Crown-Thrones/commit/ac7c5aa9ea6f86aa962611e762377de6bbf05436f40a3bb709768e9790764485), raising the Unity RGHT reader ceiling to 1025, and added an Editor regression test that decodes a real 1025x1025 RGHT payload in [4a9d983](https://github.com/gackiston-create/Crown-Thrones/commit/4a9d9833c07659a85fcaa915330cb91b3b9a1ef970ad35c78ed68c534c449987). The failed render is recorded as debugging, not as a completed lap. Counters remain A 2/100, B 1/~10, C 1/~10.
+
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
