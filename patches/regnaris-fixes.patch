@@ -8,7 +8,7 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
 +        // True-to-scale relief (1x, with Mercator correction applied in the mesh
 +        // builder) is almost invisible at a 600 km tile size, so previews use a
 +        // documented exaggeration. It is recorded in preview-report.txt.
-+        private const float PreviewVerticalExaggeration = 4f;
++        private const float PreviewVerticalExaggeration = 2f;
 +
          private static readonly (string Name, double Latitude, double Longitude)[] Regions =
          {
