@@ -215,7 +215,7 @@ def validate_natural_source_warp_strategy(root: Path = ROOT) -> list[str]:
         "worldcover-subsets",
         "GDAL_HTTP_MAX_RETRY=5",
         "label=\"WorldCover\"",
-        "worldcover_min_zoom\", type=int, default=4",
+        "--worldcover-min-zoom\", type=int, default=4",
     ):
         if token not in generator:
             errors.append(f"natural source warp strategy is missing: {token}")
