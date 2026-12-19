@@ -1269,8 +1269,8 @@ def parse_args() -> argparse.Namespace:
                         help="Forest management type GeoTIFF; only class 11 is accepted as unmanaged forest")
     parser.add_argument("--river-min-zoom", type=int, default=4,
                         help="Minimum zoom level for vector river rasterization")
-    parser.add_argument("--worldcover-min-zoom", type=int, default=2,
-                        help="Minimum zoom level for high-resolution remote WorldCover COG reads")
+    parser.add_argument("--worldcover-min-zoom", type=int, default=4,
+                        help="Minimum zoom level for spatially subset remote WorldCover COG reads")
     parser.add_argument("--rivers", action="append", default=[],
                         help="HydroRIVERS vector dataset (Shapefile or GeoPackage); repeatable")
     parser.add_argument("--wetlands", action="append", default=[],
