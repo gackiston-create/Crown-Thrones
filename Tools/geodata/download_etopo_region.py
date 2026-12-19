@@ -14,6 +14,8 @@ from pathlib import Path
 
 
 DATASET_URL = "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_30s.nc"
+DATASET_NAME = "ETOPO 2022 30 Arc-Second Global Relief Model"
+RESOLUTION_ARC_SECONDS = 30
 ATTRIBUTION = (
     "NOAA National Centers for Environmental Information (NCEI), "
     "ETOPO 2022 30 Arc-Second Global Relief Model, DOI: 10.25921/fd45-gt74"
@@ -112,7 +114,7 @@ def download_subset(output: Path, west: float, south: float, east: float, north:
             target.write(values, 1)
             target.update_tags(
                 VERTICAL_DATUM="EGM2008",
-                SOURCE="NOAA ETOPO 2022 60 Arc-Second Global Relief Model",
+                SOURCE=f"NOAA {DATASET_NAME}",
                 LICENSE=SOURCE_LICENSE,
             )
 
@@ -121,10 +123,10 @@ def download_subset(output: Path, west: float, south: float, east: float, north:
             raise RuntimeError("Converted regional GeoTIFF failed its structural check.")
 
     manifest = {
-        "dataset": "ETOPO 2022 60 Arc-Second Global Relief Model",
+        "dataset": DATASET_NAME,
         "datasetType": "DTM",
         "coverage": [west, south, east, north],
-        "resolutionArcSeconds": 30,
+        "resolutionArcSeconds": RESOLUTION_ARC_SECONDS,
         "coordinateReferenceSystem": "EPSG:4326",
         "verticalDatum": "EGM2008",
         "sourceUrl": DATASET_URL,
