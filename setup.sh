@@ -15,14 +15,6 @@ if [[ "$MODE" != "--check" ]]; then
   python -m pip install numpy pillow opencv-python-headless scikit-image trimesh pymeshlab imageio
   python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
   python -m pip install lpips pyoidn
-  OIDN_VERSION="2.5.1"
-  OIDN_ARCHIVE="/tmp/oidn-$OIDN_VERSION.x86_64.linux.tar.gz"
-  curl --fail --location --retry 3 "https://github.com/RenderKit/oidn/releases/download/v$OIDN_VERSION/oidn-$OIDN_VERSION.x86_64.linux.tar.gz" --output "$OIDN_ARCHIVE"
-  $SUDO mkdir -p /opt/oidn
-  $SUDO tar -xzf "$OIDN_ARCHIVE" -C /opt/oidn --strip-components=1
-  $SUDO ln -sf /opt/oidn/bin/oidnDenoise /usr/local/bin/oidnDenoise
-  echo "/opt/oidn/lib" | $SUDO tee /etc/ld.so.conf.d/regnaris-oidn.conf >/dev/null
-  $SUDO ldconfig
   if ! command -v npm >/dev/null 2>&1; then
     $SUDO apt-get install -y --no-install-recommends nodejs npm
   fi
