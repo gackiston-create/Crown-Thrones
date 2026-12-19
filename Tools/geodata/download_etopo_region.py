@@ -11,12 +11,14 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
 import rasterio
 from rasterio.crs import CRS
+from rasterio.enums import Resampling
+from rasterio.transform import from_origin
+from rasterio.vrt import WarpedVRT
 from rasterio.windows import Window
 
 
@@ -186,90 +188,95 @@ def download_subset(
             "sha256": checksum,
         })
 
-    # Open from north to south so the first chunk defines the mosaic's top edge.
-    ordered_chunks = sorted(
-        chunk_records, key=lambda item: item["rowStop"], reverse=True
+    lat_first = chunks[0][0]
+    lat_last = chunks[-1][1]
+    width = lon_last - lon_first + 1
+    total_height = lat_last - lat_first + 1
+    aligned_south = GRID_LAT_ORIGIN + lat_first * GRID_STEP
+    aligned_north = GRID_LAT_ORIGIN + lat_last * GRID_STEP
+    target_transform = from_origin(
+        aligned_west - (GRID_STEP * 0.5),
+        aligned_north + (GRID_STEP * 0.5),
+        GRID_STEP,
+        GRID_STEP,
     )
-    with ExitStack() as stack:
-        sources = [
-            (record, stack.enter_context(
-                rasterio.open(f'NETCDF:"{record["path"]}":z')
-            ))
-            for record in ordered_chunks
-        ]
-        top_record, top_source = sources[0]
-        if top_source.count != 1 or top_source.transform.a <= 0 or top_source.transform.e >= 0:
-            raise RuntimeError(
-                f"Unexpected ETOPO raster orientation or band count: "
-                f"{top_source.width}x{top_source.height}, {top_source.transform}"
-            )
+    target_crs = CRS.from_epsg(4326)
 
-        width = top_source.width
-        pixel_height = abs(top_source.transform.e)
-        row_windows = []
-        for record, source in sources:
-            if (
-                source.count != 1
-                or source.width != width
-                or abs(source.transform.a - top_source.transform.a) > 1e-12
-                or abs(source.transform.e - top_source.transform.e) > 1e-12
-                or abs(source.transform.c - top_source.transform.c) > 1e-9
-            ):
-                raise RuntimeError(
-                    f"Incompatible ETOPO chunk raster grid in {record['path'].name}"
-                )
-            row_offset_float = (
-                top_source.transform.f - source.transform.f
-            ) / pixel_height
-            row_offset = round(row_offset_float)
-            if abs(row_offset_float - row_offset) > 0.01:
-                raise RuntimeError(
-                    f"ETOPO chunk is not aligned to the mosaic grid: {record['path'].name}"
-                )
-            row_windows.append((row_offset, source.height, record, source))
+    with rasterio.open(
+        geotiff_path,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=total_height,
+        count=1,
+        dtype="float32",
+        crs=target_crs,
+        transform=target_transform,
+        nodata=float("nan"),
+        compress="deflate",
+        predictor=3,
+        tiled=True,
+    ) as target:
+        for record in sorted(
+            chunk_records, key=lambda item: item["rowStop"], reverse=True
+        ):
+            subdataset = f'NETCDF:"{record["path"]}":z'
+            row_offset = lat_last - record["rowStop"]
+            chunk_height = record["rowStop"] - record["rowStart"] + 1
+            window = Window(0, row_offset, width, chunk_height)
 
-        row_windows.sort(key=lambda item: item[0])
-        cursor = 0
-        for row_offset, height, record, _source in row_windows:
-            if row_offset != cursor:
-                raise RuntimeError(
-                    f"ETOPO latitude chunks overlap or leave a gap at row {cursor}"
-                )
-            cursor += height
-        total_height = cursor
+            with rasterio.open(subdataset) as source:
+                if source.count != 1 or source.transform.a <= 0 or source.transform.e >= 0:
+                    raise RuntimeError(
+                        f"Unexpected ETOPO chunk orientation in {record['path'].name}: "
+                        f"{source.width}x{source.height}, {source.transform}"
+                    )
+                if (
+                    abs(abs(source.transform.a) - GRID_STEP) > 1e-6
+                    or abs(abs(source.transform.e) - GRID_STEP) > 1e-6
+                ):
+                    raise RuntimeError(
+                        f"Unexpected ETOPO pixel spacing in {record['path'].name}: "
+                        f"{source.transform}"
+                    )
 
-        profile = top_source.profile.copy()
-        profile.update({
-            "driver": "GTiff",
-            "width": width,
-            "height": total_height,
-            "count": 1,
-            "dtype": "float32",
-            "crs": top_source.crs or CRS.from_epsg(4326),
-            "transform": top_source.transform,
-            "nodata": float("nan"),
-            "compress": "deflate",
-            "predictor": 3,
-            "tiled": True,
-        })
-        with rasterio.open(geotiff_path, "w", **profile) as target:
-            for row_offset, height, record, source in row_windows:
-                values = source.read(1, masked=True).astype("float32").filled(np.nan)
-                target.write(
-                    values,
-                    1,
-                    window=Window(0, row_offset, width, height),
-                )
+                vrt_options = {
+                    "crs": target_crs,
+                    "transform": target_transform,
+                    "width": width,
+                    "height": total_height,
+                    "resampling": Resampling.bilinear,
+                    "nodata": np.nan,
+                }
+                if source.nodata is not None:
+                    vrt_options["src_nodata"] = source.nodata
+
+                with WarpedVRT(source, **vrt_options) as aligned:
+                    values = aligned.read(1, window=window, masked=True)
+                    values = values.astype("float32").filled(np.nan)
+
+                if values.shape != (chunk_height, width):
+                    raise RuntimeError(
+                        f"ETOPO chunk mosaic shape mismatch in {record['path'].name}: "
+                        f"{values.shape}, expected {(chunk_height, width)}"
+                    )
+                if not np.isfinite(values).any():
+                    raise RuntimeError(
+                        f"ETOPO chunk produced no valid elevation samples: {record['path'].name}"
+                    )
+
+                target.write(values, 1, window=window)
                 print(
                     f"Mosaicked {record['path'].name}: "
-                    f"rows {row_offset}-{row_offset + height - 1}",
+                    f"rows {row_offset}-{row_offset + chunk_height - 1}",
                     flush=True,
                 )
-            target.update_tags(
-                VERTICAL_DATUM="EGM2008",
-                SOURCE=f"NOAA {DATASET_NAME}",
-                LICENSE=SOURCE_LICENSE,
-            )
+
+        target.update_tags(
+            VERTICAL_DATUM="EGM2008",
+            SOURCE=f"NOAA {DATASET_NAME}",
+            LICENSE=SOURCE_LICENSE,
+        )
 
     aggregate_digest = hashlib.sha256()
     for record in sorted(chunk_records, key=lambda item: item["rowStart"]):
@@ -293,17 +300,16 @@ def download_subset(
         "coverage": [west, south, east, north],
         "alignedCoverage": [
             aligned_west,
-            GRID_LAT_ORIGIN + chunks[0][0] * GRID_STEP,
+            aligned_south,
             aligned_east,
-            GRID_LAT_ORIGIN + chunks[-1][1] * GRID_STEP,
+            aligned_north,
         ],
         "resolutionArcSeconds": RESOLUTION_ARC_SECONDS,
         "coordinateReferenceSystem": "EPSG:4326",
         "verticalDatum": "EGM2008",
         "sourceUrl": DATASET_URL,
         "sourceQuery": (
-            f"z[({GRID_LAT_ORIGIN + chunks[0][0] * GRID_STEP:.12f}):1:"
-            f"({GRID_LAT_ORIGIN + chunks[-1][1] * GRID_STEP:.12f})]"
+            f"z[({aligned_south:.12f}):1:({aligned_north:.12f})]"
             f"[({aligned_west:.12f}):1:({aligned_east:.12f})]"
         ),
         "sourceQueries": [record["query"] for record in chunk_records],
