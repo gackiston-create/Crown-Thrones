@@ -77,6 +77,7 @@ namespace Regnaris.Editor
                 "Assets/Regnaris/Settings/REGNARIS_WorldWater.mat");
             if (terrainMaterial == null)
                 throw new InvalidOperationException("REGNARIS world terrain material is missing.");
+            RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
 
             // Blender has already converted the real RGHT center tiles into FBX
             // assets under Assets/. Force synchronous import before loading meshes.
