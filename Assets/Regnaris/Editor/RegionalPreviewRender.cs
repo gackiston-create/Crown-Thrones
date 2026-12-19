@@ -81,8 +81,6 @@ namespace Regnaris.Editor
             // Blender has already converted the real RGHT center tiles into FBX
             // assets under Assets/. Force synchronous import before loading meshes.
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-
-            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Directory.CreateDirectory(outputRoot);
             int completed = 0;
             foreach (var region in Regions)
@@ -97,7 +95,9 @@ namespace Regnaris.Editor
                 Path.Combine(outputRoot, "preview-report.txt"),
                 "Source: NOAA ETOPO 2022 15 Arc-Second, EGM2008, CC0 1.0\n" +
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
-                "Renderer: Blender RGHT-to-FBX center mesh + Unity RGHT neighbouring meshes + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Renderer: Blender RGHT-to-FBX center mesh + Unity Burst RGHT neighbouring meshes + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (Mercator-corrected)\n" +
+                "Graphics device: " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + "\n" +
                 "Rendered regions: " + completed + "\n");
             AssetDatabase.Refresh();
         }
@@ -118,7 +118,28 @@ namespace Regnaris.Editor
                 throw new InvalidDataException(
                     "Blender FBX contains no Unity mesh: " + assetPath);
 
-            Mesh mesh = filter.sharedMesh;
+            // Blender stores its native scene Z-up. FBX import preserves the
+            // source vertex basis in the mesh data, so bake the axis swap here:
+            // Blender (east, north, elevation) -> Unity (east, elevation, north).
+            // Reverse winding because swapping Y/Z changes handedness.
+            Mesh mesh = UnityEngine.Object.Instantiate(filter.sharedMesh);
+            mesh.name = filter.sharedMesh.name + " (REGNARIS Unity axes)";
+            Vector3[] vertices = mesh.vertices;
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] = new Vector3(vertices[i].x, vertices[i].z, vertices[i].y);
+            mesh.vertices = vertices;
+
+            int[] triangles = mesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int swap = triangles[i + 1];
+                triangles[i + 1] = triangles[i + 2];
+                triangles[i + 2] = swap;
+            }
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
             Bounds bounds = mesh.bounds;
             float tolerance = expectedTileSize * 0.02f;
             if (Mathf.Abs(bounds.size.x - expectedTileSize) > tolerance ||
@@ -217,8 +238,8 @@ namespace Regnaris.Editor
                             RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
                             mesh = TerrainTileMeshFactory.Build(
                                 data, key, previewFrame, PreviewVerticalExaggeration, true);
-                            ownedMeshes.Add(mesh);
                         }
+                        ownedMeshes.Add(mesh);
                         var tileObject = new GameObject("Terrain " + key);
                         tileObject.transform.SetParent(root.transform, false);
                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
