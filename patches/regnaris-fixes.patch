@@ -872,3 +872,10 @@ new file mode 100644
 +
 +## گام بعدی
 +۱) Commit و اجرای Workflow `regional-preview` و بررسی چشمی سه تصویر و `render-quality.json`. ۲) اگر کامپایل خطا داد، متن خطا را بفرستید تا اصلاح شود. ۳) سپس Development APK و تست روی دستگاه.
+
+diff --git a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader b/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
+--- a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
++++ b/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
+@@ -76,1 +76,1 @@
+-                half depthBlend = saturate(0.52h + ripple * 0.18h);
++                half depthBlend = saturate(0.52h + ripple * 0.045h);
