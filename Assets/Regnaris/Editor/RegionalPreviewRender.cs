@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Regnaris.Geography;
+using Regnaris.Streaming;
+using Regnaris.Terrain;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Regnaris.Editor
+{
+    /// <summary>
+    /// Renders real NOAA-derived RGHT tiles through the project's Unity terrain
+    /// mesh builder and hybrid perspective camera. This is not a procedural mock.
+    /// </summary>
+    public static class RegionalPreviewRender
+    {
+        private const int PreviewZoom = 6;
+        private const int ImageWidth = 1600;
+        private const int ImageHeight = 900;
+
+        private static readonly (string Name, double Latitude, double Longitude)[] Regions =
+        {
+            ("Alps_Central_Europe", 46.5d, 9.0d),
+            ("Greece_Aegean_Anatolia", 38.2d, 23.0d),
+            ("Caucasus", 42.2d, 44.0d)
+        };
+
+        public static void Render()
+        {
+            string dataRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_DATA");
+            string outputRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_OUTPUT");
+            if (string.IsNullOrWhiteSpace(dataRoot) || string.IsNullOrWhiteSpace(outputRoot))
+                throw new InvalidOperationException("REGNARIS_PREVIEW_DATA and REGNARIS_PREVIEW_OUTPUT are required.");
+
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                throw new InvalidOperationException("Unity has no graphics device; perspective screenshots cannot be rendered.");
+
+            string manifestPath = Path.Combine(dataRoot, "world-terrain.json");
+            if (!File.Exists(manifestPath))
+                throw new FileNotFoundException("Regional terrain manifest was not found.", manifestPath);
+
+            WorldTerrainManifest manifest = JsonUtility.FromJson<WorldTerrainManifest>(
+                File.ReadAllText(manifestPath));
+            if (manifest == null || manifest.tiles == null || manifest.tiles.Length == 0)
+                throw new InvalidDataException("Regional terrain manifest contains no tiles.");
+            if (Array.IndexOf(manifest.availableZooms, PreviewZoom) < 0)
+                throw new InvalidDataException("Regional dataset does not contain preview zoom " + PreviewZoom + ".");
+
+            var records = new Dictionary<TileKey, WorldTerrainManifestTile>();
+            foreach (WorldTerrainManifestTile record in manifest.tiles)
+                records[new TileKey(record.z, record.x, record.y)] = record;
+
+            Material terrainMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/Regnaris/Settings/REGNARIS_WorldTerrain.mat");
+            Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/Regnaris/Settings/REGNARIS_WorldWater.mat");
+            if (terrainMaterial == null)
+                throw new InvalidOperationException("REGNARIS world terrain material is missing.");
+
+            Directory.CreateDirectory(outputRoot);
+            int completed = 0;
+            foreach (var region in Regions)
+            {
+                RenderRegion(region.Name, region.Latitude, region.Longitude,
+                    dataRoot, outputRoot, records, terrainMaterial, waterMaterial);
+                completed++;
+                Debug.Log("REGNARIS regional preview rendered: " + region.Name);
+            }
+
+            File.WriteAllText(
+                Path.Combine(outputRoot, "preview-report.txt"),
+                "Source: NOAA ETOPO 2022 60 Arc-Second, EGM2008, CC0 1.0\n" +
+                "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
+                "Renderer: Unity HeightTileMeshBuilder + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Rendered regions: " + completed + "\n");
+            AssetDatabase.Refresh();
+        }
+
+        private static void RenderRegion(
+            string name,
+            double latitude,
+            double longitude,
+            string dataRoot,
+            string outputRoot,
+            Dictionary<TileKey, WorldTerrainManifestTile> records,
+            Material terrainMaterial,
+            Material waterMaterial)
+        {
+            var coordinate = new GeoCoordinate(latitude, longitude);
+            ProjectedCoordinate projectedCenter = WebMercatorProjection.Project(coordinate);
+            TileKey center = TileKey.FromCoordinate(coordinate, PreviewZoom);
+            ProjectedBounds centerBounds = center.GetProjectedBounds();
+            float tileSize = (float)centerBounds.Width;
+            var focus = new Vector3(0f, 450f, 0f);
+
+            var root = new GameObject("REGNARIS Preview " + name);
+            var cameraObject = new GameObject("REGNARIS Preview Camera");
+            cameraObject.tag = "MainCamera";
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.055f, 0.075f, 0.105f, 1f);
+            camera.fieldOfView = 48f;
+            camera.aspect = (float)ImageWidth / ImageHeight;
+            camera.nearClipPlane = 0.5f;
+            camera.farClipPlane = 5000000f;
+            HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
+            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
+
+            var lightObject = new GameObject("REGNARIS Preview Key Light");
+            Light keyLight = lightObject.AddComponent<Light>();
+            keyLight.type = LightType.Directional;
+            keyLight.intensity = 1.15f;
+            keyLight.shadows = LightShadows.Soft;
+            lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            RenderSettings.ambientLight = new Color(0.48f, 0.50f, 0.54f);
+
+            var meshObjects = new List<GameObject>();
+            var ownedMeshes = new List<Mesh>();
+            try
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    int y = center.Y + dy;
+                    if (y < 0 || y >= (1 << PreviewZoom))
+                        continue;
+
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int x = center.X + dx;
+                        if (x < 0 || x >= (1 << PreviewZoom))
+                            continue;
+
+                        var key = new TileKey(PreviewZoom, x, y);
+                        if (!records.TryGetValue(key, out WorldTerrainManifestTile record))
+                            continue;
+
+                        string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
+                        RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
+                        ProjectedBounds bounds = key.GetProjectedBounds();
+                        var localOrigin = new Vector3(
+                            (float)(bounds.West - projectedCenter.Easting),
+                            0f,
+                            (float)(bounds.South - projectedCenter.Northing));
+
+                        Mesh mesh = HeightTileMeshBuilder.Build(
+                            data, (float)bounds.Width, 1f, localOrigin);
+                        var tileObject = new GameObject("Terrain " + key);
+                        tileObject.transform.SetParent(root.transform, false);
+                        tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
+                        meshObjects.Add(tileObject);
+                        ownedMeshes.Add(mesh);
+                    }
+                }
+
+                if (meshObjects.Count < 4)
+                    throw new InvalidDataException(
+                        "Only " + meshObjects.Count + " neighbouring tiles were available for " + name + ".");
+
+                if (waterMaterial != null)
+                {
+                    GameObject water = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                    water.name = "REGNARIS Preview Sea";
+                    water.transform.SetParent(root.transform, false);
+                    water.transform.localPosition = Vector3.zero;
+                    water.transform.localScale = new Vector3(
+                        tileSize * 0.31f, 1f, tileSize * 0.31f);
+                    water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
+                    Collider collider = water.GetComponent<Collider>();
+                    if (collider != null) UnityEngine.Object.DestroyImmediate(collider);
+                }
+
+                var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
+                {
+                    antiAliasing = 2,
+                    name = "REGNARIS " + name + " Render"
+                };
+                target.Create();
+                camera.targetTexture = target;
+                camera.Render();
+
+                RenderTexture previous = RenderTexture.active;
+                RenderTexture.active = target;
+                var image = new Texture2D(ImageWidth, ImageHeight, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, ImageWidth, ImageHeight), 0, 0);
+                image.Apply(false, false);
+                RenderTexture.active = previous;
+
+                File.WriteAllBytes(
+                    Path.Combine(outputRoot, name + "_perspective.png"),
+                    image.EncodeToPNG());
+
+                UnityEngine.Object.DestroyImmediate(image);
+                camera.targetTexture = null;
+                target.Release();
+                UnityEngine.Object.DestroyImmediate(target);
+            }
+            finally
+            {
+                foreach (Mesh mesh in ownedMeshes)
+                    if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
+                foreach (GameObject item in meshObjects)
+                    if (item != null) UnityEngine.Object.DestroyImmediate(item);
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+                UnityEngine.Object.DestroyImmediate(lightObject);
+            }
+        }
+    }
+}
