@@ -576,12 +576,6 @@ diff --git a/Assets/Regnaris/Tests/Editor/GeographyAndTerrainTests.cs b/Assets/R
          private static byte[] BuildRghtTile(int width, int height, float[] samples)
          {
              Assert.AreEqual(width * height, samples.Length);
-Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/__pycache__/validate_natural_only.cpython-312.pyc and b/Tools/ci/__pycache__/validate_natural_only.cpython-312.pyc differ
-Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/__pycache__/validate_project.cpython-312.pyc and b/Tools/ci/__pycache__/validate_project.cpython-312.pyc differ
-Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/__pycache__/validate_render_image.cpython-312.pyc and b/Tools/ci/__pycache__/validate_render_image.cpython-312.pyc differ
-Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/tests/__pycache__/test_natural_only.cpython-312.pyc and b/Tools/ci/tests/__pycache__/test_natural_only.cpython-312.pyc differ
-Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/tests/__pycache__/test_natural_runtime_contract.cpython-312.pyc and b/Tools/ci/tests/__pycache__/test_natural_runtime_contract.cpython-312.pyc differ
-Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/tests/__pycache__/test_validate_render_image.cpython-312.pyc and b/Tools/ci/tests/__pycache__/test_validate_render_image.cpython-312.pyc differ
 diff --git a/Tools/ci/tests/test_validate_render_image.py b/Tools/ci/tests/test_validate_render_image.py
 --- a/Tools/ci/tests/test_validate_render_image.py	1970-01-01 00:00:00.000000000 +0000
 +++ b/Tools/ci/tests/test_validate_render_image.py	2026-12-19 12:36:33.460817279 +0000
