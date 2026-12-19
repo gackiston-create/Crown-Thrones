@@ -134,51 +134,58 @@ namespace Regnaris.Editor
                 throw new InvalidDataException(
                     "Blender FBX contains no Unity mesh: " + assetPath);
 
-            // Blender's FBX exporter writes Unity Y-up but maps northing to
-            // negative Z (axis_forward=-Z). The renderer's LocalWorldFrame uses
-            // positive Z north, so reflect Z and normalize the southwest corner
-            // to (0,0). Without this, the center tile is displaced by one full
-            // tile span and the sea plane occupies the center of the render.
+            // Unity's ModelImporter on this FBX path preserves the Blender
+            // vertex basis (east, north, elevation). Detect that from bounds,
+            // then convert to Unity (east, elevation, north). Do not assume the
+            // exporter metadata has already baked the axis conversion into the
+            // mesh vertices: the CI import bounds are the source of truth.
             Mesh mesh = UnityEngine.Object.Instantiate(filter.sharedMesh);
             mesh.name = filter.sharedMesh.name + " (REGNARIS Unity axes)";
-            Vector3[] vertices = mesh.vertices;
-            for (int i = 0; i < vertices.Length; i++)
-                vertices[i] = new Vector3(vertices[i].x, vertices[i].y, -vertices[i].z);
-            mesh.vertices = vertices;
-            mesh.RecalculateBounds();
-
-            Bounds unnormalizedBounds = mesh.bounds;
-            for (int i = 0; i < vertices.Length; i++)
-                vertices[i] = new Vector3(
-                    vertices[i].x - unnormalizedBounds.min.x,
-                    vertices[i].y,
-                    vertices[i].z - unnormalizedBounds.min.z);
-            mesh.vertices = vertices;
-            mesh.RecalculateBounds();
-
-            // Reflecting Z changes handedness. Correct triangle winding only if
-            // the imported mesh normals point down after the coordinate fix.
-            mesh.RecalculateNormals();
-            float normalYSum = 0f;
-            Vector3[] normals = mesh.normals;
-            for (int i = 0; i < normals.Length; i++)
-                normalYSum += normals[i].y;
-            if (normalYSum < 0f)
+            Bounds sourceBounds = mesh.bounds;
+            bool sourceIsZUp =
+                Mathf.Abs(sourceBounds.size.x - expectedTileSize) <= expectedTileSize * 0.02f &&
+                Mathf.Abs(sourceBounds.size.y - expectedTileSize) <= expectedTileSize * 0.02f &&
+                sourceBounds.size.z < expectedTileSize * 0.5f;
+            if (sourceIsZUp)
             {
-                int[] triangles = mesh.triangles;
-                for (int i = 0; i < triangles.Length; i += 3)
-                {
-                    int swap = triangles[i + 1];
-                    triangles[i + 1] = triangles[i + 2];
-                    triangles[i + 2] = swap;
-                }
-                mesh.triangles = triangles;
+                Vector3[] vertices = mesh.vertices;
+                for (int i = 0; i < vertices.Length; i++)
+                    vertices[i] = new Vector3(vertices[i].x, vertices[i].z, vertices[i].y);
+                mesh.vertices = vertices;
                 mesh.RecalculateNormals();
-                normalYSum = 0f;
-                normals = mesh.normals;
+
+                // Axis permutation changes handedness. Correct winding only
+                // when the measured normals point down in Unity's Y-up space.
+                float normalYSum = 0f;
+                Vector3[] normals = mesh.normals;
                 for (int i = 0; i < normals.Length; i++)
                     normalYSum += normals[i].y;
+                if (normalYSum < 0f)
+                {
+                    int[] triangles = mesh.triangles;
+                    for (int i = 0; i < triangles.Length; i += 3)
+                    {
+                        int swap = triangles[i + 1];
+                        triangles[i + 1] = triangles[i + 2];
+                        triangles[i + 2] = swap;
+                    }
+                    mesh.triangles = triangles;
+                    mesh.RecalculateNormals();
+                }
             }
+
+            // Normalize only the mesh's horizontal origin. The local tile
+            // transform below then places its southwest corner on the RGHT grid.
+            Bounds horizontalBounds = mesh.bounds;
+            Vector3[] normalizedVertices = mesh.vertices;
+            for (int i = 0; i < normalizedVertices.Length; i++)
+                normalizedVertices[i] = new Vector3(
+                    normalizedVertices[i].x - horizontalBounds.min.x,
+                    normalizedVertices[i].y,
+                    normalizedVertices[i].z - horizontalBounds.min.z);
+            mesh.vertices = normalizedVertices;
+            mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
 
             Bounds bounds = mesh.bounds;
             float tolerance = expectedTileSize * 0.02f;
