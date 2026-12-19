@@ -941,7 +941,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                         [tile_worldcover],
                                         np.uint8,
                                         0,
-                                        label="WorldCover",
+                                        label=f"WorldCover ({subset_count} COGs)",
                                     )
                         glwd_classes = (
                             warp_group(glwd, np.uint8, 0, label="GLWD")
@@ -953,12 +953,20 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                 4: 6,
                                 5: 5,
                             }.get(zoom, 4)
-                            river_mask = river_rasterizer.rasterize(
-                                (left, bottom, right, top),
-                                transform,
-                                shape,
-                                min_strahler_order=min_strahler_order,
-                            ) > 0
+                            try:
+                                river_mask = river_rasterizer.rasterize(
+                                    (left, bottom, right, top),
+                                    transform,
+                                    shape,
+                                    min_strahler_order=min_strahler_order,
+                                ) > 0
+                            except Exception as exc:
+                                raise RuntimeError(
+                                    f"HydroRIVERS rasterization failed for XYZ "
+                                    f"{zoom}/{x}/{y}; bounds={(left, bottom, right, top)}; "
+                                    f"minimum_order={min_strahler_order}; "
+                                    f"cause={type(exc).__name__}: {exc}"
+                                ) from exc
 
                         has_glwd_features = (
                             glwd_classes is not None and np.any(glwd_classes)
@@ -997,6 +1005,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                 np.float32,
                                 np.nan,
                                 Resampling.average,
+                                label="human-modification",
                             )
                             if human_modification and has_naturalness_candidates
                             else None
