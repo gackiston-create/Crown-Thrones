@@ -5,9 +5,9 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **5 / 100**
+- Package A (photorealistic graphics + true 3D geometry): **6 / 100**
 - Package B (bug-fixing): **4 / ~10**
-- Package C (render generation and delivery reliability): **5 / ~10**
+- Package C (render generation and delivery reliability): **6 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -150,6 +150,17 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ### Package C, Round 005: verify artifact after visual regression repair
 - [Run #98](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507174858) successfully generated terrain, rendered three regions, validated images and uploaded artifact [17318190137](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507174858/artifacts/17318190137).
 - Downloaded and inspected the archive. It contains three valid 1600x900 PNGs and the report/quality JSON; all images open and pass validation. This confirms the output remains deliverable after reverting the problematic material tint.
+
+
+
+### Package A, Lap 006: lower perspective camera pitch to expose terrain volume
+- Change: lowered the perspective camera pitch from 42° to 32°. This changes the viewing geometry, not the underlying DEM, to expose more of the terrain's vertical profile and create a visible distant horizon.
+- Verification: [Run #100](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507821462) completed both jobs successfully. Unity rendered all three regions with nine 1025x1025 terrain meshes per region.
+- Inspection: the three images show a clearer horizon and stronger near-to-far depth than the 42° baseline. Coverage is 0.870-0.874 because the upper frame now contains real sky/background instead of being filled entirely by terrain; all quality checks still pass. The lower pitch improves the perception of 3D relief, although the surface material remains stylized and the map is not photorealistic.
+
+### Package C, Round 006: verify lower-pitch camera render delivery
+- [Run #100](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507821462) successfully generated the 1025x1025 terrain, rendered and validated three 1600x900 PNGs, and uploaded artifact [17317878311](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507821462/artifacts/17317878311).
+- Downloaded and inspected the ZIP, report and quality JSON. All three PNGs open correctly and pass the validator; the report identifies the expected 30-arc-second ETOPO source and 3x preview relief.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
