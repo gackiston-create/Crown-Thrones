@@ -146,10 +146,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
     if (
         args.resolution < 17
-        or args.resolution > 513
+        or args.resolution > 1025
         or (args.resolution - 1) & (args.resolution - 2)
     ):
-        raise ValueError("resolution must be 2^n + 1, between 17 and 513")
+        raise ValueError("resolution must be 2^n + 1, between 17 and 1025")
     if args.zoom_min < 0 or args.zoom_max > 30 or args.zoom_min > args.zoom_max:
         raise ValueError("zoom range must satisfy 0 <= zoom_min <= zoom_max <= 30")
     if not math.isfinite(args.vertical_unit_scale) or args.vertical_unit_scale <= 0:
