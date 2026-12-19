@@ -5,9 +5,9 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **6 / 100**
-- Package B (bug-fixing): **4 / ~10**
-- Package C (render generation and delivery reliability): **6 / ~10**
+- Package A (photorealistic graphics + true 3D geometry): **7 / 100**
+- Package B (bug-fixing): **6 / ~10**
+- Package C (render generation and delivery reliability): **7 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -174,5 +174,25 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ### Package C, Round 006: verify lower-pitch render and artifact integrity
 - Run #100 completed terrain generation, RGHT verification, Unity rendering, all image checks and artifact upload.
 - Downloaded artifact [17317878311](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50507821462/artifacts/17317878311); verified all three PNGs and the report/quality JSON. All images are 1600x900 and open correctly. Coverage is 0.872 / 0.874 / 0.870; the lower coverage is the expected horizon/sky composition rather than a failed render.
+
+
+### Package A, Lap 007: add directional wave normals and controlled water highlights
+- Change: the water shader now derives a continuous normal from two analytic wave gradients, uses a view-dependent Fresnel response, and adds restrained directional specular highlights. The follow-up tuning reduced normal amplitude and specular strength to avoid subpixel glints.
+- Verification: [Run #111](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510074548) completed successfully. The Greece/Aegean render shows directional wave bands and more readable water surface response; all three images passed validation. The water remains stylized rather than physically complete, but it is no longer a featureless flat fill.
+
+### Package B, Round 005: remove overlapping water-shader CI patch
+- Root cause: after the water shader was improved in the runtime source, the CI patch still attempted to rewrite the same water depth-blend line. Runs #105-106 failed before Unity could complete.
+- Fix: removed the duplicate water-shader hunk from `patches/regnaris-fixes.patch`, leaving the runtime shader as the single source of truth.
+- Verification: Run #107 reached Unity and generated all three images, proving the patch conflict was removed. Its image-quality step then exposed a separate speckle regression, addressed in Round 006.
+
+### Package B, Round 006: revert noisy analytic terrain-normal experiment
+- Experiment: replaced `Mesh.RecalculateNormals` with per-grid central/one-sided derivatives to reduce tile-edge normal bias. Runs #104 and #107 showed Alps speckle rising from 0.019 to 0.021; a five-point derivative experiment in Run #109 increased speckle further to 0.026 (Alps) and 0.023 (Caucasus).
+- Fix: reverted the custom normal stencils and their unexecuted regression test, restoring the proven `RecalculateNormals` path.
+- Verification: [Run #111](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510074548) passed all three image checks with speckle 0.019 / 0.010 / 0.016. The custom-normal experiment is rejected and is not counted as an A lap.
+
+### Package C, Round 007: verify render after water and mesh-normal recovery
+- [Run #111](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510074548) successfully generated 1025x1025 terrain, rendered all three regions, passed image validation, and uploaded artifact [17318432819](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510074548/artifacts/17318432819).
+- Downloaded and inspected the artifact. All three PNGs are non-empty 1600x900 images; report and quality JSON are present; each image opens and passes the validator.
+
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
