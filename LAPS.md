@@ -7,7 +7,7 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 - Package A (photorealistic graphics + true 3D geometry): **7 / 100**
 - Package B (bug-fixing): **6 / ~10**
-- Package C (render generation and delivery reliability): **7 / ~10**
+- Package C (render generation and delivery reliability): **8 / ~10**
 
 ## Baseline (not counted as a lap)
 
@@ -193,6 +193,13 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ### Package C, Round 007: verify render after water and mesh-normal recovery
 - [Run #111](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510074548) successfully generated 1025x1025 terrain, rendered all three regions, passed image validation, and uploaded artifact [17318432819](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510074548/artifacts/17318432819).
 - Downloaded and inspected the artifact. All three PNGs are non-empty 1600x900 images; report and quality JSON are present; each image opens and passes the validator.
+
+
+
+### Package C, Round 008: preserve diagnostic images independently of validation
+- Change: the regional-preview workflow now uploads a diagnostics archive immediately after Unity has produced the PNGs, before running the perceptual quality validator. A later validation failure can no longer erase access to the raw rendered evidence.
+- Verification: [Run #112](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510108343) completed successfully and uploaded both diagnostics artifact [17319130812](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510108343/artifacts/17319130812) and final artifact [17319215535](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50510108343/artifacts/17319215535).
+- Downloaded and inspected both ZIPs. The diagnostics archive contains all three non-empty PNGs and the preview report; the final archive additionally contains `render-quality.json`. SHA-256 hashes of the three PNGs match exactly between both artifacts. All three images are 1600x900 and the final validator reports no problems. This closes the gap observed in Runs #104-109, where a quality-check failure prevented access to the just-rendered images.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
