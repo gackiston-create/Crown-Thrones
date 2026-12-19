@@ -332,8 +332,16 @@ jobs:
 
   android-development-build:
     name: Android Development APK
-    needs: [license-check, world-terrain-data, natural-river-data]
-    if: needs.license-check.outputs.personal_ready == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.build_android) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]')))
+    needs: [license-check, world-terrain-data, natural-river-data, unity-editmode]
+    if: >-
+      always() &&
+      needs.license-check.result == 'success' &&
+      needs.world-terrain-data.result == 'success' &&
+      needs.natural-river-data.result == 'success' &&
+      (needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped') &&
+      needs.license-check.outputs.personal_ready == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.build_android) ||
+       (github.event_name == 'push' && contains(github.event.head_commit.message, '[build]')))
     runs-on: ubuntu-24.04
     steps:
       - name: Download source archive
