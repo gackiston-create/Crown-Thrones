@@ -139,6 +139,8 @@ jobs:
           python-version: "3.12"
       - name: Install image validation dependencies
         run: python -m pip install numpy pillow
+      - name: Make Unity preview outputs writable for validation
+        run: sudo chmod -R a+rwX project/BuildData/Previews
       - name: Validate terrain render quality
         shell: bash
         run: |
