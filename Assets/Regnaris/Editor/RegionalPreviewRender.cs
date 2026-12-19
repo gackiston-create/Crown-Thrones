@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Regnaris.CameraSystem;
 using Regnaris.Geography;
 using Regnaris.Streaming;
 using Regnaris.Terrain;
