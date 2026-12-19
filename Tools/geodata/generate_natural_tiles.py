@@ -335,6 +335,79 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
     return vrt_path
 
 
+def subset_mosaic_vrt(
+    source_vrt: Path,
+    vrt_path: Path,
+    bounds: tuple[float, float, float, float],
+) -> tuple[Path | None, int]:
+    """Write a tile-local VRT containing only source COGs intersecting bounds.
+
+    The source VRT is a metadata-only index for the full collection. Keeping
+    thousands of remote COG references out of each individual warp avoids
+    repeatedly asking GDAL to traverse the entire global source mosaic.
+    Bounds are expressed in the source VRT CRS.
+    """
+    root = ET.parse(source_vrt).getroot()
+    geotransform_text = root.findtext("GeoTransform")
+    if not geotransform_text:
+        raise ValueError(f"source VRT has no geotransform: {source_vrt}")
+
+    transform = [float(value.strip()) for value in geotransform_text.split(",")]
+    if len(transform) != 6 or transform[2] != 0 or transform[4] != 0:
+        raise ValueError(f"source VRT has an unsupported geotransform: {source_vrt}")
+
+    origin_x, pixel_width, _, origin_y, _, pixel_height = transform
+    tile_left, tile_bottom, tile_right, tile_top = map(float, bounds)
+    band = root.find("VRTRasterBand")
+    if band is None:
+        raise ValueError(f"source VRT has no raster band: {source_vrt}")
+
+    selected = []
+    for source in band.findall("SimpleSource"):
+        destination = source.find("DstRect")
+        if destination is None:
+            continue
+        x_offset = float(destination.attrib["xOff"])
+        y_offset = float(destination.attrib["yOff"])
+        width = float(destination.attrib["xSize"])
+        height = float(destination.attrib["ySize"])
+        source_left = origin_x + x_offset * pixel_width
+        source_right = source_left + width * pixel_width
+        source_top = origin_y + y_offset * pixel_height
+        source_bottom = source_top + height * pixel_height
+        if (
+            source_right <= tile_left
+            or source_left >= tile_right
+            or source_top <= tile_bottom
+            or source_bottom >= tile_top
+        ):
+            continue
+        selected.append(source)
+
+    if not selected:
+        return None, 0
+
+    subset_root = ET.Element(root.tag, root.attrib)
+    for child in root:
+        if child is not band:
+            subset_root.append(ET.fromstring(ET.tostring(child)))
+            continue
+
+        subset_band = ET.Element(child.tag, child.attrib)
+        for band_child in child:
+            if band_child.tag != "SimpleSource" or band_child in selected:
+                subset_band.append(ET.fromstring(ET.tostring(band_child)))
+        subset_root.append(subset_band)
+
+    vrt_path.parent.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(subset_root).write(
+        vrt_path,
+        encoding="utf-8",
+        xml_declaration=True,
+    )
+    return vrt_path, len(selected)
+
+
 class RiverRasterizer:
     """Keep vector datasets open and rasterize only spatially filtered reaches."""
 
@@ -587,7 +660,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
             GDAL_HTTP_MULTIRANGE="YES",
             GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
             CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.TIF",
-            GDAL_CACHEMAX=128,
+            GDAL_CACHEMAX=128,\n            GDAL_HTTP_MAX_RETRY=5,\n            GDAL_HTTP_RETRY_DELAY=2,\n            GDAL_HTTP_TIMEOUT=60,\n            GDAL_HTTP_CONNECTTIMEOUT=30,
         ):
             vrt_paths = {
                 name: build_mosaic_vrt(paths, vrt_directory / f"{name}.vrt")
@@ -775,27 +848,37 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
                         shape = (resolution, resolution)
 
-                        def warp_group(group: list, dtype, fill, resampling=None):
+                        def warp_group(group: list, dtype, fill, resampling=None, label="source"):
                             merged = np.full(shape, fill, dtype=dtype)
                             for dataset in group:
                                 tile = np.full(shape, fill, dtype=dtype)
-                                reproject(
-                                    source=rasterio.band(dataset, 1),
-                                    destination=tile,
-                                    src_transform=dataset.transform,
-                                    src_crs=dataset.crs,
-                                    src_nodata=dataset.nodata,
-                                    dst_transform=transform,
-                                    dst_crs="EPSG:3857",
-                                    dst_nodata=fill,
-                                    resampling=(
-                                        transform_resampling
-                                        if resampling is None else resampling
-                                    ),
-                                    init_dest_nodata=True,
-                                    warp_mem_limit=64,
-                                    num_threads=1,
-                                )
+                                try:
+                                    reproject(
+                                        source=rasterio.band(dataset, 1),
+                                        destination=tile,
+                                        src_transform=dataset.transform,
+                                        src_crs=dataset.crs,
+                                        src_nodata=dataset.nodata,
+                                        dst_transform=transform,
+                                        dst_crs="EPSG:3857",
+                                        dst_nodata=fill,
+                                        resampling=(
+                                            transform_resampling
+                                            if resampling is None else resampling
+                                        ),
+                                        init_dest_nodata=True,
+                                        warp_mem_limit=64,
+                                        num_threads=1,
+                                    )
+                                except Exception as exc:
+                                    raise RuntimeError(
+                                        f"{label} GDAL warp failed for XYZ "
+                                        f"{zoom}/{x}/{y}; source={dataset.name}; "
+                                        f"source_crs={dataset.crs}; "
+                                        f"source_bounds={dataset.bounds}; "
+                                        f"destination_bounds={(left, bottom, right, top)}; "
+                                        f"cause={type(exc).__name__}: {exc}"
+                                    ) from exc
                                 valid = (
                                     np.isfinite(tile)
                                     if np.issubdtype(tile.dtype, np.floating) and np.isnan(fill)
@@ -809,18 +892,43 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         # overview levels is wasteful and can exhaust hosted
                         # runner resources. GLWD still supplies verified
                         # global water/wetland features at those scales.
-                        worldcover_for_zoom = (
+                        source_classes = np.zeros(shape, dtype=np.uint8)
+                        if (
                             worldcover
-                            if zoom >= getattr(args, "worldcover_min_zoom", 0)
-                            else []
-                        )
-                        source_classes = (
-                            warp_group(worldcover_for_zoom, np.uint8, 0)
-                            if worldcover_for_zoom
-                            else np.zeros(shape, dtype=np.uint8)
-                        )
+                            and zoom >= getattr(args, "worldcover_min_zoom", 0)
+                        ):
+                            worldcover_bounds = transform_bounds(
+                                "EPSG:3857",
+                                worldcover[0].crs,
+                                left,
+                                bottom,
+                                right,
+                                top,
+                                densify_pts=21,
+                            )
+                            subset_path, subset_count = subset_mosaic_vrt(
+                                vrt_paths["worldcover"],
+                                vrt_directory / "worldcover-subsets" /
+                                str(zoom) / str(x) / f"{y}.vrt",
+                                worldcover_bounds,
+                            )
+                            if subset_path is not None:
+                                if processed_tiles == 1 or processed_tiles % 25 == 0:
+                                    print(
+                                        f"WorldCover XYZ {zoom}/{x}/{y}: "
+                                        f"{subset_count} intersecting COG sources",
+                                        flush=True,
+                                    )
+                                with rasterio.open(subset_path) as tile_worldcover:
+                                    source_classes = warp_group(
+                                        [tile_worldcover],
+                                        np.uint8,
+                                        0,
+                                        label="WorldCover",
+                                    )
                         glwd_classes = (
-                            warp_group(glwd, np.uint8, 0) if glwd else None
+                            warp_group(glwd, np.uint8, 0, label="GLWD")
+                            if glwd else None
                         )
                         river_mask = np.zeros(shape, dtype=bool)
                         if river_paths and zoom >= args.river_min_zoom:
@@ -859,11 +967,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         )
 
                         natural_mask = (
-                            warp_group(natural, np.uint8, 0) > 0
+                            warp_group(natural, np.uint8, 0, label="naturalness") > 0
                             if natural and (has_tree_cover or has_shrub_grass_or_mangrove) else None
                         )
                         bare_ground_mask = (
-                            warp_group(bare_ground, np.uint8, 0) > 0
+                            warp_group(bare_ground, np.uint8, 0, label="bare-ground") > 0
                             if bare_ground and has_bare_ground else None
                         )
                         human_modification_score = (
@@ -892,11 +1000,11 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                 else:
                                     bare_ground_mask |= no_detected_human_modification
                         forest_management_mask = (
-                            warp_group(forest_management, np.uint8, 0) == 11
+                            warp_group(forest_management, np.uint8, 0, label="forest-management") == 11
                             if forest_management and has_tree_cover else None
                         )
                         hydro_mask = (
-                            warp_group(hydro, np.uint8, 0) > 0
+                            warp_group(hydro, np.uint8, 0, label="hydrography") > 0
                             if hydro and has_permanent_water
                             else np.zeros(shape, dtype=bool)
                         )
@@ -905,15 +1013,15 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         if not hydro and not river_paths:
                             hydro_mask = None
                         wetland_mask = (
-                            warp_group(wetlands, np.uint8, 0) > 0
+                            warp_group(wetlands, np.uint8, 0, label="wetlands") > 0
                             if wetlands and has_wetlands else None
                         )
                         snow_mask = (
-                            warp_group(snow, np.uint8, 0) > 0
+                            warp_group(snow, np.uint8, 0, label="snow") > 0
                             if snow and has_snow_ice else None
                         )
                         climate_classes = (
-                            warp_group(climate, np.uint8, 0)
+                            warp_group(climate, np.uint8, 0, label="climate")
                             if climate and (has_moss_lichen or has_bare_ground) else None
                         )
                         classes = map_worldcover_classes(
