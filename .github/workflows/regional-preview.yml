@@ -122,12 +122,12 @@ jobs:
           path: project/BuildData/WorldData
       - name: Install reproducible graphics toolchain from setup.sh
         shell: bash
-        run: bash setup.sh --ci
+        run: bash project/setup.sh --ci
       - name: Smoke-test every graphics and validation tool
         shell: bash
         run: |
           set -euo pipefail
-          python Tools/ci/graphics_toolchain_smoke.py --output BuildData/GraphicsToolchainSmoke
+          python project/Tools/ci/graphics_toolchain_smoke.py --output project/BuildData/GraphicsToolchainSmoke
       - name: Blender imports verified RGHT tiles and exports Unity FBX terrain
         shell: bash
         run: |
@@ -200,17 +200,17 @@ jobs:
           file project/BuildData/Previews/*.png
           ls -lh project/BuildData/Previews
       - name: Verify graphics toolchain after Unity rendering
-        run: bash setup.sh --check
+        run: bash project/setup.sh --check
       - name: Analyze and encode the real 2D-to-3D camera transition
         shell: bash
         run: |
           set -euo pipefail
-          python Tools/ci/validate_transition_video.py \
-            --frames BuildData/Previews/transition-frames/Alps_Central_Europe \
-            --timing BuildData/Previews/transition-frame-timing.csv \
-            --output BuildData/Previews/transition-2d-to-3d.mp4 \
-            --metrics BuildData/Previews/transition-metrics.json \
-            --keyframes BuildData/Previews/transition-keyframes \
+          python project/Tools/ci/validate_transition_video.py \
+            --frames project/BuildData/Previews/transition-frames/Alps_Central_Europe \
+            --timing project/BuildData/Previews/transition-frame-timing.csv \
+            --output project/BuildData/Previews/transition-2d-to-3d.mp4 \
+            --metrics project/BuildData/Previews/transition-metrics.json \
+            --keyframes project/BuildData/Previews/transition-keyframes \
             --fps 30
       - name: Upload 2D-to-3D transition video and frame evidence
         if: always()
@@ -218,12 +218,12 @@ jobs:
         with:
           name: REGNARIS-2D-to-3D-Transition-Video
           path: |
-            BuildData/Previews/transition-2d-to-3d.mp4
-            BuildData/Previews/transition-metrics.json
-            BuildData/Previews/transition-metrics.csv
-            BuildData/Previews/transition-frame-timing.csv
-            BuildData/Previews/transition-keyframes
-            BuildData/Previews/transition-frames/Alps_Central_Europe
+            project/BuildData/Previews/transition-2d-to-3d.mp4
+            project/BuildData/Previews/transition-metrics.json
+            project/BuildData/Previews/transition-metrics.csv
+            project/BuildData/Previews/transition-frame-timing.csv
+            project/BuildData/Previews/transition-keyframes
+            project/BuildData/Previews/transition-frames/Alps_Central_Europe
           if-no-files-found: warn
           retention-days: 14
           compression-level: 1

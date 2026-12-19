@@ -249,9 +249,8 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
 
-### Blender tool evaluation: completed, not counted as a terrain-quality lap
-- Added a dedicated headless Blender CI workflow and a reproducible geometry smoke test.
-- Successful run: [REGNARIS Blender Geometry Smoke Test](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50519877151).
-- Verified Blender 4.0.2 generated a displaced subdivided mesh with 16,641 vertices, non-zero elevation range (0.158495), saved a native .blend file, reopened it, and passed structural/finite-value assertions. The resulting artifact was uploaded successfully.
-- Decision: keep Blender as an independently tested asset-authoring/procedural-geometry tool, but do not install it in every Unity render job. The current production preview pipeline already creates runtime terrain meshes from verified NOAA RGHT tiles; adding a second Blender-generated terrain representation without a defined Unity import/use path would duplicate geometry and complicate provenance. Its dedicated CI test remains available for future Blender-authored assets.
-- The Blender evaluation is closed. No Package A/B/C lap is counted because this was a tool-capability test, not a verified improvement to the rendered game.
+### Blender tool evaluation: superseded by production integration
+- Initial smoke evidence: [Run #4](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50522258033) verified Blender 4.0.2, a 16,641-vertex displaced mesh, native .blend save/reopen and GLB export/reimport.
+- The earlier decision to keep Blender outside the Unity render job was later superseded. Runs #160-163 integrated real NOAA RGHT center tiles through Blender FBX into the Unity regional renderer.
+- Run [#163](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50526850546) confirms all three Blender FBX meshes loaded in Unity (263,169 vertices each) and all three regional images rendered. The workflow ended at image-quality validation: the Alps luma standard deviation was 5.963 against a threshold of 6.0; Greece and Caucasus passed. This is a quality gate failure, not a Blender/Unity import failure.
+- Blender is now a production geometry stage for regional preview, with FBX for Unity and GLB for independent interchange validation.
