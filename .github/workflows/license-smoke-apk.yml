@@ -16,6 +16,9 @@ jobs:
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
 
       - name: Verify Unity Personal login secrets are present
         shell: bash
