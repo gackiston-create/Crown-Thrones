@@ -110,12 +110,15 @@ namespace Regnaris.Terrain
                         continue;
                     }
 
+                    // The terrain lies in the XZ plane with elevation on +Y.
+                    // Winding must produce upward-facing normals so URP back-face
+                    // culling does not discard the entire terrain from the camera.
                     triangles.Add(lowerLeft);
-                    triangles.Add(upperLeft);
-                    triangles.Add(lowerRight);
                     triangles.Add(lowerRight);
                     triangles.Add(upperLeft);
+                    triangles.Add(lowerRight);
                     triangles.Add(upperRight);
+                    triangles.Add(upperLeft);
                 }
             }
 
