@@ -1,0 +1,885 @@
+diff --git a/.github/workflows/regional-preview.yml b/.github/workflows/regional-preview.yml
+--- a/.github/workflows/regional-preview.yml	2026-12-19 12:14:15.000000000 +0000
++++ b/.github/workflows/regional-preview.yml	2026-12-19 12:36:47.812547467 +0000
+@@ -118,7 +118,23 @@
+           test -s project/BuildData/Previews/Caucasus_perspective.png
+           file project/BuildData/Previews/*.png
+           ls -lh project/BuildData/Previews
++      - name: Set up Python for image validation
++        uses: actions/setup-python@v5
++        with:
++          python-version: "3.12"
++      - name: Install image validation dependencies
++        run: python -m pip install numpy pillow
++      - name: Validate render quality (banding, speckle, contrast, coherence)
++        shell: bash
++        run: |
++          set -euo pipefail
++          python project/Tools/ci/validate_render_image.py \
++            project/BuildData/Previews/Alps_Central_Europe_perspective.png \
++            project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png \
++            project/BuildData/Previews/Caucasus_perspective.png \
++            --json project/BuildData/Previews/render-quality.json
+       - name: Upload Unity perspective renders
++        if: always()
+         uses: actions/upload-artifact@v4
+         with:
+           name: REGNARIS-Unity-Perspective-Previews
+diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/Editor/RegionalPreviewRender.cs
+--- a/Assets/Regnaris/Editor/RegionalPreviewRender.cs	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Editor/RegionalPreviewRender.cs	2026-12-19 12:36:08.245550098 +0000
+@@ -21,6 +21,11 @@
+         private const int ImageWidth = 1600;
+         private const int ImageHeight = 900;
+ 
++        // True-to-scale relief (1x, with Mercator correction applied in the mesh
++        // builder) is almost invisible at a 600 km tile size, so previews use a
++        // documented exaggeration. It is recorded in preview-report.txt.
++        private const float PreviewVerticalExaggeration = 6f;
++
+         private static readonly (string Name, double Latitude, double Longitude)[] Regions =
+         {
+             ("Alps_Central_Europe", 46.5d, 9.0d),
+@@ -91,7 +96,9 @@
+                 Path.Combine(outputRoot, "preview-report.txt"),
+                 "Source: NOAA ETOPO 2022 60 Arc-Second, EGM2008, CC0 1.0\n" +
+                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
+-                "Renderer: Unity HeightTileMeshBuilder + HybridProjectionCamera (perspective blend 1.0)\n" +
++                "Renderer: Unity TerrainTileMeshFactory (Burst, Mercator-corrected) + HybridProjectionCamera (perspective blend 1.0)\n" +
++                "Vertical exaggeration: " + PreviewVerticalExaggeration + "x\n" +
++                "Graphics device: " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + "\n" +
+                 "Rendered regions: " + completed + "\n");
+             AssetDatabase.Refresh();
+         }
+@@ -111,8 +118,9 @@
+             TileKey center = TileKey.FromCoordinate(coordinate, PreviewZoom);
+             ProjectedBounds centerBounds = center.GetProjectedBounds();
+             float tileSize = (float)centerBounds.Width;
+-            var focus = new Vector3(0f, 450f, 0f);
++            var focus = new Vector3(0f, 0f, 0f);
+ 
++            var previewFrame = new LocalWorldFrame(projectedCenter);
+             var root = new GameObject("REGNARIS Preview " + name);
+             var cameraObject = new GameObject("REGNARIS Preview Camera");
+             cameraObject.tag = "MainCamera";
+@@ -121,9 +129,8 @@
+             camera.backgroundColor = new Color(0.055f, 0.075f, 0.105f, 1f);
+             camera.fieldOfView = 48f;
+             camera.aspect = (float)ImageWidth / ImageHeight;
+-            camera.nearClipPlane = 0.5f;
+-            camera.farClipPlane = 5000000f;
+             HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
++            hybrid.TerrainReliefCeiling = 9000f * PreviewVerticalExaggeration * 2f;
+             hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
+ 
+             var lightObject = new GameObject("REGNARIS Preview Key Light");
+@@ -162,10 +169,13 @@
+                             0f,
+                             (float)(bounds.South - projectedCenter.Northing));
+ 
+-                        Mesh mesh = HeightTileMeshBuilder.Build(
+-                            data, (float)bounds.Width, 1f, localOrigin);
++                        // Same code path as the runtime streamer: Burst vertex job,
++                        // Mercator vertical correction, tile-local mesh.
++                        Mesh mesh = TerrainTileMeshFactory.Build(
++                            data, key, previewFrame, PreviewVerticalExaggeration, true);
+                         var tileObject = new GameObject("Terrain " + key);
+                         tileObject.transform.SetParent(root.transform, false);
++                        tileObject.transform.localPosition = localOrigin;
+                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                         tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
+                         meshObjects.Add(tileObject);
+@@ -192,7 +202,7 @@
+ 
+                 var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
+                 {
+-                    antiAliasing = 2,
++                    antiAliasing = 4,
+                     name = "REGNARIS " + name + " Render"
+                 };
+                 target.Create();
+@@ -243,6 +253,8 @@
+                     "REGNARIS preview diagnostics " + name +
+                     ": meshes=" + meshObjects.Count +
+                     ", visiblePixels=" + visiblePixelCount +
++                    ", near=" + camera.nearClipPlane +
++                    ", far=" + camera.farClipPlane +
+                     ", cameraPosition=" + camera.transform.position +
+                     ", focus=" + focus);
+ 
+diff --git a/Assets/Regnaris/Editor/RegnarisProjectSetup.cs b/Assets/Regnaris/Editor/RegnarisProjectSetup.cs
+--- a/Assets/Regnaris/Editor/RegnarisProjectSetup.cs	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Editor/RegnarisProjectSetup.cs	2026-12-19 12:35:57.904604679 +0000
+@@ -27,6 +27,46 @@
+ #pragma warning restore CS0618
+         }
+ 
++        private static void SetBool(SerializedObject asset, string name, bool value)
++        {
++            SerializedProperty property = asset.FindProperty(name);
++            if (property != null && property.propertyType == SerializedPropertyType.Boolean)
++                property.boolValue = value;
++        }
++
++        private static void SetInt(SerializedObject asset, string name, int value)
++        {
++            SerializedProperty property = asset.FindProperty(name);
++            if (property != null && property.propertyType == SerializedPropertyType.Integer)
++                property.intValue = value;
++        }
++
++        private static void SetFloat(SerializedObject asset, string name, float value)
++        {
++            SerializedProperty property = asset.FindProperty(name);
++            if (property != null && property.propertyType == SerializedPropertyType.Float)
++                property.floatValue = value;
++        }
++
++        /// <summary>
++        /// Terrain is lit by one directional light with no shadow casting
++        /// (shadow distance is metres, the map is hundreds of kilometres).
++        /// Shadow maps, HDR and extra lights only cost bandwidth on tile-based
++        /// mobile GPUs. Properties are looked up by name and skipped when a
++        /// URP version renames them, so this can never break the setup step.
++        /// </summary>
++        private static void ApplyMobilePipelineSettings(RenderPipelineAsset pipeline)
++        {
++            var asset = new SerializedObject(pipeline);
++            SetBool(asset, "m_MainLightShadowsSupported", false);
++            SetBool(asset, "m_AdditionalLightShadowsSupported", false);
++            SetBool(asset, "m_SupportsHDR", false);
++            SetBool(asset, "m_SupportsTerrainHoles", false);
++            SetInt(asset, "m_MSAA", 4);
++            SetFloat(asset, "m_RenderScale", 1f);
++            asset.ApplyModifiedPropertiesWithoutUndo();
++        }
++
+         [MenuItem("REGNARIS/Setup/Configure URP for Mobile")]
+         public static void ConfigureUrpForMobile()
+         {
+@@ -92,6 +132,7 @@
+                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
+             }
+ 
++            ApplyMobilePipelineSettings(pipeline);
+             GraphicsSettings.defaultRenderPipeline = pipeline;
+             int previousQuality = QualitySettings.GetQualityLevel();
+ 
+diff --git a/Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs b/Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs
+--- a/Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs	2026-12-19 12:35:06.816331404 +0000
+@@ -25,6 +25,18 @@
+         [SerializeField, Min(0.01f)] private float minimumNearClip = 0.1f;
+         [SerializeField, Min(100f)] private float maximumFarClip = 50000000f;
+ 
++        // Depth precision is governed by the far/near ratio, not by the near
++        // plane alone. The camera orbits at a distance derived from the zoom,
++        // so the near plane is kept as a fraction of that distance. A fixed
++        // 5e-6 fraction produced a depth step of several kilometres at
++        // continental zoom and caused banding and z-fighting.
++        [SerializeField, Range(0.005f, 0.2f)] private float nearClipDistanceFraction = 0.02f;
++
++        // Highest rendered terrain surface above the focus plane (after any
++        // vertical exaggeration). The near plane never moves beyond the point
++        // where this ceiling would be clipped.
++        [SerializeField, Min(0f)] private float terrainReliefCeiling = 9000f;
++
+         public float Zoom01
+         {
+             get => zoom01;
+@@ -47,10 +59,32 @@
+         public int EstimatedTileZoom =>
+             Mathf.Clamp(Mathf.RoundToInt(zoom01 * MaximumTileZoom), 0, MaximumTileZoom);
+ 
+-        public float CurrentAspect =>
+-            controlledCamera != null
+-                ? Mathf.Max(0.1f, controlledCamera.aspect)
+-                : Mathf.Max(0.1f, (float)Screen.width / Mathf.Max(1, Screen.height));
++        public float TerrainReliefCeiling
++        {
++            get => terrainReliefCeiling;
++            set => terrainReliefCeiling = Mathf.Max(0f, value);
++        }
++
++        public float CurrentAspect => ResolveAspect();
++
++        /// <summary>
++        /// Camera.aspect stops following the window once a custom projection
++        /// matrix is assigned, so a screen rotation on Android would stretch
++        /// the map. The pixel size of the actual render target is authoritative.
++        /// </summary>
++        private float ResolveAspect()
++        {
++            if (controlledCamera != null)
++            {
++                int width = controlledCamera.pixelWidth;
++                int height = controlledCamera.pixelHeight;
++                if (width > 0 && height > 0)
++                    return Mathf.Max(0.1f, (float)width / height);
++                return Mathf.Max(0.1f, controlledCamera.aspect);
++            }
++
++            return Mathf.Max(0.1f, (float)Screen.width / Mathf.Max(1, Screen.height));
++        }
+ 
+         private float EvaluateHalfHeight(float normalizedZoom)
+         {
+@@ -153,9 +187,21 @@
+             float perspectiveDistance = halfHeight / Mathf.Tan(fovRadians * 0.5f);
+             transform.position = focusPoint - (transform.forward * perspectiveDistance);
+ 
+-            float aspect = Mathf.Max(0.01f, controlledCamera.aspect);
++            float aspect = ResolveAspect();
+             float halfWidth = halfHeight * aspect;
+-            float nearClip = Mathf.Max(minimumNearClip, perspectiveDistance * 0.000005f);
++
++            // Visible ground spans roughly 0.85x to 1.45x the orbit distance at
++            // the default pitch, so a near plane at a small fraction of the
++            // distance clips nothing while keeping far/near in the hundreds.
++            float fractionalNear = perspectiveDistance * nearClipDistanceFraction;
++            float cameraHeight = Mathf.Max(0f, transform.position.y);
++            float clearance = cameraHeight - terrainReliefCeiling;
++            float ceilingLimitedNear = clearance > 0f
++                ? Mathf.Max(minimumNearClip, clearance * 0.5f)
++                : minimumNearClip;
++            float nearClip = Mathf.Max(
++                minimumNearClip,
++                Mathf.Min(fractionalNear, ceilingLimitedNear));
+             float farClip = Mathf.Min(
+                 maximumFarClip,
+                 Mathf.Max(nearClip + 100f, perspectiveDistance + (halfHeight * 2.5f)));
+@@ -192,6 +238,7 @@
+             globalOrthographicHalfHeight = Mathf.Max(1f, globalOrthographicHalfHeight);
+             localOrthographicHalfHeight = Mathf.Max(0.1f, localOrthographicHalfHeight);
+             maximumFarClip = Mathf.Max(100f, maximumFarClip);
++            terrainReliefCeiling = Mathf.Max(0f, terrainReliefCeiling);
+             minimumNearClip = Mathf.Clamp(minimumNearClip, 0.01f, maximumFarClip * 0.01f);
+         }
+     }
+diff --git a/Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader b/Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader
+--- a/Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader	2026-12-19 12:35:57.904409340 +0000
+@@ -27,9 +27,11 @@
+             HLSLPROGRAM
+             #pragma vertex Vert
+             #pragma fragment Frag
+-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+-            #pragma target 2.0
++            // Screen-space derivatives (fwidth) are required to fade surface
++            // detail that is smaller than a pixel, so SM 3.0 is the minimum.
++            // Main-light shadow keywords are intentionally absent: the shadow
++            // distance is tens of metres while the map is hundreds of km wide.
++            #pragma target 3.0
+ 
+             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+@@ -64,8 +66,7 @@
+                 float3 positionWS : TEXCOORD0;
+                 half3 normalWS : TEXCOORD1;
+                 float heightBlend : TEXCOORD2;
+-                float4 shadowCoord : TEXCOORD3;
+-                float2 uv : TEXCOORD4;
++                float2 uv : TEXCOORD3;
+             };
+ 
+             float Hash31(float3 p)
+@@ -110,7 +111,6 @@
+                 output.positionWS = positionInputs.positionWS;
+                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
+                 output.heightBlend = saturate(input.positionOS.y * _HeightScale);
+-                output.shadowCoord = GetShadowCoord(positionInputs);
+                 output.uv = input.uv;
+                 return output;
+             }
+@@ -118,7 +118,7 @@
+             half4 Frag(Varyings input) : SV_Target
+             {
+                 half3 normalWS = normalize(input.normalWS);
+-                Light mainLight = GetMainLight(input.shadowCoord);
++                Light mainLight = GetMainLight();
+                 half ndotl = saturate(dot(normalWS, mainLight.direction));
+ 
+                 half3 lowToHigh = lerp(
+@@ -135,9 +135,21 @@
+ 
+                 float3 stablePositionWS = input.positionWS + float3(
+                     _RegnarisWorldOrigin.x, 0.0, _RegnarisWorldOrigin.y);
++                // Procedural detail must never be finer than the pixel footprint.
++                // At continental zoom one pixel covers ~700 m, which is wider than
++                // both noise octaves; unfiltered, they alias into speckle and
++                // stripes. Fade each octave out as its period approaches 2 pixels.
++                float2 footprintXZ = fwidth(input.positionWS.xz);
++                float footprint = max(footprintXZ.x, footprintXZ.y);
++                float cyclesPerPixelA = footprint * _DetailScale;
++                float cyclesPerPixelB = footprint * _DetailScale * 2.7;
++                half fadeA = 1.0h - (half)smoothstep(0.12, 0.40, cyclesPerPixelA);
++                half fadeB = 1.0h - (half)smoothstep(0.12, 0.40, cyclesPerPixelB);
++
+                 float detailA = ValueNoise(stablePositionWS * _DetailScale);
+                 float detailB = ValueNoise(stablePositionWS * (_DetailScale * 2.7));
+-                half detail = (half)((detailA - 0.5) * 0.65 + (detailB - 0.5) * 0.35);
++                half detail = (half)((detailA - 0.5) * 0.65) * fadeA +
++                              (half)((detailB - 0.5) * 0.35) * fadeB;
+                 terrainColor *= 1.0h + detail * _DetailStrength;
+ 
+                 half4 naturalMask = SAMPLE_TEXTURE2D(_NaturalMask, sampler_NaturalMask, input.uv);
+@@ -147,7 +159,7 @@
+                     saturate(naturalMask.a * _NaturalMaskEnabled * _NaturalMaskStrength));
+ 
+                 half3 ambient = SampleSH(normalWS);
+-                half directLighting = 0.20h + ndotl * mainLight.shadowAttenuation * 0.80h;
++                half directLighting = 0.20h + ndotl * 0.80h;
+                 half3 direct = terrainColor * mainLight.color * directLighting;
+                 half3 shaded = direct + terrainColor * ambient * 0.34h;
+                 return half4(saturate(shaded), 1.0h);
+diff --git a/Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs b/Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs
+--- a/Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs	2026-12-19 12:35:38.186167737 +0000
+@@ -594,6 +594,40 @@
+                 }
+                 prioritizedDesiredTiles.RemoveRange(maxResidentTiles, overflow);
+             }
++
++            UpdateCameraReliefCeiling();
++        }
++
++        /// <summary>
++        /// Keeps the camera near plane behind the tallest terrain that is about
++        /// to be drawn. Using the real tile maxima (instead of a global worst
++        /// case) preserves depth precision when the camera is close to the ground.
++        /// </summary>
++        private void UpdateCameraReliefCeiling()
++        {
++            if (hybridCamera == null)
++                return;
++
++            float highest = 0f;
++            foreach (TileKey key in desiredTiles)
++            {
++                if (!manifestTiles.TryGetValue(key, out WorldTerrainManifestTile record))
++                    continue;
++
++                ProjectedBounds bounds = key.GetProjectedBounds();
++                float northingRadians = (float)(bounds.North /
++                    WebMercatorProjection.EarthRadiusMetres);
++                float mercatorScale = Mathf.Min(
++                    12f,
++                    (float)Math.Cosh(Mathf.Clamp(northingRadians, -3.1416f, 3.1416f)));
++                float top = Mathf.Max(0f, record.maximumElevation) *
++                            Mathf.Max(0f, verticalScale) * mercatorScale;
++                if (top > highest)
++                    highest = top;
++            }
++
++            // Small margin for exaggeration changes made between refreshes.
++            hybridCamera.TerrainReliefCeiling = highest * 1.1f + 50f;
+         }
+ 
+         private void ClearActiveTileSet()
+diff --git a/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs b/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs
+--- a/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Runtime/Terrain/BurstHeightTileMeshBuilder.cs	2026-12-19 12:35:19.988763471 +0000
+@@ -162,6 +162,13 @@
+         public float VerticalScale;
+         public float3 LocalOrigin;
+ 
++        // Web Mercator stretches horizontal distances by 1/cos(latitude)
++        // (= cosh(northing / R)). Elevations are real metres, so without this
++        // factor relief is flattened by 1.3x to 1.5x at European latitudes and
++        // by 2x or more further north. A value of 0 disables the correction.
++        public float MercatorRadiusMetres;
++        public float SouthNorthingMetres;
++
+         public void Execute(int index)
+         {
+             int x = index % Resolution;
+@@ -174,9 +181,20 @@
+             if (!math.isfinite(elevation))
+                 elevation = 0f;
+ 
++            float mercatorScale = 1f;
++            if (MercatorRadiusMetres > 0f)
++            {
++                // Clamp keeps cosh finite at the polar clamp of Web Mercator.
++                float northingRadians = math.clamp(
++                    (SouthNorthingMetres + (z * spacing)) / MercatorRadiusMetres,
++                    -3.1416f,
++                    3.1416f);
++                mercatorScale = math.cosh(northingRadians);
++            }
++
+             Positions[index] = LocalOrigin + new float3(
+                 x * spacing,
+-                elevation * VerticalScale,
++                elevation * VerticalScale * mercatorScale,
+                 z * spacing);
+ 
+             TextureCoordinates[index] = new float2(
+@@ -196,7 +214,8 @@
+             float tileSizeMetres,
+             float verticalScale,
+             Vector3 localOrigin,
+-            int batchSize = 128)
++            int batchSize = 128,
++            double mercatorSouthNorthing = double.NaN)
+         {
+             if (data == null || data.Samples == null ||
+                 data.Width < 2 || data.Height < 2 ||
+@@ -212,7 +231,8 @@
+                 tileSizeMetres,
+                 verticalScale,
+                 localOrigin,
+-                batchSize);
++                batchSize,
++                mercatorSouthNorthing);
+         }
+ 
+         public static HeightTileMeshBuildRequest Schedule(
+@@ -221,7 +241,8 @@
+             float tileSizeMetres,
+             float verticalScale,
+             Vector3 localOrigin,
+-            int batchSize = 128)
++            int batchSize = 128,
++            double mercatorSouthNorthing = double.NaN)
+         {
+             if (resolution < 2)
+                 throw new ArgumentOutOfRangeException(nameof(resolution));
+@@ -252,7 +273,13 @@
+                     Resolution = resolution,
+                     TileSizeMetres = tileSizeMetres,
+                     VerticalScale = verticalScale,
+-                    LocalOrigin = new float3(localOrigin.x, localOrigin.y, localOrigin.z)
++                    LocalOrigin = new float3(localOrigin.x, localOrigin.y, localOrigin.z),
++                    MercatorRadiusMetres = double.IsNaN(mercatorSouthNorthing)
++                        ? 0f
++                        : (float)Regnaris.Geography.WebMercatorProjection.EarthRadiusMetres,
++                    SouthNorthingMetres = double.IsNaN(mercatorSouthNorthing)
++                        ? 0f
++                        : (float)mercatorSouthNorthing
+                 };
+ 
+                 JobHandle handle = job.Schedule(samples.Length, batchSize);
+diff --git a/Assets/Regnaris/Runtime/Terrain/TerrainTileMeshFactory.cs b/Assets/Regnaris/Runtime/Terrain/TerrainTileMeshFactory.cs
+--- a/Assets/Regnaris/Runtime/Terrain/TerrainTileMeshFactory.cs	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Runtime/Terrain/TerrainTileMeshFactory.cs	2026-12-19 12:35:19.988940245 +0000
+@@ -27,7 +27,8 @@
+             TileKey tileKey,
+             LocalWorldFrame worldFrame,
+             float verticalScale = 1f,
+-            int batchSize = 128)
++            int batchSize = 128,
++            bool correctMercatorScale = true)
+         {
+             if (data == null)
+                 throw new ArgumentNullException(nameof(data));
+@@ -42,17 +43,19 @@
+                 (float)bounds.Width,
+                 verticalScale,
+                 Vector3.zero,
+-                batchSize);
++                batchSize,
++                correctMercatorScale ? bounds.South : double.NaN);
+         }
+ 
+         public static Mesh Build(
+             RuntimeHeightTileData data,
+             TileKey tileKey,
+             LocalWorldFrame worldFrame,
+-            float verticalScale = 1f)
++            float verticalScale = 1f,
++            bool correctMercatorScale = true)
+         {
+             using (HeightTileMeshBuildRequest request =
+-                   Schedule(data, tileKey, worldFrame, verticalScale))
++                   Schedule(data, tileKey, worldFrame, verticalScale, 128, correctMercatorScale))
+             {
+                 return request.Complete();
+             }
+diff --git a/Assets/Regnaris/Tests/Editor/GeographyAndTerrainTests.cs b/Assets/Regnaris/Tests/Editor/GeographyAndTerrainTests.cs
+--- a/Assets/Regnaris/Tests/Editor/GeographyAndTerrainTests.cs	2026-12-19 12:14:15.000000000 +0000
++++ b/Assets/Regnaris/Tests/Editor/GeographyAndTerrainTests.cs	2026-12-19 12:36:58.951294651 +0000
+@@ -281,6 +281,75 @@
+             }
+         }
+ 
++        [Test]
++        public void BurstBuilder_MercatorCorrectionRestoresTrueReliefAtHighLatitude()
++        {
++            byte[] bytes = BuildRghtTile(2, 2, new[] { 1000f, 1000f, 1000f, 1000f });
++            Assert.IsTrue(HeightTileFileReader.TryDecode(
++                bytes, out RuntimeHeightTileData data, out string error), error);
++
++            // South edge at 60 degrees north: Web Mercator stretches x/z by 1/cos(60) = 2.
++            double northing = WebMercatorProjection.Project(new GeoCoordinate(60d, 0d)).Northing;
++
++            using (HeightTileMeshBuildRequest request =
++                   BurstHeightTileMeshBuilder.Schedule(
++                       data, 100f, 1f, Vector3.zero, 1, northing))
++            {
++                Mesh mesh = request.Complete();
++                try
++                {
++                    Assert.AreEqual(2000f, mesh.vertices[0].y, 2f);
++                }
++                finally
++                {
++                    UnityEngine.Object.DestroyImmediate(mesh);
++                }
++            }
++        }
++
++        [Test]
++        public void BurstBuilder_WithoutMercatorArgumentKeepsLegacyHeights()
++        {
++            byte[] bytes = BuildRghtTile(2, 2, new[] { 1000f, 1000f, 1000f, 1000f });
++            Assert.IsTrue(HeightTileFileReader.TryDecode(
++                bytes, out RuntimeHeightTileData data, out string error), error);
++
++            using (HeightTileMeshBuildRequest request =
++                   BurstHeightTileMeshBuilder.Schedule(data, 100f, 1f, Vector3.zero, 1))
++            {
++                Mesh mesh = request.Complete();
++                try
++                {
++                    Assert.AreEqual(1000f, mesh.vertices[0].y, 1e-3f);
++                }
++                finally
++                {
++                    UnityEngine.Object.DestroyImmediate(mesh);
++                }
++            }
++        }
++
++        [Test]
++        public void HybridCamera_KeepsUsableDepthRatioAtContinentalZoom()
++        {
++            var cameraObject = new GameObject("Depth Ratio Test Camera");
++            try
++            {
++                Camera camera = cameraObject.AddComponent<Camera>();
++                HybridProjectionCamera hybrid =
++                    cameraObject.AddComponent<HybridProjectionCamera>();
++                hybrid.Configure(Vector3.zero, 1f, 22000000f, 626000f * 0.52f);
++
++                // A far/near ratio above ~1e5 leaves only kilometres of depth
++                // resolution in a 24-bit buffer; the old 5e-6 fraction gave 4e5.
++                Assert.Less(camera.farClipPlane / camera.nearClipPlane, 1000f);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(cameraObject);
++            }
++        }
++
+         private static byte[] BuildRghtTile(int width, int height, float[] samples)
+         {
+             Assert.AreEqual(width * height, samples.Length);
+Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/__pycache__/validate_natural_only.cpython-312.pyc and b/Tools/ci/__pycache__/validate_natural_only.cpython-312.pyc differ
+Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/__pycache__/validate_project.cpython-312.pyc and b/Tools/ci/__pycache__/validate_project.cpython-312.pyc differ
+Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/__pycache__/validate_render_image.cpython-312.pyc and b/Tools/ci/__pycache__/validate_render_image.cpython-312.pyc differ
+Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/tests/__pycache__/test_natural_only.cpython-312.pyc and b/Tools/ci/tests/__pycache__/test_natural_only.cpython-312.pyc differ
+Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/tests/__pycache__/test_natural_runtime_contract.cpython-312.pyc and b/Tools/ci/tests/__pycache__/test_natural_runtime_contract.cpython-312.pyc differ
+Binary files /tmp/orig/Crown-Thrones-main/Tools/ci/tests/__pycache__/test_validate_render_image.cpython-312.pyc and b/Tools/ci/tests/__pycache__/test_validate_render_image.cpython-312.pyc differ
+diff --git a/Tools/ci/tests/test_validate_render_image.py b/Tools/ci/tests/test_validate_render_image.py
+--- a/Tools/ci/tests/test_validate_render_image.py	1970-01-01 00:00:00.000000000 +0000
++++ b/Tools/ci/tests/test_validate_render_image.py	2026-12-19 12:36:33.460817279 +0000
+@@ -0,0 +1,92 @@
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++import numpy as np
++from PIL import Image
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++import validate_render_image as v  # noqa: E402
++
++W, H = 640, 360
++
++
++def fractal_height(seed: int = 3) -> np.ndarray:
++    rng = np.random.default_rng(seed)
++    field = np.zeros((H, W), dtype=np.float32)
++    for octave, amp in enumerate((1.0, 0.5, 0.25, 0.12, 0.06)):
++        cells = 4 * 2 ** octave
++        coarse = rng.random((cells + 1, cells + 1)).astype(np.float32)
++        ys = np.linspace(0, cells, H)
++        xs = np.linspace(0, cells, W)
++        y0 = np.minimum(ys.astype(int), cells - 1)
++        x0 = np.minimum(xs.astype(int), cells - 1)
++        fy = (ys - y0)[:, None]
++        fx = (xs - x0)[None, :]
++        a = coarse[np.ix_(y0, x0)]
++        b = coarse[np.ix_(y0, x0 + 1)]
++        c = coarse[np.ix_(y0 + 1, x0)]
++        d = coarse[np.ix_(y0 + 1, x0 + 1)]
++        field += amp * ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy)
++    return field
++
++
++def hillshade(height: np.ndarray) -> np.ndarray:
++    gy, gx = np.gradient(height * 40.0)
++    shade = np.clip(0.55 - 0.6 * gx - 0.4 * gy, 0, 1)
++    low = np.array([70, 90, 60], dtype=np.float32)
++    high = np.array([190, 170, 140], dtype=np.float32)
++    t = (height - height.min()) / (np.ptp(height) + 1e-6)
++    color = low[None, None, :] * (1 - t[..., None]) + high[None, None, :] * t[..., None]
++    return np.clip(color * (0.35 + shade[..., None]), 0, 255).astype(np.uint8)
++
++
++def save(array: np.ndarray, directory: str, name: str) -> Path:
++    path = Path(directory) / name
++    Image.fromarray(array).save(path)
++    return path
++
++
++class RenderImageValidatorTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++
++    def problems(self, image: np.ndarray) -> list:
++        return v.evaluate(v.measure(save(image, self.tmp.name, "x.png")))
++
++    def test_shaded_relief_passes(self):
++        self.assertEqual(self.problems(hillshade(fractal_height())), [])
++
++    def test_blank_frame_fails(self):
++        blank = np.full((H, W, 3), (14, 19, 27), dtype=np.uint8)
++        self.assertTrue(self.problems(blank))
++
++    def test_flat_uniform_terrain_fails(self):
++        flat = np.full((H, W, 3), 120, dtype=np.uint8)
++        flat[: H // 5] = (14, 19, 27)
++        self.assertTrue(self.problems(flat))
++
++    def test_pixel_noise_fails(self):
++        noise = np.random.default_rng(1).integers(0, 255, (H, W, 3), dtype=np.uint8)
++        self.assertTrue(self.problems(noise))
++
++    def test_relief_with_speckle_fails(self):
++        image = hillshade(fractal_height()).astype(np.int16)
++        rng = np.random.default_rng(5)
++        mask = rng.random((H, W)) < 0.06
++        image[mask] += rng.integers(-90, 90, (int(mask.sum()), 1))
++        self.assertTrue(any("speckle" in p for p in self.problems(np.clip(image, 0, 255).astype(np.uint8))))
++
++    def test_relief_with_horizontal_stripes_fails(self):
++        image = hillshade(fractal_height()).astype(np.int16)
++        stripe = np.zeros(H, dtype=np.int16)
++        stripe[::3] = 60
++        stripe[1::3] = -40
++        image += stripe[:, None, None]
++        self.assertTrue(any("banding" in p for p in self.problems(np.clip(image, 0, 255).astype(np.uint8))))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/Tools/ci/validate_render_image.py b/Tools/ci/validate_render_image.py
+--- a/Tools/ci/validate_render_image.py	1970-01-01 00:00:00.000000000 +0000
++++ b/Tools/ci/validate_render_image.py	2026-12-19 12:36:42.295328930 +0000
+@@ -0,0 +1,160 @@
++#!/usr/bin/env python3
++"""Reject terrain renders that are technically valid PNGs but visually broken.
++
++The previous check only counted pixels that differed from the clear colour, so
++a frame full of z-fighting stripes and speckle noise passed. This validator
++measures properties a real shaded-relief image has and a corrupted one lacks:
++
++* coverage      - fraction of pixels that are not the clear colour
++* contrast      - luminance spread (flat or washed-out frames fail)
++* speckle       - isolated pixels that disagree with their 3x3 neighbourhood
++* banding       - horizontal stripes: row-wise luminance changes that are not
++                  explained by the picture's own vertical structure
++* coherence     - how much of the image's detail survives an 8x box blur;
++                  noise has none, terrain has plenty
++
++Usage:  validate_render_image.py image.png [more.png ...] [--json report.json]
++Exit status is non-zero when any image fails.
++"""
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++from typing import Dict, List, Tuple
++
++import numpy as np
++from PIL import Image
++
++# Thresholds were calibrated against synthetic good/bad frames in
++# Tools/ci/tests/test_validate_render_image.py. Software (llvmpipe) rendering
++# is allowed: these measure structure, not exact pixel values.
++MIN_COVERAGE = 0.60
++MIN_LUMA_STD = 6.0
++MAX_SPECKLE = 0.020
++MAX_BANDING = 0.45
++MIN_COHERENCE = 0.55
++
++
++def luminance(rgb: np.ndarray) -> np.ndarray:
++    return rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722
++
++
++def box_blur(image: np.ndarray, radius: int) -> np.ndarray:
++    size = radius * 2 + 1
++    padded = np.pad(image, radius, mode="edge")
++    integral = np.cumsum(np.cumsum(padded, axis=0), axis=1)
++    integral = np.pad(integral, ((1, 0), (1, 0)))
++    h, w = image.shape
++    total = (
++        integral[size : size + h, size : size + w]
++        - integral[0:h, size : size + w]
++        - integral[size : size + h, 0:w]
++        + integral[0:h, 0:w]
++    )
++    return total / float(size * size)
++
++
++def median3(image: np.ndarray) -> np.ndarray:
++    padded = np.pad(image, 1, mode="edge")
++    h, w = image.shape
++    stack = np.stack(
++        [padded[dy : dy + h, dx : dx + w] for dy in range(3) for dx in range(3)]
++    )
++    return np.median(stack, axis=0)
++
++
++# Camera background used by Regnaris.Editor.RegionalPreviewRender (0.055, 0.075, 0.105).
++DEFAULT_CLEAR = (14, 19, 27)
++
++
++def measure(path: Path, clear_color: Tuple[int, int, int] = DEFAULT_CLEAR) -> Dict[str, float]:
++    with Image.open(path) as handle:
++        rgb = np.asarray(handle.convert("RGB"), dtype=np.float32)
++    height, width, _ = rgb.shape
++    luma = luminance(rgb)
++
++    clear = np.asarray(clear_color, dtype=np.float32)
++    covered = np.abs(rgb - clear).max(axis=2) > 6.0
++    coverage = float(covered.mean())
++
++    land = luma[covered] if covered.any() else luma.ravel()
++    luma_std = float(land.std())
++
++    # Speckle: isolated pixels far from the local median.
++    outliers = np.abs(luma - median3(luma)) > 14.0
++    speckle = float((outliers & covered).sum() / max(1, covered.sum()))
++
++    # Banding: remove the picture's smooth vertical trend, then measure what
++    # is left in the per-row means. Stripes show up as strong row-to-row
++    # alternation; perspective shading is smooth.
++    row_mean = luma.mean(axis=1)
++    kernel = np.ones(15) / 15.0
++    trend = np.convolve(np.pad(row_mean, 7, mode="edge"), kernel, mode="valid")
++    residual = row_mean - trend
++    scale = max(luma.std(), 1.0)
++    banding = float(residual.std() / scale)
++
++    # Coherence: share of image variance kept after blurring. Terrain keeps
++    # most of it; per-pixel noise loses nearly all.
++    blurred = box_blur(luma, 4)
++    coherence = float(blurred.std() / max(luma.std(), 1e-6))
++
++    return {
++        "width": float(width),
++        "height": float(height),
++        "coverage": coverage,
++        "luma_std": luma_std,
++        "speckle": speckle,
++        "banding": banding,
++        "coherence": coherence,
++    }
++
++
++def evaluate(metrics: Dict[str, float]) -> List[str]:
++    problems: List[str] = []
++    if metrics["coverage"] < MIN_COVERAGE:
++        problems.append(f"coverage {metrics['coverage']:.2f} < {MIN_COVERAGE}")
++    if metrics["luma_std"] < MIN_LUMA_STD:
++        problems.append(f"flat image: luminance std {metrics['luma_std']:.1f} < {MIN_LUMA_STD}")
++    if metrics["speckle"] > MAX_SPECKLE:
++        problems.append(f"speckle noise {metrics['speckle']:.3f} > {MAX_SPECKLE}")
++    if metrics["banding"] > MAX_BANDING:
++        problems.append(f"horizontal banding {metrics['banding']:.2f} > {MAX_BANDING}")
++    if metrics["coherence"] < MIN_COHERENCE:
++        problems.append(f"incoherent detail {metrics['coherence']:.2f} < {MIN_COHERENCE}")
++    return problems
++
++
++def main(argv: List[str]) -> int:
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("images", nargs="+", type=Path)
++    parser.add_argument("--json", type=Path, help="write metrics to this file")
++    parser.add_argument(
++        "--clear-color",
++        default=",".join(str(c) for c in DEFAULT_CLEAR),
++        help="camera background as R,G,B (default matches the preview renderer)",
++    )
++    args = parser.parse_args(argv)
++
++    clear_color = tuple(int(part) for part in args.clear_color.split(","))
++    report = {}
++    failed = False
++    for image in args.images:
++        metrics = measure(image, clear_color)
++        problems = evaluate(metrics)
++        report[image.name] = {"metrics": metrics, "problems": problems}
++        status = "FAIL" if problems else "ok"
++        print(f"[{status}] {image.name}: " + ", ".join(f"{k}={v:.3f}" for k, v in metrics.items() if k not in ("width", "height")))
++        for problem in problems:
++            print(f"       - {problem}")
++        failed = failed or bool(problems)
++
++    if args.json:
++        args.json.write_text(json.dumps(report, indent=2), encoding="utf-8")
++    return 1 if failed else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+diff --git a/Tools/geodata/requirements.txt b/Tools/geodata/requirements.txt
+--- a/Tools/geodata/requirements.txt	2026-12-19 12:14:15.000000000 +0000
++++ b/Tools/geodata/requirements.txt	2026-12-19 12:36:47.812547467 +0000
+@@ -2,3 +2,4 @@
+ rasterio>=1.4,<2
+ boto3>=1.35,<2
+ fiona>=1.10,<2
++pillow>=10.0
+diff --git a/docs/AUDIT_REPORT_FA.md b/docs/AUDIT_REPORT_FA.md
+--- a/docs/AUDIT_REPORT_FA.md	1970-01-01 00:00:00.000000000 +0000
++++ b/docs/AUDIT_REPORT_FA.md	2026-12-19 12:37:26.957842638 +0000
+@@ -0,0 +1,29 @@
++# گزارش ممیزی رندر زمین REGNARIS (۱۹ دسامبر ۲۰۲۶)
++
++## وضعیت راستی‌آزمایی
++این تغییرات **در محیط بدون Unity و بدون اینترنت** نوشته شدند. کد C# کامپایل نشده، رندر Unity اجرا نشده و APK ساخته نشده است. فقط بخش‌های Python (اعتبارسنج تصویر و تست‌ها) واقعاً اجرا و تست شده‌اند. هیچ‌یک از اصلاحات رندر تا زمان اجرای Workflow `regional-preview` و بررسی چشمی سه تصویر تأییدشده تلقی نمی‌شود.
++
++## ریشه‌های خرابی رندر (به ترتیب اثر)
++
++1. **دقت Depth Buffer (علت نوارها و لکه‌ها).** `near = distance × 5e-6` در فاصله‌ی ۷۳۱ کیلومتری یعنی Near ≈ ۳٫۷ متر و Far ≈ ۱۵۴۵ کیلومتر. در Depth ۲۴بیتی کوچک‌ترین گام قابل تفکیک ≈ **۸٫۷ کیلومتر** می‌شود، بزرگ‌تر از کل ناهمواری (≤ ۴٫۸ کیلومتر) و بزرگ‌تر از فاصله‌ی نمونه‌ها (≈ ۲٫۴ کیلومتر). نتیجه: Z-fighting بین مثلث‌های همسایه و با صفحه‌ی آب، به شکل نوارهای افقی. Near جدید ۲٪ فاصله است (گام Depth ≈ ۲٫۲ متر).
++2. **ناهمواری عملاً صفر در سایه‌زنی.** ارتفاع بدون اغراق و بدون تصحیح Mercator روی کاشی ۶۲۶ کیلومتری، نرمال‌ها را تقریباً عمودی می‌کند و نور یکنواخت می‌شود. Web Mercator فاصله‌ی افقی را در ۴۶٫۵° شمالی ۱٫۴۵ برابر می‌کند ولی ارتفاع بر حسب متر واقعی بود، پس ناهمواری مسطح‌تر از واقعیت بود. اکنون ارتفاع در Job با `cosh(northing/R)` تصحیح می‌شود و پیش‌نمایش اغراق ۶× دارد (در `preview-report.txt` ثبت می‌شود).
++3. **Aliasing نویز Shader (علت نقطه‌های پراکنده).** طول موج نویز ۸۳۳ و ۳۰۹ متر است ولی هر پیکسل ≈ ۷۲۴ متر را می‌پوشاند. اکنون هر Octave با `fwidth` وقتی به زیر ۲ پیکسل می‌رسد محو می‌شود.
++4. **اعتبارسنجی بی‌معنی.** فقط پیکسل‌های غیرپس‌زمینه شمرده می‌شد. اکنون `Tools/ci/validate_render_image.py` پوشش، کنتراست، لکه‌ای بودن (speckle)، نوارهای افقی و انسجام ساختار را می‌سنجد و در Workflow اجرا می‌شود. روی تصاویر مصنوعی خوب/بد با ۶ تست کالیبره شده است.
++
++## مشکلات دیگر که اصلاح شدند
++- `Camera.aspect` پس از ماتریس سفارشی با چرخش صفحه به‌روز نمی‌شد (کشیدگی احتمالی نقشه در اندروید). اکنون از اندازه‌ی پیکسلی هدف رندر استفاده می‌شود.
++- Shaderهای Shadow (فاصله‌ی سایه ۲۰ تا ۹۰ متر در دنیایی با صدها کیلومتر) حذف شدند: کمتر شدن Variantها و حجم، و حذف Shadow Map بی‌مصرف. تنظیمات URP موبایل (بدون Shadow/HDR، MSAA ۴×) در `ConfigureUrpForMobile` اعمال می‌شود.
++- اسکریپت پیش‌نمایش اکنون از همان مسیر تولیدی (Burst + تصحیح Mercator) استفاده می‌کند، نه یک Builder جداگانه.
++
++## فایل‌های تغییرکرده
++`HybridProjectionCamera.cs`، `BurstHeightTileMeshBuilder.cs`، `TerrainTileMeshFactory.cs`، `TerrainTileStreamingController.cs` (سقف ناهمواری برای Near)، `WorldTerrain.shader`، `RegnarisProjectSetup.cs`، `RegionalPreviewRender.cs`، `GeographyAndTerrainTests.cs` (+۳ تست)، `regional-preview.yml`، `requirements.txt`، `Tools/ci/validate_render_image.py` و تست آن.
++
++## آنچه بررسی نشد یا باقی مانده
++- `TerrainTileStreamingController` (۱۲۴۹ خط)، کنترل لمسی، `NaturalLandCoverTileLoader` و عملکرد LOD/Streaming/حافظه فقط سرسری مرور شدند؛ ممیزی عمیق آن‌ها انجام نشده است. LOD واقعی (مثلاً کاهش رزولوشن کاشی‌های دور) پیاده‌سازی نشده.
++- مرز کاشی‌ها: نرمال‌های مشترک در Streamer هست ولی شکاف بین سطوح مختلف زوم (Skirt/Stitching) بررسی نشده.
++- رنگ ارتفاعی (`_HeightScale`) هنوز بر پایه‌ی ارتفاع اغراق‌شده است و باید با مقدار `verticalScale` تنظیم شود.
++- ساخت APK: فقط Development APK با IL2CPP/ARM64 تعریف شده؛ Release با امضا (Keystore از GitHub Secrets) و تست روی گوشی واقعی وجود ندارد. پروژه آماده‌ی انتشار نیست.
++- رندر GitHub Actions با llvmpipe است؛ معیار نهایی باید روی GPU واقعی (Mali/Adreno) سنجیده شود.
++
++## گام بعدی
++۱) Commit و اجرای Workflow `regional-preview` و بررسی چشمی سه تصویر و `render-quality.json`. ۲) اگر کامپایل خطا داد، متن خطا را بفرستید تا اصلاح شود. ۳) سپس Development APK و تست روی دستگاه.
