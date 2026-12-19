@@ -22,7 +22,17 @@ def main():
     flow=cv2.calcOpticalFlowFarneback(gray_a,gray_b,None,0.5,3,15,3,5,1.2,0)
     flow_mean=float(np.linalg.norm(flow,axis=2).mean())
     ssim=float(structural_similarity(first,second,channel_axis=2,data_range=255))
-    model=lpips.LPIPS(net="alex",verbose=False).eval()
+    # LPIPS ships a trusted legacy state-dict checkpoint. PyTorch 2.6+
+    # defaults to weights_only=True, which rejects this pre-1.6 archive.
+    original_torch_load = torch.load
+    def trusted_lpips_load(*args, **kwargs):
+        kwargs.setdefault("weights_only", False)
+        return original_torch_load(*args, **kwargs)
+    torch.load = trusted_lpips_load
+    try:
+        model=lpips.LPIPS(net="alex",verbose=False).eval()
+    finally:
+        torch.load = original_torch_load
     def tensor(x): return torch.from_numpy(x.transpose(2,0,1)).float().unsqueeze(0)/127.5-1.0
     with torch.no_grad(): lpips_distance=float(model(tensor(first),tensor(second)).item())
     mesh=trimesh.creation.icosphere(subdivisions=2); glb=out/"toolchain_mesh.glb"; mesh.export(glb)

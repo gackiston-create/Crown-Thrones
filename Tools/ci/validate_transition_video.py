@@ -31,7 +31,13 @@ def main():
  if len(timing)!=len(files):raise RuntimeError(f"Timing rows {len(timing)} != frames {len(files)}")
  render_ms=[float(x["render_ms"]) for x in timing]
  if any(not math.isfinite(x) or x<=0 for x in render_ms):raise RuntimeError("Invalid frame render time")
- model=lpips.LPIPS(net="alex",verbose=False).eval()
+ original_torch_load=torch.load
+ def trusted_lpips_load(*args,**kwargs):
+  kwargs.setdefault("weights_only",False)
+  return original_torch_load(*args,**kwargs)
+ torch.load=trusted_lpips_load
+ try:model=lpips.LPIPS(net="alex",verbose=False).eval()
+ finally:torch.load=original_torch_load
  def tensor(frame):
   x=cv2.resize(frame,(64,64),interpolation=cv2.INTER_AREA)
   return torch.from_numpy(x.transpose(2,0,1)).float().unsqueeze(0)/127.5-1.0
