@@ -14,11 +14,27 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 1
+      - name: Download project source archive (avoid Git SHA algorithm mismatch)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          archive_dir="$(mktemp -d)"
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPOSITORY}/zipball/${COMMIT_SHA}" \
+            --output "${archive_dir}/source.zip"
+          unzip -q "${archive_dir}/source.zip" -d "${archive_dir}/extracted"
+          source_dir="$(find "${archive_dir}/extracted" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "${source_dir}"
+          cp -a "${source_dir}/." "${GITHUB_WORKSPACE}/"
+          test -d "${GITHUB_WORKSPACE}/Assets"
+          test -f "${GITHUB_WORKSPACE}/ProjectSettings/ProjectVersion.txt"
+          echo "Project source archive downloaded and verified."
 
       - name: Verify Unity Personal login secrets are present
         shell: bash
