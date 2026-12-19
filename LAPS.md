@@ -238,4 +238,13 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Downloaded artifact [17319806674](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50511644049/artifacts/17319806674). Verified three readable 1600x900 PNGs, preview report and quality JSON. All problem lists are empty. The report confirms the 30-arc-second NOAA source, 1025x1025 RGHT and current renderer configuration.
 
 
+
+### Run #123: test a filtered fine-scale terrain material octave (not counted)
+- Commit [3d01a71](https://github.com/gackiston-create/Crown-Thrones/commit/3d01a717dbe86c32947e41797c0923c1b0ca5326e63e038f1f2d8d0d0b2f1145) added a third, higher-frequency world-space mineral-detail octave with a pixel-footprint fade intended to add foreground grain without regional aliasing.
+- Run [#123](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50513034260) completed successfully. Both terrain generation and Unity rendering succeeded; all three PNGs were 1600x900; diagnostics and final render artifacts were uploaded.
+- Downloaded and inspected the three renders. Against Run #120, the image MAE was only 0.105-0.140 RGB levels, no pixels changed by more than two levels, and the quality metrics were effectively unchanged. The new octave was almost entirely filtered out at this camera scale, so it did not create a visible material improvement. This experiment is **not counted** as Package A.
+- Artifact: [REGNARIS-Unity-Perspective-Previews](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50513034260/artifacts/17319523805), 4,209,144 bytes; ZIP inspected and all three images opened. The terrain remains too uniform and stylized. The next material iteration should alter actual lighting response or use real land-cover/albedo data rather than adding another imperceptible color-noise octave.
+- Non-fatal warnings included unsupported unused URP built-in shaders, XKB symbols, Unity license-return, and Node deprecations. They did not prevent successful render or delivery.
+
+
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
