@@ -140,42 +140,6 @@ namespace Regnaris.Editor
         }
 
 
-        private static Mesh LoadBlenderTerrainMesh(string regionName, float expectedTileSize)
-        {
-            string assetPath =
-                "Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_" +
-                regionName + ".fbx";
-            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
-            if (model == null)
-                throw new FileNotFoundException(
-                    "Blender-generated Unity terrain FBX was not imported: " + assetPath);
-
-            MeshFilter filter = model.GetComponentInChildren<MeshFilter>(true);
-            if (filter == null || filter.sharedMesh == null)
-                throw new InvalidDataException(
-                    "Blender FBX contains no Unity mesh: " + assetPath);
-
-            Mesh mesh = filter.sharedMesh;
-            Bounds bounds = mesh.bounds;
-            float tolerance = expectedTileSize * 0.02f;
-            if (Mathf.Abs(bounds.size.x - expectedTileSize) > tolerance ||
-                Mathf.Abs(bounds.size.z - expectedTileSize) > tolerance)
-                throw new InvalidDataException(
-                    "Blender FBX footprint does not match the RGHT tile: " +
-                    assetPath + " bounds=" + bounds.size +
-                    " expected=" + expectedTileSize);
-
-            if (bounds.size.y < 0.01f || mesh.vertexCount < 10000)
-                throw new InvalidDataException(
-                    "Blender FBX is flat or under-resolved: " + assetPath);
-
-            Debug.Log(
-                "REGNARIS Blender FBX loaded " + regionName +
-                ": vertices=" + mesh.vertexCount +
-                ", bounds=" + bounds.size);
-            return mesh;
-        }
-
         private static void RenderRegion(
             string name,
             double latitude,
