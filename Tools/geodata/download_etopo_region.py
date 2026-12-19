@@ -13,9 +13,9 @@ import urllib.request
 from pathlib import Path
 
 
-DATASET_URL = "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_30s.nc"
-DATASET_NAME = "ETOPO 2022 30 Arc-Second Global Relief Model"
-RESOLUTION_ARC_SECONDS = 30
+DATASET_URL = "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_15s.nc"
+DATASET_NAME = "ETOPO 2022 15 Arc-Second Global Relief Model"
+RESOLUTION_ARC_SECONDS = 15
 ATTRIBUTION = (
     "NOAA National Centers for Environmental Information (NCEI), "
     "ETOPO 2022 30 Arc-Second Global Relief Model, DOI: 10.25921/fd45-gt74"
