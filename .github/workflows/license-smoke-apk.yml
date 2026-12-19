@@ -60,6 +60,7 @@ jobs:
           targetPlatform: Android
           buildMethod: Regnaris.Editor.CiBuild.BuildAndroid
           androidExportType: androidPackage
+          versioning: None
 
       - name: Verify APK output
         shell: bash
