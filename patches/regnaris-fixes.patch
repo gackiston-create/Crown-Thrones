@@ -841,6 +841,8 @@ new file mode 100644
 diff --git a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader b/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
 --- a/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
 +++ b/Assets/Regnaris/Runtime/Rendering/WorldWater.shader
-@@ -76,1 +76,1 @@
+@@ -75,3 +75,3 @@
+                 half ripple = (sin(phaseA) + cos(phaseB)) * 0.5h;
 -                half depthBlend = saturate(0.52h + ripple * 0.18h);
 +                half depthBlend = saturate(0.52h + ripple * 0.045h);
+                 half3 color = lerp(_DeepColor.rgb, _ShallowColor.rgb, depthBlend);
