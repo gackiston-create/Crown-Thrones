@@ -43,7 +43,7 @@ diff --git a/Assets/Regnaris/Editor/RegionalPreviewRender.cs b/Assets/Regnaris/E
 -            camera.farClipPlane = 5000000f;
              HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
 +            hybrid.TerrainReliefCeiling = 9000f * PreviewVerticalExaggeration * 2f;
- -           hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
+-            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
 +            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.30f);
  
              var lightObject = new GameObject("REGNARIS Preview Key Light");
