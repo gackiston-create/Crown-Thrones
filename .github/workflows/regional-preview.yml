@@ -1,5 +1,5 @@
 name: REGNARIS Regional Perspective Previews
-# Patch validation loop trigger (repaired new-file metadata)
+# Patch validation loop trigger (corrected /dev/null headers)
 
 on:
   push:
