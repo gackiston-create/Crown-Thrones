@@ -1,0 +1,53 @@
+name: REGNARIS Blender Geometry Smoke Test
+
+on:
+  push:
+    branches: ["agent/**"]
+    paths:
+      - "Tools/ci/blender_geometry_smoke_test.py"
+      - ".github/workflows/blender-geometry-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blender-geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download project source archive
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            | tar -xz --strip-components=1 -C project
+      - name: Install Blender
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender
+      - name: Generate and verify procedural terrain geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p BuildData/BlenderSmokeTest
+          REGNARIS_BLENDER_TEST_OUTPUT="$GITHUB_WORKSPACE/BuildData/BlenderSmokeTest" \
+            blender --background --factory-startup \
+            --python project/Tools/ci/blender_geometry_smoke_test.py
+          test -s BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.blend
+      - name: Upload generated Blender scene
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Blender-Geometry-Smoke-Test
+          path: BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.blend
+          if-no-files-found: error
+          retention-days: 7
