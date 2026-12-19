@@ -1,5 +1,5 @@
 name: REGNARIS Regional Perspective Previews
-# Patch validation loop trigger (preview relief and water tuning)
+# Patch validation loop trigger (preview relief and water tuning v2)
 
 on:
   push:
