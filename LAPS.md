@@ -5,7 +5,7 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **3 / 100**
+- Package A (photorealistic graphics + true 3D geometry): **4 / 100**
 - Package B (bug-fixing): **2 / ~10**
 - Package C (render generation and delivery reliability): **2 / ~10**
 
@@ -101,6 +101,18 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ### Recovery note: Run #83
 - Run [#83](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504972353) successfully generated and verified 1025x1025 source tiles, but failed in Unity because the runtime RGHT reader limit was still 513. This failure was corrected and is covered by Package B Round 002; it is not counted as a completed lap.
+
+
+
+### Package A, Lap 004: move procedural material detail into the visible continental scale
+- Change: lowered the world-space procedural detail frequency from 0.0012 to 0.00016 and increased its strength from 0.055 to 0.10. The original frequency was mostly filtered out by the shader's pixel-footprint fade at continental camera distances.
+- Verification: [Run #91](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506350250) completed both jobs successfully and uploaded artifact [17317296699](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506350250/artifacts/17317296699).
+- Inspection: all three 1600x900 renders passed validation. Pixel comparison against Run #87 shows real but subtle changes (MAE: Alps 0.844, Greece 0.456, Caucasus 0.879 RGB levels). Luminance spread changed slightly; the current images still read primarily as shaded relief, so this is a small material-detail improvement rather than photorealism.
+
+### Interrupted shader-patch recovery: Runs #92-93
+- Run [#92](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506355581) failed at patch application because Package A Lap 004/its follow-on material edit inserted new shader code inside a hunk that the CI patch still attempted to replace.
+- Run [#93](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50506428772) confirmed the same conflict. Neither run reached Unity or produced a render; neither counts as a completed A lap.
+- Recovery: moved the filtered-detail shader changes from the CI-only patch into the actual runtime `WorldTerrain.shader`, and removed that shader's diff block from `patches/regnaris-fixes.patch`. This makes the runtime game and preview use the same shader and prevents the patch from rewriting already-edited shader code. Run #94 is the end-to-end verification of this repair and the mineral/soil color response change; B Round 003 is not counted until that run passes.
 
 
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
