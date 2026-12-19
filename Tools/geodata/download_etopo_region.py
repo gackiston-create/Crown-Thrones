@@ -34,7 +34,7 @@ SOURCE_LICENSE = "CC0 1.0 Universal"
 GRID_STEP = RESOLUTION_ARC_SECONDS / 3600.0
 GRID_LAT_ORIGIN = -89.99791666666667
 GRID_LON_ORIGIN = 0.0020833333333333333
-MAX_ROWS_PER_CHUNK = 256
+MAX_ROWS_PER_CHUNK = 1024
 DOWNLOAD_ATTEMPTS = 3
 DOWNLOAD_TIMEOUT_SECONDS = 240
 
@@ -226,22 +226,25 @@ def download_subset(
             window = Window(0, row_offset, width, chunk_height)
 
             with rasterio.open(subdataset) as source:
-                if source.count != 1 or source.transform.a <= 0 or source.transform.e >= 0:
+                if source.count != 1 or source.width != width or source.height != chunk_height:
                     raise RuntimeError(
-                        f"Unexpected ETOPO chunk orientation in {record['path'].name}: "
-                        f"{source.width}x{source.height}, {source.transform}"
-                    )
-                if (
-                    abs(abs(source.transform.a) - GRID_STEP) > 1e-6
-                    or abs(abs(source.transform.e) - GRID_STEP) > 1e-6
-                ):
-                    raise RuntimeError(
-                        f"Unexpected ETOPO pixel spacing in {record['path'].name}: "
-                        f"{source.transform}"
+                        f"Unexpected ETOPO chunk dimensions in {record['path'].name}: "
+                        f"{source.width}x{source.height}, expected {width}x{chunk_height}"
                     )
 
+                # ERDDAP's final partial latitude slice can omit a usable
+                # affine transform even though its selected grid indices are
+                # exact. Reconstruct the source transform from the queried
+                # 15-second XYZ grid rather than trusting incomplete metadata.
+                source_transform = from_origin(
+                    aligned_west - (GRID_STEP * 0.5),
+                    record["north"] + (GRID_STEP * 0.5),
+                    GRID_STEP,
+                    GRID_STEP,
+                )
                 vrt_options = {
                     "src_crs": source.crs or target_crs,
+                    "src_transform": source_transform,
                     "crs": target_crs,
                     "transform": target_transform,
                     "width": width,
