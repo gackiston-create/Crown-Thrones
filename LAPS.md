@@ -80,4 +80,27 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Run #87 completed data generation, artifact transfer, Unity mesh generation, image validation and preview upload. Three preview PNGs plus report/quality metadata were delivered in artifact [17316961840](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278/artifacts/17316961840).
 - The 1025x1025 source terrain archive is approximately 597 MB. Rendering takes materially longer than the 513 grid, but completed successfully on the hosted runner. Keep this cost visible when later optimizing APK/runtime memory and download size.
 
+
+### Package A, Lap 003: native-resolution 1025x1025 terrain geometry
+- Change: upgraded the zoom-6 terrain mesh input from 513x513 to 1025x1025, matching the higher-resolution NOAA ETOPO 30-arc-second source. The full generation, manifest, RGHT decoder, and Unity reader limits now agree at 1025.
+- Successful verification: [Run #87](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278). Both jobs succeeded. NOAA generation and full per-tile checksum/header/DEFLATE/CRC verification passed for 208 tiles; Unity built nine meshes for each of three regions and rendered all three screenshots.
+- Render artifact: [REGNARIS-Unity-Perspective-Previews](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278/artifacts/17316961840).
+- Inspection: all PNGs are 1600x900 and pass image validation. The Alps and Caucasus now show substantially sharper, visibly volumetric ridge/valley structure than the 513-resolution baseline; the Greece render has more defined islands and relief. This is a real geometry-detail improvement. Remaining gaps are substantial: the terrain is still monochrome/shaded-relief rather than photorealistic, broad flat/NoData-looking patches and coastline transitions need investigation, and the surface lacks convincing rock/soil/vegetation materials. No claim of photorealism is made.
+- Diagnostics: all three images report coverage 1.000; luma standard deviation 21.18 / 23.22 / 22.71; speckle 0.016 / 0.008 / 0.013; banding 0.033 / 0.025 / 0.032; coherence 0.815 / 0.944 / 0.894. All quality checks passed.
+- Report confirms NOAA ETOPO 2022 30 Arc-Second, EGM2008, RGHT zoom 6 at 1025x1025, TerrainTileMeshFactory with Burst and Mercator correction, 3x vertical exaggeration, OpenGLCore/llvmpipe. These metrics validate render integrity, not perceptual realism.
+
+### Package B, Round 002: align Unity RGHT reader with 1025 source tiles
+- Root cause: the generator and manifest validator accepted 1025x1025, but `HeightTileFileReader.MaximumRuntimeResolution` still rejected any tile above 513, causing Run #83 to fail before mesh creation.
+- Fix: raised the Unity runtime reader limit to 1025 and added an Editor regression test that builds and decodes a 1025x1025 RGHT payload.
+- Verification: [Run #87](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278) successfully rendered all three regions from 1025 tiles. The Editor test source compiled as part of the project import; this workflow does not execute the Unity Test Runner, so the test itself is not claimed as executed.
+
+### Package C, Round 002: verify full-resolution render and artifact delivery
+- [Run #87](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505598278) and duplicate [Run #86](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50505579352) both completed successfully with successful terrain and Unity jobs. Run #87 used the later commit including the 1025-reader regression test.
+- Run #87 uploaded a 4,841,230-byte render ZIP (artifact ID 17316961840). Downloaded and inspected the ZIP: it contains three non-empty PNGs, `preview-report.txt`, and `render-quality.json`. All PNGs opened successfully and were 1600x900. The report and metrics were inspected directly.
+- The two runs were overlapping duplicate checks, not sequential stability runs. Additional sequential delivery checks remain for the final C package.
+
+### Recovery note: Run #83
+- Run [#83](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504972353) successfully generated and verified 1025x1025 source tiles, but failed in Unity because the runtime RGHT reader limit was still 513. This failure was corrected and is covered by Package B Round 002; it is not counted as a completed lap.
+
+
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
