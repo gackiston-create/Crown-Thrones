@@ -146,15 +146,9 @@ Shader "Regnaris/WorldTerrain"
                 half detail = (half)((detailA - 0.5) * 0.65) * fadeA +
                               (half)((detailB - 0.5) * 0.35) * fadeB;
 
-                // Break the single beige material into subtle cool exposed rock
-                // and warmer weathered ground. The pattern remains deterministic
-                // across tile boundaries and uses no extra texture downloads.
-                half mineralBlend = smoothstep(0.18h, 0.82h, (half)detailA);
-                half3 coolMineral = terrainColor * half3(0.95h, 0.97h, 1.02h);
-                half3 warmSoil = terrainColor * half3(1.03h, 1.01h, 0.97h);
-                terrainColor = lerp(coolMineral, warmSoil, mineralBlend);
                 terrainColor *= 1.0h + detail * _DetailStrength;
                 terrainColor *= 1.0h - rockBySlope * 0.08h;
+
 
                 half4 naturalMask = SAMPLE_TEXTURE2D(_NaturalMask, sampler_NaturalMask, input.uv);
                 terrainColor = lerp(
