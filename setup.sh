@@ -12,7 +12,7 @@ if [[ "$MODE" != "--check" ]]; then
   $SUDO apt-get update -qq
   $SUDO apt-get install -y --no-install-recommends blender ffmpeg imagemagick python3-numpy libopengl0 libgl1 libegl1 libegl-mesa0
   python -m pip install --upgrade pip
-  python -m pip install numpy pillow opencv-python-headless scikit-image trimesh pymeshlab imageio
+  python -m pip install numpy pillow opencv-python-headless scikit-image trimesh pymeshlab
   python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
   python -m pip install lpips pyoidn
   if ! command -v npm >/dev/null 2>&1; then
@@ -24,7 +24,7 @@ for binary in blender ffmpeg identify node npm gltf-transform; do
   command -v "$binary" >/dev/null 2>&1 || { echo "Required graphics tool missing: $binary" >&2; exit 10; }
 done
 python - <<'PY'
-import cv2, lpips, numpy, PIL, pyoidn, skimage, torch, trimesh
+import cv2, lpips, numpy, PIL, pyoidn, skimage, torch, torchvision, trimesh
 from importlib.metadata import version
 print("REGNARIS_SETUP_IMPORTS=PASS")
 print("numpy=" + numpy.__version__)
@@ -35,6 +35,8 @@ print("torch=" + torch.__version__)
 print("trimesh=" + trimesh.__version__)
 print("pymeshlab=" + version("pymeshlab"))
 print("pyoidn=" + version("pyoidn"))
+print("lpips=" + version("lpips"))
+print("torchvision=" + torchvision.__version__)
 PY
 blender --background --factory-startup --python-expr "import bpy; print('REGNARIS_SETUP_BLENDER=' + bpy.app.version_string)"
 ffmpeg -version | head -n 1
