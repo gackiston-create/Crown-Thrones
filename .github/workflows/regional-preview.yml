@@ -2,7 +2,7 @@ name: REGNARIS Regional Perspective Previews
 
 on:
   push:
-    branches: [main]
+    branches: [main, "agent/**"]
   workflow_dispatch:
 
 permissions:
