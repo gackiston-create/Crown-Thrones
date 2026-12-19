@@ -251,6 +251,26 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void RghtReader_AcceptsNative1025Resolution()
+        {
+            const int resolution = 1025;
+            Assert.AreEqual(resolution, HeightTileFileReader.MaximumRuntimeResolution);
+            var samples = new float[resolution * resolution];
+            samples[samples.Length - 1] = 1250f;
+            byte[] bytes = BuildRghtTile(resolution, resolution, samples);
+
+            bool success = HeightTileFileReader.TryDecode(
+                bytes,
+                out RuntimeHeightTileData data,
+                out string error);
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual(resolution, data.Width);
+            Assert.AreEqual(resolution, data.Height);
+            Assert.AreEqual(1250f, data.MaximumElevation, 1e-4f);
+        }
+
+        [Test]
         public void BurstBuilder_UsesSameNorthSouthSampleOrientation()
         {
             byte[] bytes = BuildRghtTile(2, 2, new[] { 10f, 20f, 30f, 40f });
