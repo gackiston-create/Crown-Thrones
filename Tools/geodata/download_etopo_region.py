@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""Download a bounded NOAA ETOPO 2022 subset and expose it as a GeoTIFF."""
+"""Download a bounded NOAA ETOPO 2022 15-arc-second subset as a GeoTIFF."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import math
 import sys
 import time
 import urllib.parse
 import urllib.request
+from contextlib import ExitStack
 from pathlib import Path
+
+import numpy as np
+import rasterio
+from rasterio.crs import CRS
+from rasterio.windows import Window
 
 
 DATASET_URL = "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_15s.nc"
@@ -18,9 +25,16 @@ DATASET_NAME = "ETOPO 2022 15 Arc-Second Global Relief Model"
 RESOLUTION_ARC_SECONDS = 15
 ATTRIBUTION = (
     "NOAA National Centers for Environmental Information (NCEI), "
-    "ETOPO 2022 30 Arc-Second Global Relief Model, DOI: 10.25921/fd45-gt74"
+    "ETOPO 2022 15 Arc-Second Global Relief Model, DOI: 10.25921/fd45-gt74"
 )
 SOURCE_LICENSE = "CC0 1.0 Universal"
+
+GRID_STEP = RESOLUTION_ARC_SECONDS / 3600.0
+GRID_LAT_ORIGIN = -89.99791666666667
+GRID_LON_ORIGIN = 0.0020833333333333333
+MAX_ROWS_PER_CHUNK = 1024
+DOWNLOAD_ATTEMPTS = 3
+DOWNLOAD_TIMEOUT_SECONDS = 240
 
 
 def sha256_file(path: Path) -> str:
@@ -31,37 +45,54 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download_subset(output: Path, west: float, south: float, east: float, north: float) -> Path:
-    try:
-        import numpy as np
-        import rasterio
-        from rasterio.crs import CRS
-    except ImportError as exc:
-        raise RuntimeError("Install Tools/geodata/requirements.txt first.") from exc
+def _grid_start_index(value: float, origin: float) -> int:
+    return math.ceil(((value - origin) / GRID_STEP) - 1e-9)
 
-    if not (-180 <= west < east <= 180 and -85 <= south < north <= 85):
-        raise ValueError("Invalid bounds. Require -180 <= west < east <= 180 and -85 <= south < north <= 85.")
-    if west < 0:
-        raise ValueError("This preview downloader currently accepts east-longitude bounds only (west >= 0).")
 
-    output.mkdir(parents=True, exist_ok=True)
-    netcdf_path = output / "etopo-region.nc"
-    geotiff_path = output / "etopo-region.tif"
-    query = f"z[({south}):1:({north})][({west}):1:({east})]"
-    url = DATASET_URL + "?" + urllib.parse.quote(query, safe="z[]():.-")
-    last_error = None
+def _grid_stop_index(value: float, origin: float) -> int:
+    return math.floor(((value - origin) / GRID_STEP) + 1e-9)
 
-    for attempt in range(3):
-        temporary = netcdf_path.with_suffix(".nc.part")
+
+def latitude_chunk_ranges(
+    south: float,
+    north: float,
+    max_rows: int = MAX_ROWS_PER_CHUNK,
+) -> list[tuple[int, int, float, float]]:
+    """Return non-overlapping inclusive ETOPO grid-row chunks, south to north."""
+    if max_rows < 2:
+        raise ValueError("max_rows must be at least 2")
+    first = _grid_start_index(south, GRID_LAT_ORIGIN)
+    last = _grid_stop_index(north, GRID_LAT_ORIGIN)
+    if last - first < 1:
+        raise ValueError("Requested latitude range contains fewer than two ETOPO rows")
+
+    chunks = []
+    for row_start in range(first, last + 1, max_rows):
+        row_stop = min(row_start + max_rows - 1, last)
+        chunks.append((
+            row_start,
+            row_stop,
+            GRID_LAT_ORIGIN + row_start * GRID_STEP,
+            GRID_LAT_ORIGIN + row_stop * GRID_STEP,
+        ))
+    return chunks
+
+
+def _download_chunk(url: str, destination: Path) -> str:
+    last_error: Exception | None = None
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        temporary = destination.with_suffix(destination.suffix + ".part")
         try:
             request = urllib.request.Request(
                 url,
                 headers={"User-Agent": "REGNARIS-regional-preview/1.0"},
             )
             digest = hashlib.sha256()
-            with urllib.request.urlopen(request, timeout=240) as response, temporary.open("wb") as stream:
+            total = 0
+            with urllib.request.urlopen(
+                request, timeout=DOWNLOAD_TIMEOUT_SECONDS
+            ) as response, temporary.open("wb") as stream:
                 expected = response.headers.get("Content-Length")
-                total = 0
                 while True:
                     chunk = response.read(1024 * 1024)
                     if not chunk:
@@ -69,82 +100,234 @@ def download_subset(output: Path, west: float, south: float, east: float, north:
                     stream.write(chunk)
                     digest.update(chunk)
                     total += len(chunk)
-                    if total and total % (32 * 1024 * 1024) < len(chunk):
-                        print(f"NOAA subset downloaded: {total:,} bytes", flush=True)
+                    if total and total % (16 * 1024 * 1024) < len(chunk):
+                        print(
+                            f"NOAA ETOPO chunk {destination.name}: "
+                            f"{total:,} bytes downloaded",
+                            flush=True,
+                        )
                 if expected and total != int(expected):
-                    raise RuntimeError(f"Incomplete NOAA subset: {total} of {expected} bytes.")
-            if temporary.stat().st_size < 1024 * 1024:
-                raise RuntimeError("NOAA returned an unexpectedly small NetCDF subset.")
-            temporary.replace(netcdf_path)
-            last_error = None
-            break
+                    raise RuntimeError(
+                        f"Incomplete ETOPO chunk: {total} of {expected} bytes"
+                    )
+            if total < 1024 * 1024:
+                raise RuntimeError(
+                    f"ETOPO chunk is unexpectedly small ({total:,} bytes)"
+                )
+            temporary.replace(destination)
+            return digest.hexdigest()
         except Exception as exc:
             last_error = exc
             temporary.unlink(missing_ok=True)
-            if attempt < 2:
-                time.sleep(4 * (attempt + 1))
+            if attempt + 1 < DOWNLOAD_ATTEMPTS:
+                delay = 5 * (attempt + 1)
+                print(
+                    f"ETOPO chunk attempt {attempt + 1} failed: {exc}; "
+                    f"retrying in {delay}s",
+                    flush=True,
+                )
+                time.sleep(delay)
 
-    if last_error is not None:
-        raise RuntimeError(f"Could not download NOAA ETOPO subset: {last_error}") from last_error
+    raise RuntimeError(
+        f"Could not download ETOPO chunk {destination.name}: {last_error}"
+    ) from last_error
 
-    subdataset = f'NETCDF:"{netcdf_path}":z'
-    with rasterio.open(subdataset) as source:
-        if source.count != 1 or source.width < 100 or source.height < 100:
+
+def download_subset(
+    output: Path,
+    west: float,
+    south: float,
+    east: float,
+    north: float,
+) -> Path:
+    if not (-180 <= west < east <= 180 and -85 <= south < north <= 85):
+        raise ValueError(
+            "Invalid bounds. Require -180 <= west < east <= 180 and -85 <= south < north <= 85."
+        )
+    if west < 0:
+        raise ValueError(
+            "This preview downloader currently accepts east-longitude bounds only (west >= 0)."
+        )
+
+    output.mkdir(parents=True, exist_ok=True)
+    geotiff_path = output / "etopo-region.tif"
+
+    lon_first = _grid_start_index(west, GRID_LON_ORIGIN)
+    lon_last = _grid_stop_index(east, GRID_LON_ORIGIN)
+    if lon_last - lon_first < 1:
+        raise ValueError("Requested longitude range contains fewer than two ETOPO columns")
+    aligned_west = GRID_LON_ORIGIN + lon_first * GRID_STEP
+    aligned_east = GRID_LON_ORIGIN + lon_last * GRID_STEP
+
+    chunks = latitude_chunk_ranges(south, north)
+    chunk_records = []
+    for index, (row_start, row_stop, chunk_south, chunk_north) in enumerate(chunks):
+        query = (
+            f"z[({chunk_south:.12f}):1:({chunk_north:.12f})]"
+            f"[({aligned_west:.12f}):1:({aligned_east:.12f})]"
+        )
+        url = DATASET_URL + "?" + urllib.parse.quote(
+            query, safe="z[]():.-"
+        )
+        chunk_path = output / f"etopo-region-lat-{index:02d}.nc"
+        print(
+            f"Downloading ETOPO 15s chunk {index + 1}/{len(chunks)}: "
+            f"{chunk_south:.6f} to {chunk_north:.6f} latitude",
+            flush=True,
+        )
+        checksum = _download_chunk(url, chunk_path)
+        chunk_records.append({
+            "rowStart": row_start,
+            "rowStop": row_stop,
+            "south": chunk_south,
+            "north": chunk_north,
+            "query": query,
+            "path": chunk_path,
+            "sha256": checksum,
+        })
+
+    # Open from north to south so the first chunk defines the mosaic's top edge.
+    ordered_chunks = sorted(
+        chunk_records, key=lambda item: item["rowStop"], reverse=True
+    )
+    with ExitStack() as stack:
+        sources = [
+            (record, stack.enter_context(
+                rasterio.open(f'NETCDF:"{record["path"]}":z')
+            ))
+            for record in ordered_chunks
+        ]
+        top_record, top_source = sources[0]
+        if top_source.count != 1 or top_source.transform.a <= 0 or top_source.transform.e >= 0:
             raise RuntimeError(
-                f"Unexpected ETOPO subset dimensions: {source.width}x{source.height}, bands={source.count}"
+                f"Unexpected ETOPO raster orientation or band count: "
+                f"{top_source.width}x{top_source.height}, {top_source.transform}"
             )
-        transform = source.transform
-        if transform.a <= 0 or transform.e >= 0:
-            raise RuntimeError(f"Unexpected NetCDF raster orientation: {transform}")
-        values = source.read(1, masked=True).astype("float32").filled(np.nan)
-        profile = {
+
+        width = top_source.width
+        pixel_height = abs(top_source.transform.e)
+        row_windows = []
+        for record, source in sources:
+            if (
+                source.count != 1
+                or source.width != width
+                or abs(source.transform.a - top_source.transform.a) > 1e-12
+                or abs(source.transform.e - top_source.transform.e) > 1e-12
+                or abs(source.transform.c - top_source.transform.c) > 1e-9
+            ):
+                raise RuntimeError(
+                    f"Incompatible ETOPO chunk raster grid in {record['path'].name}"
+                )
+            row_offset_float = (
+                top_source.transform.f - source.transform.f
+            ) / pixel_height
+            row_offset = round(row_offset_float)
+            if abs(row_offset_float - row_offset) > 0.01:
+                raise RuntimeError(
+                    f"ETOPO chunk is not aligned to the mosaic grid: {record['path'].name}"
+                )
+            row_windows.append((row_offset, source.height, record, source))
+
+        row_windows.sort(key=lambda item: item[0])
+        cursor = 0
+        for row_offset, height, record, _source in row_windows:
+            if row_offset != cursor:
+                raise RuntimeError(
+                    f"ETOPO latitude chunks overlap or leave a gap at row {cursor}"
+                )
+            cursor += height
+        total_height = cursor
+
+        profile = top_source.profile.copy()
+        profile.update({
             "driver": "GTiff",
-            "width": source.width,
-            "height": source.height,
+            "width": width,
+            "height": total_height,
             "count": 1,
             "dtype": "float32",
-            "crs": source.crs or CRS.from_epsg(4326),
-            "transform": transform,
+            "crs": top_source.crs or CRS.from_epsg(4326),
+            "transform": top_source.transform,
             "nodata": float("nan"),
             "compress": "deflate",
             "predictor": 3,
             "tiled": True,
-        }
+        })
         with rasterio.open(geotiff_path, "w", **profile) as target:
-            target.write(values, 1)
+            for row_offset, height, record, source in row_windows:
+                values = source.read(1, masked=True).astype("float32").filled(np.nan)
+                target.write(
+                    values,
+                    1,
+                    window=Window(0, row_offset, width, height),
+                )
+                print(
+                    f"Mosaicked {record['path'].name}: "
+                    f"rows {row_offset}-{row_offset + height - 1}",
+                    flush=True,
+                )
             target.update_tags(
                 VERTICAL_DATUM="EGM2008",
                 SOURCE=f"NOAA {DATASET_NAME}",
                 LICENSE=SOURCE_LICENSE,
             )
 
+    aggregate_digest = hashlib.sha256()
+    for record in sorted(chunk_records, key=lambda item: item["rowStart"]):
+        aggregate_digest.update(record["sha256"].encode("ascii"))
+
     with rasterio.open(geotiff_path) as check:
-        if check.crs is None or check.width != source.width or check.height != source.height:
-            raise RuntimeError("Converted regional GeoTIFF failed its structural check.")
+        if (
+            check.crs is None
+            or check.count != 1
+            or check.width != width
+            or check.height != total_height
+            or check.transform.e >= 0
+        ):
+            raise RuntimeError("Converted regional GeoTIFF failed its structural check")
+        geotiff_width = check.width
+        geotiff_height = check.height
 
     manifest = {
         "dataset": DATASET_NAME,
         "datasetType": "DTM",
         "coverage": [west, south, east, north],
+        "alignedCoverage": [
+            aligned_west,
+            GRID_LAT_ORIGIN + chunks[0][0] * GRID_STEP,
+            aligned_east,
+            GRID_LAT_ORIGIN + chunks[-1][1] * GRID_STEP,
+        ],
         "resolutionArcSeconds": RESOLUTION_ARC_SECONDS,
         "coordinateReferenceSystem": "EPSG:4326",
         "verticalDatum": "EGM2008",
         "sourceUrl": DATASET_URL,
-        "sourceQuery": query,
+        "sourceQuery": (
+            f"z[({GRID_LAT_ORIGIN + chunks[0][0] * GRID_STEP:.12f}):1:"
+            f"({GRID_LAT_ORIGIN + chunks[-1][1] * GRID_STEP:.12f})]"
+            f"[({aligned_west:.12f}):1:({aligned_east:.12f})]"
+        ),
+        "sourceQueries": [record["query"] for record in chunk_records],
+        "sourceChunkCount": len(chunk_records),
+        "sourceChunkSha256": [record["sha256"] for record in chunk_records],
+        "netcdfSha256": aggregate_digest.hexdigest(),
+        "geotiffSha256": sha256_file(geotiff_path),
         "sourceAttribution": ATTRIBUTION,
         "sourceLicense": SOURCE_LICENSE,
         "doi": "10.25921/fd45-gt74",
-        "netcdfSha256": sha256_file(netcdf_path),
-        "geotiffSha256": sha256_file(geotiff_path),
         "file": geotiff_path.name,
     }
     (output / "etopo-region-source-manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n",
         encoding="utf-8",
     )
+
+    for record in chunk_records:
+        record["path"].unlink(missing_ok=True)
+
     print(
         f"Regional ETOPO ready: {geotiff_path} "
-        f"({check.width}x{check.height}, {geotiff_path.stat().st_size:,} bytes)",
+        f"({geotiff_width}x{geotiff_height}, {geotiff_path.stat().st_size:,} bytes, "
+        f"{len(chunk_records)} source chunks)",
         flush=True,
     )
     return geotiff_path
@@ -152,7 +335,13 @@ def download_subset(output: Path, west: float, south: float, east: float, north:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bbox", nargs=4, type=float, required=True, metavar=("WEST", "SOUTH", "EAST", "NORTH"))
+    parser.add_argument(
+        "--bbox",
+        nargs=4,
+        type=float,
+        required=True,
+        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
