@@ -27,9 +27,8 @@ Shader "Regnaris/WorldTerrain"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #pragma target 2.0
+            // Derivatives filter material detail at the actual screen footprint.
+            #pragma target 3.0
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -64,8 +63,7 @@ Shader "Regnaris/WorldTerrain"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 float heightBlend : TEXCOORD2;
-                float4 shadowCoord : TEXCOORD3;
-                float2 uv : TEXCOORD4;
+                float2 uv : TEXCOORD3;
             };
 
             float Hash31(float3 p)
@@ -110,7 +108,6 @@ Shader "Regnaris/WorldTerrain"
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
                 output.heightBlend = saturate(input.positionOS.y * _HeightScale);
-                output.shadowCoord = GetShadowCoord(positionInputs);
                 output.uv = input.uv;
                 return output;
             }
@@ -118,7 +115,7 @@ Shader "Regnaris/WorldTerrain"
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
-                Light mainLight = GetMainLight(input.shadowCoord);
+                Light mainLight = GetMainLight();
                 half ndotl = saturate(dot(normalWS, mainLight.direction));
 
                 half3 lowToHigh = lerp(
@@ -137,9 +134,17 @@ Shader "Regnaris/WorldTerrain"
                     _RegnarisWorldOrigin.x, 0.0, _RegnarisWorldOrigin.y);
                 // Broad mineral/soil variation is tied to projected world metres,
                 // not tile UVs, so neighbouring tiles share a continuous pattern.
+                // Fade each octave before it falls below the pixel sampling limit.
+                float2 footprintXZ = fwidth(input.positionWS.xz);
+                float footprint = max(footprintXZ.x, footprintXZ.y);
+                float cyclesPerPixelA = footprint * _DetailScale;
+                float cyclesPerPixelB = footprint * _DetailScale * 2.7;
+                half fadeA = 1.0h - (half)smoothstep(0.12, 0.40, cyclesPerPixelA);
+                half fadeB = 1.0h - (half)smoothstep(0.12, 0.40, cyclesPerPixelB);
                 float detailA = ValueNoise(stablePositionWS * _DetailScale);
                 float detailB = ValueNoise(stablePositionWS * (_DetailScale * 2.7));
-                half detail = (half)((detailA - 0.5) * 0.65 + (detailB - 0.5) * 0.35);
+                half detail = (half)((detailA - 0.5) * 0.65) * fadeA +
+                              (half)((detailB - 0.5) * 0.35) * fadeB;
 
                 // Break the single beige material into subtle cool exposed rock
                 // and warmer weathered ground. The pattern remains deterministic
@@ -158,7 +163,7 @@ Shader "Regnaris/WorldTerrain"
                     saturate(naturalMask.a * _NaturalMaskEnabled * _NaturalMaskStrength));
 
                 half3 ambient = SampleSH(normalWS);
-                half directLighting = 0.20h + ndotl * mainLight.shadowAttenuation * 0.80h;
+                half directLighting = 0.20h + ndotl * 0.80h;
                 half3 direct = terrainColor * mainLight.color * directLighting;
                 half3 shaded = direct + terrainColor * ambient * 0.34h;
                 return half4(saturate(shaded), 1.0h);
