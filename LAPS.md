@@ -49,4 +49,14 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 ### Interrupted-session recovery
 - Re-read this ledger and remote branch history after reconnecting. The last completed visual-improvement lap remains Package A Lap 002. Failed Runs #75-78 were debugging attempts and were not counted. Run #79 is the successful repair/verification run recorded above.
 
+
+### Interrupted-session recovery: runs #81-82 and native 1025 validation fix
+- Re-read the remote ledger and branch history. The last completed visual-improvement lap remains Package A Lap 002; the Package A Lap 003 commit is present but its first workflow attempt did not complete.
+- Run [#81](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504716228) failed during RGHT generation because the generator still capped resolutions at 513 while the workflow requested 1025. No render was produced; not counted.
+- Run [#82](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504817912) generated 208 tiles at 1025x1025 successfully, but manifest validation rejected the same resolution because its independent maximum was still 513. Unity was skipped; not counted.
+- Fix committed in [1e5efbf](https://github.com/gackiston-create/Crown-Thrones/commit/1e5efbf69d43e1f4b91be7e79b95ad23d739b8298b279fa3e881ab6aa1d78b10): raise the generator and manifest validator limits to 1025. Added boundary tests in [b625ab8](https://github.com/gackiston-create/Crown-Thrones/commit/b625ab81a510ae00191a26a2e3ca564f9e392e77ef61001cd7497c0e75565c45), asserting 513 and 1025 are accepted and 2049 is rejected.
+- These are recovery/debugging changes, not a completed visual-improvement lap. Package counters remain A 2/100, B 1/~10, C 1/~10.
+- Remote GitHub branch history and contents were inspected. There is no persistent local checkout exposed in this session, so a local working-tree `git status` cannot be truthfully reported; the remote branch consists of committed GitHub objects.
+
+
 A lap is counted only after a code/data improvement is committed, its workflow finishes, the produced images/logs are inspected, and the result is recorded here.
