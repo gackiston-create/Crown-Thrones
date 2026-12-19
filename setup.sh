@@ -20,7 +20,7 @@ if [[ "$MODE" != "--check" ]]; then
   fi
   $SUDO npm install --global gltf-validator @gltf-transform/cli
 fi
-for binary in blender ffmpeg identify node npm gltf-transform oidnDenoise; do
+for binary in blender ffmpeg identify node npm gltf-transform; do
   command -v "$binary" >/dev/null 2>&1 || { echo "Required graphics tool missing: $binary" >&2; exit 10; }
 done
 python - <<'PY'
