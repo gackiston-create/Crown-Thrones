@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using NUnit.Framework;
+using Regnaris.CameraSystem;
 using Regnaris.Geography;
 using Regnaris.Streaming;
 using Regnaris.Terrain;
