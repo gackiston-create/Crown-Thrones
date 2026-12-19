@@ -89,7 +89,7 @@ namespace Regnaris.Editor
 
             File.WriteAllText(
                 Path.Combine(outputRoot, "preview-report.txt"),
-                "Source: NOAA ETOPO 2022 60 Arc-Second, EGM2008, CC0 1.0\n" +
+                "Source: NOAA ETOPO 2022 30 Arc-Second, EGM2008, CC0 1.0\n" +
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
                 "Renderer: Unity HeightTileMeshBuilder + HybridProjectionCamera (perspective blend 1.0)\n" +
                 "Rendered regions: " + completed + "\n");
