@@ -110,15 +110,16 @@ namespace Regnaris.Terrain
                         continue;
                     }
 
-                    // The terrain lies in the XZ plane with elevation on +Y.
-                    // Winding must produce upward-facing normals so URP back-face
-                    // culling does not discard the entire terrain from the camera.
+                    // XZ terrain uses +Y as up. With Unity's left-handed
+                    // world convention, north ( +Z ) then east ( +X ) produces
+                    // an upward-facing normal. Keep this winding: reversing it
+                    // makes every terrain face point down and URP culls the land.
                     triangles.Add(lowerLeft);
-                    triangles.Add(lowerRight);
                     triangles.Add(upperLeft);
                     triangles.Add(lowerRight);
+                    triangles.Add(lowerRight);
+                    triangles.Add(upperLeft);
                     triangles.Add(upperRight);
-                    triangles.Add(upperLeft);
                 }
             }
 

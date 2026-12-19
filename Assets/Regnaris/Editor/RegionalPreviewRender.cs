@@ -36,13 +36,13 @@ namespace Regnaris.Editor
             // consistently forward arbitrary workflow environment variables.
             // Keep the data and output paths inside the Unity project so the
             // renderer remains deterministic across runner/container boundaries.
+            // Resolve both folders from the Unity project working directory.
+            // CI containers mount the project below the runner workspace, so
+            // host-side absolute paths passed through environment variables can
+            // point outside the mounted project and silently select stale data.
             string projectRoot = Directory.GetCurrentDirectory();
-            string dataRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_DATA");
-            string outputRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_OUTPUT");
-            if (string.IsNullOrWhiteSpace(dataRoot))
-                dataRoot = Path.Combine(projectRoot, "BuildData", "WorldData");
-            if (string.IsNullOrWhiteSpace(outputRoot))
-                outputRoot = Path.Combine(projectRoot, "BuildData", "Previews");
+            string dataRoot = Path.GetFullPath(Path.Combine(projectRoot, "BuildData", "WorldData"));
+            string outputRoot = Path.GetFullPath(Path.Combine(projectRoot, "BuildData", "Previews"));
 
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
                 throw new InvalidOperationException("Unity has no graphics device; perspective screenshots cannot be rendered.");
