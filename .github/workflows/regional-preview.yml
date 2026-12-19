@@ -120,6 +120,33 @@ jobs:
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
+      - name: Install Blender geometry toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender python3-numpy
+          blender --background --factory-startup --python-expr \
+            "import bpy; print('REGNARIS_BLENDER_READY=' + bpy.app.version_string)"
+      - name: Validate Blender procedural mesh and Unity interchange export
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p project/BuildData/Previews/BlenderGeometry
+          REGNARIS_BLENDER_TEST_OUTPUT="$GITHUB_WORKSPACE/project/BuildData/Previews/BlenderGeometry" \
+            PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" \
+            blender --background --factory-startup \
+            --python project/Tools/ci/blender_geometry_smoke_test.py
+          test -s project/BuildData/Previews/BlenderGeometry/regnaris_procedural_terrain_smoke_test.blend
+          test -s project/BuildData/Previews/BlenderGeometry/regnaris_procedural_terrain_smoke_test.glb
+      - name: Upload Blender geometry preflight
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Blender-Geometry-Preflight
+          path: project/BuildData/Previews/BlenderGeometry
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
       - name: Render regional Unity screenshots
         uses: game-ci/unity-builder@v6.0.1
         env:
