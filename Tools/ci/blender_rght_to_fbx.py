@@ -121,6 +121,13 @@ def build_tile(name, record, data_root, output_root, stride, vertical_exaggerati
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     fbx_path = os.path.join(output_root, "REGNARIS_Blender_" + name + ".fbx")
+    glb_path = os.path.join(output_root, "REGNARIS_Blender_" + name + ".glb")
+    bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+    )
     bpy.ops.export_scene.fbx(
         filepath=fbx_path,
         use_selection=True,
@@ -147,6 +154,7 @@ def build_tile(name, record, data_root, output_root, stride, vertical_exaggerati
         "vertices": len(vertices), "faces": len(faces),
         "minimumElevationMetres": minimum, "maximumElevationMetres": maximum, "verticalExaggeration": vertical_exaggeration,
         "sourceSha256": digest, "fbx": os.path.basename(fbx_path),
+        "glb": os.path.basename(glb_path),
     }
 
 
@@ -210,6 +218,9 @@ def main():
         fbx = os.path.join(output_root, item["fbx"])
         if not os.path.isfile(fbx) or os.path.getsize(fbx) < 1024:
             raise RuntimeError(f"Missing or empty Unity FBX export: {fbx}")
+        glb = os.path.join(output_root, item["glb"])
+        if not os.path.isfile(glb) or os.path.getsize(glb) < 1024:
+            raise RuntimeError(f"Missing or empty glTF export: {glb}")
     print("REGNARIS_BLENDER_REAL_RGHT_TO_UNITY_FBX=PASS")
     print(f"REGNARIS_BLENDER_BLEND={blend_path}")
     print(f"REGNARIS_BLENDER_REPORT={report_path}")

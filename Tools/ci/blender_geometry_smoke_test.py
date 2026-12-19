@@ -46,6 +46,51 @@ displace.strength = 0.22
 displace.mid_level = 0.5
 bpy.ops.object.modifier_apply(modifier=displace.name)
 
+# Exercise Blender's bundled OpenImageDenoise path with a real headless PNG render.
+from mathutils import Vector
+scene = bpy.context.scene
+material = bpy.data.materials.new("REGNARIS_OIDN_SmokeMaterial")
+material.diffuse_color = (0.32, 0.28, 0.22, 1.0)
+terrain.data.materials.append(material)
+camera_data = bpy.data.cameras.new("REGNARIS_OIDN_Camera")
+camera = bpy.data.objects.new("REGNARIS_OIDN_Camera", camera_data)
+bpy.context.collection.objects.link(camera)
+camera.location = (1.35, -1.65, 1.25)
+camera.rotation_euler = (Vector((0, 0, 0)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+camera_data.lens = 52
+scene.camera = camera
+light_data = bpy.data.lights.new("REGNARIS_OIDN_Key", type="AREA")
+light = bpy.data.objects.new("REGNARIS_OIDN_Key", light_data)
+bpy.context.collection.objects.link(light)
+light.location = (0.0, -0.5, 2.0)
+light_data.energy = 350
+light_data.shape = "DISK"
+light_data.size = 2.0
+light.rotation_euler = (Vector((0, 0, 0)) - light.location).to_track_quat("-Z", "Y").to_euler()
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 8
+scene.cycles.use_denoising = True
+scene.cycles.denoiser = "OPENIMAGEDENOISE"
+scene.render.resolution_x = 256
+scene.render.resolution_y = 256
+scene.render.resolution_percentage = 100
+denoised_png = os.path.join(out_dir, "blender_oidn_denoise_smoke.png")
+scene.render.image_settings.file_format = "PNG"
+scene.render.filepath = denoised_png
+bpy.ops.render.render(write_still=True)
+assert os.path.isfile(denoised_png) and os.path.getsize(denoised_png) > 1024, "OpenImageDenoise PNG render missing"
+print("REGNARIS_BLENDER_OIDN=PASS")
+print(f"REGNARIS_BLENDER_OIDN_OUTPUT={denoised_png}")
+
+# Node Wrangler is a graph-editing convenience add-on, not a headless runtime dependency.
+try:
+    bpy.ops.preferences.addon_enable(module="node_wrangler")
+    node_wrangler = "node_wrangler" in bpy.context.preferences.addons
+except Exception:
+    node_wrangler = False
+print(f"REGNARIS_NODE_WRANGLER_AVAILABLE={node_wrangler}")
+
 # Add a non-destructive smooth shading pass and persist a native Blender scene.
 for polygon in terrain.data.polygons:
     polygon.use_smooth = True

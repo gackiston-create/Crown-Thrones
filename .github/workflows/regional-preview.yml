@@ -120,14 +120,14 @@ jobs:
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
-      - name: Install Blender geometry toolchain
+      - name: Install reproducible graphics toolchain from setup.sh
+        shell: bash
+        run: bash setup.sh --ci
+      - name: Smoke-test every graphics and validation tool
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends blender python3-numpy
-          blender --background --factory-startup --python-expr \
-            "import bpy; print('REGNARIS_BLENDER_READY=' + bpy.app.version_string)"
+          python Tools/ci/graphics_toolchain_smoke.py --output BuildData/GraphicsToolchainSmoke
       - name: Blender imports verified RGHT tiles and exports Unity FBX terrain
         shell: bash
         run: |
@@ -142,8 +142,20 @@ jobs:
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.fbx
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.fbx
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.fbx
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Real_RGHT_Terrain.blend
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/blender-terrain-report.json
+      - name: Validate Blender meshes with Trimesh, MeshLab, glTF Validator and glTF Transform
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/validate_mesh_assets.py \
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb \
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb \
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb \
+            --report project/BuildData/Previews/BlenderGeometry/mesh-validation.json
       - name: Validate Blender interchange smoke test
         shell: bash
         run: |
@@ -162,6 +174,7 @@ jobs:
           path: |
             project/Assets/Regnaris/Generated/BlenderTerrain
             project/BuildData/Previews/BlenderGeometry
+            project/BuildData/GraphicsToolchainSmoke
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
@@ -186,12 +199,34 @@ jobs:
           test -s project/BuildData/Previews/Caucasus_perspective.png
           file project/BuildData/Previews/*.png
           ls -lh project/BuildData/Previews
-      - name: Set up Python for image validation
-        uses: actions/setup-python@v5
+      - name: Verify graphics toolchain after Unity rendering
+        run: bash setup.sh --check
+      - name: Analyze and encode the real 2D-to-3D camera transition
+        shell: bash
+        run: |
+          set -euo pipefail
+          python Tools/ci/validate_transition_video.py \
+            --frames BuildData/Previews/transition-frames/Alps_Central_Europe \
+            --timing BuildData/Previews/transition-frame-timing.csv \
+            --output BuildData/Previews/transition-2d-to-3d.mp4 \
+            --metrics BuildData/Previews/transition-metrics.json \
+            --keyframes BuildData/Previews/transition-keyframes \
+            --fps 30
+      - name: Upload 2D-to-3D transition video and frame evidence
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          python-version: "3.12"
-      - name: Install image validation dependencies
-        run: python -m pip install numpy pillow
+          name: REGNARIS-2D-to-3D-Transition-Video
+          path: |
+            BuildData/Previews/transition-2d-to-3d.mp4
+            BuildData/Previews/transition-metrics.json
+            BuildData/Previews/transition-metrics.csv
+            BuildData/Previews/transition-frame-timing.csv
+            BuildData/Previews/transition-keyframes
+            BuildData/Previews/transition-frames/Alps_Central_Europe
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 1
       - name: Make Unity preview outputs writable for validation
         run: sudo chmod -R a+rwX project/BuildData/Previews
       - name: Fix preview output permissions
