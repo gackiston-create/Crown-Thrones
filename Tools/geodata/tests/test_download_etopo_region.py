@@ -26,8 +26,8 @@ class EtopoRegionalSourceTests(unittest.TestCase):
         self.assertEqual(RESOLUTION_ARC_SECONDS, 15)
         self.assertIn(DATASET_NAME, ATTRIBUTION)
 
-    def test_latitude_chunks_cover_grid_without_gaps_or_overlap(self) -> None:
-        chunks = latitude_chunk_ranges(-2.0, 2.0, max_rows=128)
+    def test_default_latitude_chunks_are_bounded_and_gap_free(self) -> None:
+        chunks = latitude_chunk_ranges(-2.0, 2.0)
         self.assertGreater(len(chunks), 1)
         self.assertGreaterEqual(chunks[0][2], -2.0)
         self.assertLessEqual(chunks[-1][3], 2.0)
@@ -35,6 +35,12 @@ class EtopoRegionalSourceTests(unittest.TestCase):
             self.assertEqual(current[1] + 1, following[0])
         for row_start, row_stop, _south, _north in chunks:
             self.assertGreaterEqual(row_stop, row_start)
+            self.assertLessEqual(row_stop - row_start + 1, 256)
+
+    def test_custom_chunk_size_is_respected(self) -> None:
+        chunks = latitude_chunk_ranges(-2.0, 2.0, max_rows=128)
+        self.assertGreater(len(chunks), 1)
+        for row_start, row_stop, _south, _north in chunks:
             self.assertLessEqual(row_stop - row_start + 1, 128)
 
     def test_region_metadata_name_is_not_global_60_second_product(self) -> None:
