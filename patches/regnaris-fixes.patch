@@ -124,6 +124,7 @@ diff --git a/Assets/Regnaris/Editor/RegnarisProjectSetup.cs b/Assets/Regnaris/Ed
 +            SetBool(asset, "m_AdditionalLightShadowsSupported", false);
 +            SetBool(asset, "m_SupportsHDR", false);
 +            SetBool(asset, "m_SupportsTerrainHoles", false);
++            SetBool(asset, "m_RequireDepthTexture", true);
 +            SetInt(asset, "m_MSAA", 4);
 +            SetFloat(asset, "m_RenderScale", 1f);
 +            asset.ApplyModifiedPropertiesWithoutUndo();
