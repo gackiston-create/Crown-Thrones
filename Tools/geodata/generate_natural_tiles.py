@@ -528,7 +528,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         raise ValueError("max-tiles must be positive")
     if args.river_min_zoom < 0 or args.river_min_zoom > 14:
         raise ValueError("river-min-zoom must be between 0 and 14")
-    if getattr(args, "worldcover_min_zoom", 2) < 0 or getattr(args, "worldcover_min_zoom", 2) > 14:
+    if getattr(args, "worldcover_min_zoom", 0) < 0 or getattr(args, "worldcover_min_zoom", 0) > 14:
         raise ValueError("worldcover-min-zoom must be between 0 and 14")
 
     worldcover_paths = resolve_rasters(args.worldcover, "WorldCover")
@@ -811,7 +811,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
                         # global water/wetland features at those scales.
                         worldcover_for_zoom = (
                             worldcover
-                            if zoom >= getattr(args, "worldcover_min_zoom", 2)
+                            if zoom >= getattr(args, "worldcover_min_zoom", 0)
                             else []
                         )
                         source_classes = (
@@ -1101,7 +1101,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "tileFormat": "PNG RGBA",
         "resampling": "nearest",
         "tileResolution": resolution,
-        "worldcoverMinimumZoom": getattr(args, "worldcover_min_zoom", 2),
+        "worldcoverMinimumZoom": getattr(args, "worldcover_min_zoom", 0),
         "availableZooms": sorted({int(record["z"]) for record in records}),
         "policy": {
             "cropland": "excluded",
