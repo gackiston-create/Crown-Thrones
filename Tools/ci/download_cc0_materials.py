@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """Download reproducible 1K CC0 PBR maps from Poly Haven and ambientCG."""
-import argparse,hashlib,io,json,urllib.parse,urllib.request,zipfile
+import argparse,hashlib,io,json,time,urllib.parse,urllib.request,zipfile
 from pathlib import Path
 UA="REGNARIS/1.0 (https://github.com/gackiston-create/Crown-Thrones; mobile terrain PBR pipeline)"
 def get(url):
  req=urllib.request.Request(url,headers={"User-Agent":UA})
- with urllib.request.urlopen(req,timeout=90) as r:return r.read()
+ last=None
+ for attempt in range(3):
+  try:
+   with urllib.request.urlopen(req,timeout=45) as r:return r.read()
+  except Exception as exc:
+   last=exc
+   if attempt<2:time.sleep(3*(2**attempt))
+ raise RuntimeError(f"Download failed after retries: {url}: {last}")
 def jsonget(url):return json.loads(get(url).decode("utf-8"))
 def save(url,path):
  data=get(url)
@@ -65,8 +72,14 @@ def ambient(root):
  return {"provider":"ambientCG","assetId":chosen.get("id"),"title":chosen.get("title"),"license":"CC0 1.0","files":out}
 def main():
  p=argparse.ArgumentParser();p.add_argument("--output",default="Assets/Regnaris/Art/CC0");a=p.parse_args()
- root=Path(a.output);assets=[polyhaven(root),ambient(root)]
- report={"schemaVersion":1,"attribution":"CC0 PBR materials from Poly Haven and ambientCG","assets":assets}
+ root=Path(a.output);assets=[];errors=[]
+ for provider,fn in (("Poly Haven",polyhaven),("ambientCG",ambient)):
+  try:assets.append(fn(root))
+  except Exception as exc:errors.append({"provider":provider,"error":str(exc)})
+ status="PASS" if len(assets)==2 else ("PARTIAL" if assets else "UNAVAILABLE")
+ report={"schemaVersion":1,"attribution":"CC0 PBR materials from Poly Haven and ambientCG",
+  "status":status,"assets":assets,"providerErrors":errors,
+  "fallback":"Unity retains its built-in procedural terrain material if no CC0 provider is reachable."}
  root.mkdir(parents=True,exist_ok=True);(root/"cc0-materials.json").write_text(json.dumps(report,indent=2)+"\n")
- print("REGNARIS_CC0_MATERIALS=PASS");print(json.dumps(report,indent=2))
+ print("REGNARIS_CC0_MATERIALS="+status);print(json.dumps(report,indent=2))
 if __name__=="__main__":main()
