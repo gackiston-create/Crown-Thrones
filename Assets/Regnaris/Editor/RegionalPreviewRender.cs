@@ -29,6 +29,8 @@ namespace Regnaris.Editor
 
         public static void Render()
         {
+            CiBuild.GenerateStartupScene();
+
             string dataRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_DATA");
             string outputRoot = Environment.GetEnvironmentVariable("REGNARIS_PREVIEW_OUTPUT");
             if (string.IsNullOrWhiteSpace(dataRoot) || string.IsNullOrWhiteSpace(outputRoot))
