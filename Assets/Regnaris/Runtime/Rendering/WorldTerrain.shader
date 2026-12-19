@@ -139,12 +139,18 @@ Shader "Regnaris/WorldTerrain"
                 float footprint = max(footprintXZ.x, footprintXZ.y);
                 float cyclesPerPixelA = footprint * _DetailScale;
                 float cyclesPerPixelB = footprint * _DetailScale * 2.7;
+                float cyclesPerPixelC = footprint * _DetailScale * 6.5;
                 half fadeA = 1.0h - (half)smoothstep(0.12, 0.40, cyclesPerPixelA);
                 half fadeB = 1.0h - (half)smoothstep(0.12, 0.40, cyclesPerPixelB);
+                // A third, finer octave adds resolved mineral grain in the
+                // foreground, but fades before it aliases at regional scale.
+                half fadeC = 1.0h - (half)smoothstep(0.10, 0.34, cyclesPerPixelC);
                 float detailA = ValueNoise(stablePositionWS * _DetailScale);
                 float detailB = ValueNoise(stablePositionWS * (_DetailScale * 2.7));
-                half detail = (half)((detailA - 0.5) * 0.65) * fadeA +
-                              (half)((detailB - 0.5) * 0.35) * fadeB;
+                float detailC = ValueNoise(stablePositionWS * (_DetailScale * 6.5));
+                half detail = (half)((detailA - 0.5) * 0.55) * fadeA +
+                              (half)((detailB - 0.5) * 0.30) * fadeB +
+                              (half)((detailC - 0.5) * 0.15) * fadeC;
 
                 terrainColor *= 1.0h + detail * _DetailStrength;
                 terrainColor *= 1.0h - rockBySlope * 0.08h;
