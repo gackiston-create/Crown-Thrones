@@ -33,8 +33,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          patch --dry-run --batch -p1 -d project < project/patches/regnaris-fixes.patch
-          patch --batch --forward -p1 -d project < project/patches/regnaris-fixes.patch
+          cd project
+          git apply --recount --inaccurate-eof --check -p1 < patches/regnaris-fixes.patch
+          git apply --recount --inaccurate-eof -p1 < patches/regnaris-fixes.patch
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -102,8 +103,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          patch --dry-run --batch -p1 -d project < project/patches/regnaris-fixes.patch
-          patch --batch --forward -p1 -d project < project/patches/regnaris-fixes.patch
+          cd project
+          git apply --recount --inaccurate-eof --check -p1 < patches/regnaris-fixes.patch
+          git apply --recount --inaccurate-eof -p1 < patches/regnaris-fixes.patch
       - name: Download regional terrain artifact
         uses: actions/download-artifact@v4
         with:
