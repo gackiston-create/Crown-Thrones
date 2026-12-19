@@ -12,6 +12,7 @@ Web Mercator XYZ tile bounds as REGNARIS terrain, but is a separate dataset.
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 import hashlib
 import json
 import math
@@ -335,18 +336,8 @@ def build_mosaic_vrt(source_paths: list[str | Path], vrt_path: Path) -> Path:
     return vrt_path
 
 
-def subset_mosaic_vrt(
-    source_vrt: Path,
-    vrt_path: Path,
-    bounds: tuple[float, float, float, float],
-) -> tuple[Path | None, int]:
-    """Write a tile-local VRT containing only source COGs intersecting bounds.
-
-    The source VRT is a metadata-only index for the full collection. Keeping
-    thousands of remote COG references out of each individual warp avoids
-    repeatedly asking GDAL to traverse the entire global source mosaic.
-    Bounds are expressed in the source VRT CRS.
-    """
+@lru_cache(maxsize=2)
+def _load_vrt_source_index(source_vrt: str):
     root = ET.parse(source_vrt).getroot()
     geotransform_text = root.findtext("GeoTransform")
     if not geotransform_text:
@@ -357,12 +348,11 @@ def subset_mosaic_vrt(
         raise ValueError(f"source VRT has an unsupported geotransform: {source_vrt}")
 
     origin_x, pixel_width, _, origin_y, _, pixel_height = transform
-    tile_left, tile_bottom, tile_right, tile_top = map(float, bounds)
     band = root.find("VRTRasterBand")
     if band is None:
         raise ValueError(f"source VRT has no raster band: {source_vrt}")
 
-    selected = []
+    indexed_sources = []
     for source in band.findall("SimpleSource"):
         destination = source.find("DstRect")
         if destination is None:
@@ -375,18 +365,45 @@ def subset_mosaic_vrt(
         source_right = source_left + width * pixel_width
         source_top = origin_y + y_offset * pixel_height
         source_bottom = source_top + height * pixel_height
-        if (
+        indexed_sources.append((
+            source,
+            source_left,
+            source_bottom,
+            source_right,
+            source_top,
+        ))
+    return root, band, indexed_sources
+
+
+def subset_mosaic_vrt(
+    source_vrt: Path,
+    vrt_path: Path,
+    bounds: tuple[float, float, float, float],
+) -> tuple[Path | None, int]:
+    """Write a tile-local VRT containing only source COGs intersecting bounds.
+
+    The source VRT is a metadata-only index for the full collection. Its XML
+    and source bounds are indexed once and reused for every tile. Bounds are
+    expressed in the source VRT CRS.
+    """
+    root, band, indexed_sources = _load_vrt_source_index(str(source_vrt.resolve()))
+    tile_left, tile_bottom, tile_right, tile_top = map(float, bounds)
+    selected = [
+        source
+        for source, source_left, source_bottom, source_right, source_top
+        in indexed_sources
+        if not (
             source_right <= tile_left
             or source_left >= tile_right
             or source_top <= tile_bottom
             or source_bottom >= tile_top
-        ):
-            continue
-        selected.append(source)
+        )
+    ]
 
     if not selected:
         return None, 0
 
+    selected_ids = {id(source) for source in selected}
     subset_root = ET.Element(root.tag, root.attrib)
     for child in root:
         if child is not band:
@@ -395,7 +412,7 @@ def subset_mosaic_vrt(
 
         subset_band = ET.Element(child.tag, child.attrib)
         for band_child in child:
-            if band_child.tag != "SimpleSource" or band_child in selected:
+            if band_child.tag != "SimpleSource" or id(band_child) in selected_ids:
                 subset_band.append(ET.fromstring(ET.tostring(band_child)))
         subset_root.append(subset_band)
 
