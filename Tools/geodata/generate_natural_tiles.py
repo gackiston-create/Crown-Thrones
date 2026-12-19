@@ -528,6 +528,8 @@ def build_tiles(args: argparse.Namespace) -> Path:
         raise ValueError("max-tiles must be positive")
     if args.river_min_zoom < 0 or args.river_min_zoom > 14:
         raise ValueError("river-min-zoom must be between 0 and 14")
+    if args.worldcover_min_zoom < 0 or args.worldcover_min_zoom > 14:
+        raise ValueError("worldcover-min-zoom must be between 0 and 14")
 
     worldcover_paths = resolve_rasters(args.worldcover, "WorldCover")
     natural_paths = resolve_rasters(args.naturalness, "naturalness")
@@ -802,9 +804,20 @@ def build_tiles(args: argparse.Namespace) -> Path:
                                 merged[valid] = tile[valid]
                             return merged
 
+                        # The global z0/z1 tiles span enormous areas. Reading
+                        # all 2,651 remote 10 m WorldCover COGs for those two
+                        # overview levels is wasteful and can exhaust hosted
+                        # runner resources. GLWD still supplies verified
+                        # global water/wetland features at those scales.
+                        worldcover_for_zoom = (
+                            worldcover
+                            if zoom >= args.worldcover_min_zoom
+                            else []
+                        )
                         source_classes = (
-                            warp_group(worldcover, np.uint8, 0)
-                            if worldcover else np.zeros(shape, dtype=np.uint8)
+                            warp_group(worldcover_for_zoom, np.uint8, 0)
+                            if worldcover_for_zoom
+                            else np.zeros(shape, dtype=np.uint8)
                         )
                         glwd_classes = (
                             warp_group(glwd, np.uint8, 0) if glwd else None
@@ -1088,6 +1101,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "tileFormat": "PNG RGBA",
         "resampling": "nearest",
         "tileResolution": resolution,
+        "worldcoverMinimumZoom": args.worldcover_min_zoom,
         "availableZooms": sorted({int(record["z"]) for record in records}),
         "policy": {
             "cropland": "excluded",
@@ -1147,6 +1161,8 @@ def parse_args() -> argparse.Namespace:
                         help="Forest management type GeoTIFF; only class 11 is accepted as unmanaged forest")
     parser.add_argument("--river-min-zoom", type=int, default=4,
                         help="Minimum zoom level for vector river rasterization")
+    parser.add_argument("--worldcover-min-zoom", type=int, default=2,
+                        help="Minimum zoom level for high-resolution remote WorldCover COG reads")
     parser.add_argument("--rivers", action="append", default=[],
                         help="HydroRIVERS vector dataset (Shapefile or GeoPackage); repeatable")
     parser.add_argument("--wetlands", action="append", default=[],
