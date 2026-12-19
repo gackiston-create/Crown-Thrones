@@ -108,6 +108,21 @@ namespace Regnaris.Editor
             string assetPath =
                 "Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_" +
                 regionName + ".fbx";
+            ModelImporter importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
+            if (importer == null)
+                throw new InvalidDataException(
+                    "Blender FBX does not have a Unity ModelImporter: " + assetPath);
+
+            // Blender FBX coordinates are authored in metres, but the FBX
+            // centimetre unit metadata is imported by Unity at 0.01 by default.
+            // Set the import scale explicitly so one projected metre is one
+            // Unity world unit, then reload the reimported model.
+            if (Mathf.Abs(importer.globalScale - 100f) > 0.001f)
+            {
+                importer.globalScale = 100f;
+                importer.SaveAndReimport();
+            }
+
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             if (model == null)
                 throw new FileNotFoundException(

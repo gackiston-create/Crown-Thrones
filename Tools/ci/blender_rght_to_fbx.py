@@ -130,7 +130,7 @@ def build_tile(name, record, data_root, output_root, stride, vertical_exaggerati
         apply_unit_scale=True,
         # Unity's FBX importer converts the exported centimetre units to metres.
         # Compensate here so one REGNARIS projected metre stays one Unity unit.
-        global_scale=100.0,
+        global_scale=1.0,
         use_mesh_modifiers=True,
         mesh_smooth_type="FACE",
         use_custom_props=False,
