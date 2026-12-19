@@ -13,10 +13,10 @@ import urllib.request
 from pathlib import Path
 
 
-DATASET_URL = "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_60s.nc"
+DATASET_URL = "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_30s.nc"
 ATTRIBUTION = (
     "NOAA National Centers for Environmental Information (NCEI), "
-    "ETOPO 2022 60 Arc-Second Global Relief Model, DOI: 10.25921/fd45-gt74"
+    "ETOPO 2022 30 Arc-Second Global Relief Model, DOI: 10.25921/fd45-gt74"
 )
 SOURCE_LICENSE = "CC0 1.0 Universal"
 
@@ -124,7 +124,7 @@ def download_subset(output: Path, west: float, south: float, east: float, north:
         "dataset": "ETOPO 2022 60 Arc-Second Global Relief Model",
         "datasetType": "DTM",
         "coverage": [west, south, east, north],
-        "resolutionArcSeconds": 60,
+        "resolutionArcSeconds": 30,
         "coordinateReferenceSystem": "EPSG:4326",
         "verticalDatum": "EGM2008",
         "sourceUrl": DATASET_URL,
