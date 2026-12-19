@@ -1,0 +1,59 @@
+name: REGNARIS Unity License Smoke APK
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  android-license-smoke:
+    name: Build lightweight Android APK without UNITY_LICENSE
+    if: contains(github.event.head_commit.message, '[license-smoke]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Verify Unity Personal login secrets are present
+        shell: bash
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$UNITY_EMAIL" || { echo "::error::UNITY_EMAIL is missing"; exit 1; }
+          test -n "$UNITY_PASSWORD" || { echo "::error::UNITY_PASSWORD is missing"; exit 1; }
+          echo "Unity email/password secrets are present. Values were not displayed."
+          echo "UNITY_LICENSE is intentionally not passed to this test."
+
+      - name: Build lightweight Android APK
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.83
+          projectPath: .
+          unityVersion: 6000.7.0f1
+          targetPlatform: Android
+          buildMethod: Regnaris.Editor.CiBuild.BuildAndroid
+          androidExportType: androidPackage
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Builds/Android/REGNARIS-development.apk
+          size=$(stat -c%s Builds/Android/REGNARIS-development.apk)
+          echo "Lightweight APK created successfully: ${size} bytes"
+
+      - name: Upload lightweight APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-license-smoke-APK
+          path: Builds/Android/REGNARIS-development.apk
+          if-no-files-found: error
+          retention-days: 30
