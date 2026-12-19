@@ -85,9 +85,9 @@ Shader "Regnaris/WorldWater"
                     slopeA - slopeB * 0.41,
                     slopeA * 0.73 + slopeB);
                 half3 waterNormal = normalize(half3(
-                    -waveSlope.x * 520.0,
+                    -waveSlope.x * 280.0,
                     1.0,
-                    -waveSlope.y * 520.0));
+                    -waveSlope.y * 280.0));
 
                 half3 viewDirection = normalize(GetWorldSpaceViewDir(input.positionWS));
                 half facing = saturate(dot(waterNormal, viewDirection));
@@ -96,11 +96,8 @@ Shader "Regnaris/WorldWater"
 
                 Light mainLight = GetMainLight();
                 half3 halfVector = normalize(mainLight.direction + viewDirection);
-                half specular = pow(saturate(dot(waterNormal, halfVector)), 96.0h);
-                color += mainLight.color * specular * 0.42h;
-
-                half microRipple = sin(phaseA * 2.3 + phaseB * 1.7);
-                color *= 0.985h + microRipple * 0.015h;
+                half specular = pow(saturate(dot(waterNormal, halfVector)), 64.0h);
+                color += mainLight.color * specular * 0.22h;
 
                 return half4(saturate(color), _Opacity);
             }
