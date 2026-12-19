@@ -14,9 +14,33 @@ namespace Regnaris.Editor
         private const string RendererPath = SettingsFolder + "/Regnaris_UniversalRenderer.asset";
         private const string PipelinePath = SettingsFolder + "/Regnaris_URP.asset";
 
+        private static void ConfigurePbrTextureImporter(string path, bool srgb)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) return;
+            bool changed = importer.sRGBTexture != srgb ||
+                           importer.wrapMode != TextureWrapMode.Repeat ||
+                           importer.filterMode != FilterMode.Trilinear;
+            importer.sRGBTexture = srgb;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.anisoLevel = 4;
+            importer.maxTextureSize = 1024;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            if (changed) importer.SaveAndReimport();
+        }
+
         public static void ConfigureCc0TerrainTextures(Material material)
         {
             const string root = "Assets/Regnaris/Art/CC0/";
+            ConfigurePbrTextureImporter(root + "PolyHaven/rock_albedo.jpg", true);
+            ConfigurePbrTextureImporter(root + "PolyHaven/rock_roughness.jpg", false);
+            ConfigurePbrTextureImporter(root + "PolyHaven/rock_albedo.png", true);
+            ConfigurePbrTextureImporter(root + "PolyHaven/rock_roughness.png", false);
+            ConfigurePbrTextureImporter(root + "ambientCG/ground_albedo.jpg", true);
+            ConfigurePbrTextureImporter(root + "ambientCG/ground_roughness.jpg", false);
+            ConfigurePbrTextureImporter(root + "ambientCG/ground_albedo.png", true);
+            ConfigurePbrTextureImporter(root + "ambientCG/ground_roughness.png", false);
             Texture2D rockAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_albedo.jpg");
             Texture2D rockRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_roughness.jpg");
             Texture2D groundAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_albedo.jpg");

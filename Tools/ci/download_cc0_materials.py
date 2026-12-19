@@ -40,7 +40,7 @@ def polyhaven(root):
  if not any("rock_albedo" in x["file"] for x in out):raise RuntimeError("Poly Haven albedo map missing")
  return {"provider":"Poly Haven","assetId":aid,"license":"CC0 1.0","files":out}
 def ambient(root):
- q=urllib.parse.urlencode({"type":"material","q":"rock ground","limit":30,"include":"title,downloads"})
+ q=urllib.parse.urlencode({"type":"material","q":"rock","limit":30,"include":"title,downloads"})
  data=jsonget("https://ambientcg.com/api/v3/assets?"+q)
  assets=data.get("assets",[])
  chosen=next((x for x in assets if any(d.get("attributes")=="1K-JPG" for d in x.get("downloads",[]))),None)

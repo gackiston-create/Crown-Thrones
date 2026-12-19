@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Measure a Unity camera transition with SSIM, optical flow, LPIPS and frame timings."""
+from __future__ import annotations
+import argparse,csv,json,math,subprocess
+from pathlib import Path
+import cv2,lpips,numpy as np,torch
+from PIL import Image
+from skimage.metrics import structural_similarity
+
+def main():
+ p=argparse.ArgumentParser()
+ p.add_argument("--frames",required=True);p.add_argument("--timing",required=True)
+ p.add_argument("--output",required=True);p.add_argument("--metrics",required=True)
+ p.add_argument("--keyframes",required=True);p.add_argument("--fps",type=int,default=30);a=p.parse_args()
+ files=sorted(Path(a.frames).glob("frame_*.png"))
+ if len(files)<2:raise RuntimeError(f"Expected PNG sequence, got {len(files)} frames")
+ rgb_frames=[];gray_frames=[];frame_checks=[];size=None
+ for f in files:
+  with Image.open(f) as im:
+   rgb=np.asarray(im.convert("RGB"))
+  if size is None:size=rgb.shape[1],rgb.shape[0]
+  if (rgb.shape[1],rgb.shape[0])!=size:raise RuntimeError(f"Frame size mismatch: {f}")
+  gray=cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY);std=float(gray.std());mean=float(gray.mean())
+  corner=rgb[0,0].astype(np.int16);coverage=float(np.any(np.abs(rgb.astype(np.int16)-corner)>3,axis=2).mean())
+  clipped=float(np.mean(np.all(rgb>=250,axis=2)))
+  if mean<4 and float(np.mean(gray<8))>0.98 or std<1 or coverage<0.005 or clipped>0.995:
+   raise RuntimeError(f"Black/blank/burnt frame {f.name}: mean={mean:.2f} std={std:.2f} coverage={coverage:.4f} clipped={clipped:.4f}")
+  rgb_frames.append(rgb);gray_frames.append(gray)
+  frame_checks.append({"frame":f.name,"meanLuma":mean,"lumaStd":std,"coverage":coverage,"clippedFraction":clipped})
+ with Path(a.timing).open(newline="",encoding="utf-8") as f:timing=list(csv.DictReader(f))
+ if len(timing)!=len(files):raise RuntimeError(f"Timing rows {len(timing)} != frames {len(files)}")
+ render_ms=[float(x["render_ms"]) for x in timing]
+ if any(not math.isfinite(x) or x<=0 for x in render_ms):raise RuntimeError("Invalid frame render time")
+ model=lpips.LPIPS(net="alex",verbose=False).eval()
+ def tensor(frame):
+  x=cv2.resize(frame,(64,64),interpolation=cv2.INTER_AREA)
+  return torch.from_numpy(x.transpose(2,0,1)).float().unsqueeze(0)/127.5-1.0
+ ssim_values=[];flow_means=[];flow_p95=[];lpips_values=[]
+ with torch.no_grad():
+  for i in range(1,len(files)):
+   ssim_values.append(float(structural_similarity(rgb_frames[i-1],rgb_frames[i],channel_axis=2,data_range=255)))
+   flow=cv2.calcOpticalFlowFarneback(gray_frames[i-1],gray_frames[i],None,0.5,3,21,3,5,1.2,0)
+   mag=np.linalg.norm(flow,axis=2);flow_means.append(float(mag.mean()));flow_p95.append(float(np.percentile(mag,95)))
+   lpips_values.append(float(model(tensor(rgb_frames[i-1]),tensor(rgb_frames[i])).item()))
+ keydir=Path(a.keyframes);keydir.mkdir(parents=True,exist_ok=True)
+ for pct,idx in zip((0,25,50,75,100),(0,round((len(files)-1)*.25),round((len(files)-1)*.5),round((len(files)-1)*.75),len(files)-1)):
+  Image.fromarray(rgb_frames[idx]).save(keydir/f"transition_{pct:03d}.png")
+ output=Path(a.output);output.parent.mkdir(parents=True,exist_ok=True)
+ subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-framerate",str(a.fps),
+  "-i",str(Path(a.frames)/"frame_%05d.png"),"-frames:v",str(len(files)),"-c:v","libx264",
+  "-preset","medium","-crf","18","-pix_fmt","yuv420p","-movflags","+faststart",str(output)],check=True)
+ probe=subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_name,width,height,avg_frame_rate,nb_frames",
+  "-show_entries","format=duration,size","-of","json",str(output)],check=True,text=True,capture_output=True)
+ info=json.loads(probe.stdout);stream=info["streams"][0]
+ if stream["codec_name"]!="h264" or int(stream["nb_frames"])!=len(files):raise RuntimeError(f"MP4 verification failed: {info}")
+ acceleration=[abs(flow_means[i]-flow_means[i-1]) for i in range(1,len(flow_means))]
+ report={"frameCount":len(files),"resolution":list(size),"video":str(output),"videoInfo":info,
+  "ssimAdjacent":{"mean":float(np.mean(ssim_values)),"minimum":float(np.min(ssim_values)),"maximum":float(np.max(ssim_values))},
+  "opticalFlow":{"meanPixelsPerFrame":float(np.mean(flow_means)),"meanP95":float(np.mean(flow_p95)),
+   "maxMean":float(np.max(flow_means)),"maxAcceleration":float(max(acceleration,default=0))},
+  "lpipsAdjacent":{"mean":float(np.mean(lpips_values)),"maximum":float(np.max(lpips_values))},
+  "renderPerformance":{"meanFrameMs":float(np.mean(render_ms)),"p95FrameMs":float(np.percentile(render_ms,95)),
+   "meanRenderFps":float(np.mean([1000/x for x in render_ms])),"minimumRenderFps":float(np.min([1000/x for x in render_ms])),"videoFps":a.fps},
+  "frameChecks":{"minimumCoverage":float(min(x["coverage"] for x in frame_checks)),
+   "minimumLumaStd":float(min(x["lumaStd"] for x in frame_checks)),
+   "maximumClippedFraction":float(max(x["clippedFraction"] for x in frame_checks)),"invalidFrames":0},
+  "keyframes":[str(keydir/f"transition_{p:03d}.png") for p in (0,25,50,75,100)]}
+ metrics=Path(a.metrics);metrics.parent.mkdir(parents=True,exist_ok=True);metrics.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+ with metrics.with_suffix(".csv").open("w",newline="",encoding="utf-8") as f:
+  w=csv.writer(f);w.writerow(["pair","ssim","optical_flow_mean","optical_flow_p95","lpips"])
+  for i in range(len(ssim_values)):w.writerow([i,ssim_values[i],flow_means[i],flow_p95[i],lpips_values[i]])
+ print("REGNARIS_TRANSITION_VIDEO_VALIDATION=PASS");print(json.dumps(report,indent=2))
+if __name__=="__main__":main()

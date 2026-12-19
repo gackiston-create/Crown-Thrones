@@ -357,6 +357,8 @@ jobs:
             | tar -xz --strip-components=1
       - name: Download CC0 PBR terrain materials
         run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0
+      - name: Verify CC0 PBR material manifest
+        run: test -s Assets/Regnaris/Art/CC0/cc0-materials.json
       - name: Download generated global terrain data
         uses: actions/download-artifact@v4
         with:
