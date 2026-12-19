@@ -61,7 +61,7 @@ The runtime reads RGHT tiles from Application.persistentDataPath/WorldData. Runt
 
 The GitHub Actions workflow validates the project on pushes and pull requests. A push commit containing `[natural]` builds the global natural-world layers. A commit containing `[data]` builds both the terrain and natural-world datasets. A commit containing `[build]` runs both data pipelines, Unity EditMode tests, and the Android APK build when the Unity license is available. The workflow can also be started manually from the Actions tab.
 
-For a Unity Personal license, add all three GitHub Actions secrets: `UNITY_LICENSE` (the contents of the `.ulf` file), `UNITY_EMAIL`, and `UNITY_PASSWORD`. Do not put these values in source files or commit them. The GameCI build and test jobs use all three values to activate Unity.
+For the Android APK build, add the GitHub Actions secrets `UNITY_EMAIL` and `UNITY_PASSWORD`. GameCI CLI v0.1.83 supports Unity Personal account activation with those two credentials, so `UNITY_LICENSE` is not required for the APK path. The optional `UNITY_LICENSE` secret (contents of a legacy `.ulf` file) enables the separate EditMode test job. Do not put any of these values in source files or commit them.
 
 A commit message containing `[license-check]` runs a non-build check for the three Unity Personal secrets. It does not run Unity tests or build an APK.
 
