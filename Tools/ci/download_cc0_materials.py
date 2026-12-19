@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Download reproducible 1K CC0 PBR maps from Poly Haven and ambientCG."""
-import argparse,hashlib,io,json,time,urllib.parse,urllib.request,zipfile
+import argparse,hashlib,io,json,shutil,time,urllib.parse,urllib.request,zipfile
 from pathlib import Path
 UA="REGNARIS/1.0 (https://github.com/gackiston-create/Crown-Thrones; mobile terrain PBR pipeline)"
 def get(url):
