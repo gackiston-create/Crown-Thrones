@@ -15,6 +15,7 @@ if [[ "$MODE" != "--check" ]]; then
   python -m pip install numpy pillow opencv-python-headless scikit-image trimesh pymeshlab
   python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
   python -m pip install lpips pyoidn
+  python -m pip check
   if ! command -v npm >/dev/null 2>&1; then
     $SUDO apt-get install -y --no-install-recommends nodejs npm
   fi
@@ -42,5 +43,8 @@ blender --background --factory-startup --python-expr "import bpy; print('REGNARI
 ffmpeg -version | head -n 1
 identify -version | head -n 1
 node --version
+npm --version
+node -e "const root=require('child_process').execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(); require.resolve('gltf-validator',{paths:[root]}); console.log('REGNARIS_GLTF_VALIDATOR=PASS')"
 gltf-transform --version
+echo "REGNARIS_NOTE_NODE_WRANGLER=NOT_REQUIRED (interactive node-graph convenience; materials are authored by scripts)"
 echo "REGNARIS_GRAPHICS_ENVIRONMENT_READY=PASS"

@@ -5,6 +5,7 @@ import argparse, json, subprocess
 from pathlib import Path
 import cv2, lpips, numpy as np, torch, trimesh, pymeshlab, pyoidn
 from PIL import Image
+import PIL
 from skimage.metrics import structural_similarity
 
 def run(args):
@@ -18,6 +19,9 @@ def main():
     second=np.roll(first,2,axis=1)
     Image.fromarray(first).save(out/"tool_1.png"); Image.fromarray(second).save(out/"tool_2.png")
     identify=run(["identify","-format","%wx%h",str(out/"tool_1.png")]); assert identify=="96x96"
+    pillow_image=Image.open(out/"tool_1.png").convert("RGB")
+    assert pillow_image.size==(96,96) and np.asarray(pillow_image).shape==(96,96,3)
+    imagemagick_version=run(["identify","-version"]).splitlines()[0]
     gray_a=cv2.imread(str(out/"tool_1.png"),0); gray_b=cv2.imread(str(out/"tool_2.png"),0)
     flow=cv2.calcOpticalFlowFarneback(gray_a,gray_b,None,0.5,3,15,3,5,1.2,0)
     flow_mean=float(np.linalg.norm(flow,axis=2).mean())
@@ -48,7 +52,8 @@ def main():
          "-frames:v","2","-c:v","libx264","-pix_fmt","yuv420p",str(video)])
     probe=run(["ffprobe","-v","error","-show_entries","stream=codec_name,width,height","-of","json",str(video)])
     assert json.loads(probe)["streams"][0]["codec_name"]=="h264"
-    report={"imageMagick":identify,"Pillow":"PASS","OpenCV":cv2.__version__,
+    report={"imageMagick":{"dimensions":identify,"version":imagemagick_version},
+      "Pillow":{"status":"PASS","version":PIL.__version__},"OpenCV":cv2.__version__,
       "SSIM":ssim,"opticalFlowMean":flow_mean,"LPIPS_AlexNet":lpips_distance,
       "TrimeshVertices":len(loaded.vertices),"MeshLabVertices":ms.current_mesh().vertex_number(),
       "OpenImageDenoise":"PASS","gltf-validator":"PASS","gltf-transform":"PASS","FFmpeg_H264":"PASS"}

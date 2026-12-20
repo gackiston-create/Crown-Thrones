@@ -143,9 +143,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p project/Assets/Regnaris/Generated/BlenderTerrain
+          mkdir -p project/BuildData/Previews/BlenderGeometry
           PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" \
-            mkdir -p project/BuildData/Previews/BlenderGeometry
-          blender --background --factory-startup \
+            blender --background --factory-startup \
             --python project/Tools/ci/blender_rght_to_fbx.py -- \
             --manifest project/BuildData/WorldData/world-terrain.json \
             --output project/Assets/Regnaris/Generated/BlenderTerrain \
@@ -228,10 +228,20 @@ jobs:
           test -s project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png
           test -s project/BuildData/Previews/Caucasus_perspective.png
           file project/BuildData/Previews/*.png
-          identify -format '%f %wx%h %[channels]\\n' project/BuildData/Previews/*.png
+          identify -format '%f %wx%h %[channels]\\n' project/BuildData/Previews/*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*-oidn.png
           ls -lh project/BuildData/Previews
       - name: Verify graphics toolchain after Unity rendering
         run: bash project/setup.sh --check
+      - name: Re-run graphics tools and mesh validation after Unity render
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/graphics_toolchain_smoke.py --output project/BuildData/Previews/GraphicsToolchainPostRender
+          python project/Tools/ci/validate_mesh_assets.py \\
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb \\
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb \\
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb \\
+            --report project/BuildData/Previews/BlenderGeometry/mesh-validation-post-render.json
       - name: Analyze and encode the real 2D-to-3D camera transition
         shell: bash
         run: |

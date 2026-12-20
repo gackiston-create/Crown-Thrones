@@ -68,6 +68,38 @@ def main():
   "-show_entries","format=duration,size","-of","json",str(output)],check=True,text=True,capture_output=True)
  info=json.loads(probe.stdout);stream=info["streams"][0]
  if stream["codec_name"]!="h264" or int(stream["nb_frames"])!=len(files):raise RuntimeError(f"MP4 verification failed: {info}")
+
+ # Decode representative frames from the encoded H.264 MP4 and compare each to
+ # the source PNG sequence so both FFmpeg encode and decode paths are exercised.
+ extraction_dir=output.parent/"ffmpeg-extracted"
+ extraction_dir.mkdir(parents=True,exist_ok=True)
+ for previous in extraction_dir.glob("decoded_*.png"): previous.unlink()
+ sample_indices=sorted(set((0,round((len(files)-1)*.25),round((len(files)-1)*.5),
+                            round((len(files)-1)*.75),len(files)-1)))
+ select_expression="+".join(f"eq(n,{idx})" for idx in sample_indices)
+ subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(output),
+  "-vf",f"select='{select_expression}'","-vsync","0","-frames:v",str(len(sample_indices)),
+  str(extraction_dir/"decoded_%03d.png")],check=True)
+ decoded_files=sorted(extraction_dir.glob("decoded_*.png"))
+ if len(decoded_files)!=len(sample_indices):
+  raise RuntimeError(f"FFmpeg extraction returned {len(decoded_files)} frames, expected {len(sample_indices)}")
+ decoded_ssim=[];decoded_dimensions=[]
+ for source_index,decoded_path in zip(sample_indices,decoded_files):
+  with Image.open(decoded_path) as im:
+   decoded=np.asarray(im.convert("RGB"))
+   decoded_dimensions.append([im.width,im.height])
+  if decoded.shape!=rgb_frames[source_index].shape:
+   raise RuntimeError(f"FFmpeg decoded dimensions changed: {decoded_path}")
+  decoded_ssim.append(float(structural_similarity(
+   rgb_frames[source_index],decoded,channel_axis=2,data_range=255)))
+ if min(decoded_ssim)<0.90:
+  raise RuntimeError(f"FFmpeg round-trip SSIM too low: {min(decoded_ssim):.4f}")
+ image_magick=subprocess.run(["identify","-format","%wx%h",*[str(p) for p in decoded_files]],
+  check=True,text=True,capture_output=True).stdout
+ expected_magick="".join(f"{size[0]}x{size[1]}" for _ in decoded_files)
+ if image_magick!=expected_magick:
+  raise RuntimeError(f"ImageMagick decoded-frame dimensions mismatch: {image_magick}")
+
  acceleration=[abs(flow_means[i]-flow_means[i-1]) for i in range(1,len(flow_means))]
  report={"frameCount":len(files),"resolution":list(size),"video":str(output),"videoInfo":info,
   "ssimAdjacent":{"mean":float(np.mean(ssim_values)),"minimum":float(np.min(ssim_values)),"maximum":float(np.max(ssim_values))},
@@ -80,6 +112,9 @@ def main():
    "minimumLumaStd":float(min(x["lumaStd"] for x in frame_checks)),
    "minimumCenterLandCoverage":float(min(x["centerLandCoverage"] for x in frame_checks)),
    "maximumClippedFraction":float(max(x["clippedFraction"] for x in frame_checks)),"invalidFrames":0},
+  "ffmpegRoundTrip":{"extractedFrames":len(decoded_files),"sourceFrameIndices":sample_indices,
+   "decodedFrameDimensions":decoded_dimensions,"ssimAgainstSource":{"minimum":float(min(decoded_ssim)),
+   "mean":float(np.mean(decoded_ssim))},"imageMagickIdentify":image_magick},
   "keyframes":[str(keydir/f"transition_{p:03d}.png") for p in (0,25,50,75,100)]}
  metrics=Path(a.metrics);metrics.parent.mkdir(parents=True,exist_ok=True);metrics.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
  with metrics.with_suffix(".csv").open("w",newline="",encoding="utf-8") as f:

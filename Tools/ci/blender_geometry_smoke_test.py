@@ -46,7 +46,7 @@ displace.strength = 0.22
 displace.mid_level = 0.5
 bpy.ops.object.modifier_apply(modifier=displace.name)
 
-# Produce a deterministic headless PNG; the external Intel OIDN CLI denoises it in the next CI step.
+# Produce a deterministic headless PNG; the pyoidn production step denoises it next.
 from mathutils import Vector
 scene = bpy.context.scene
 material = bpy.data.materials.new("REGNARIS_OIDN_SmokeMaterial")
@@ -78,14 +78,6 @@ bpy.ops.render.render(write_still=True)
 assert os.path.isfile(denoised_png) and os.path.getsize(denoised_png) > 1024, "OpenImageDenoise PNG render missing"
 print("REGNARIS_BLENDER_HEADLESS_PNG=PASS")
 print(f"REGNARIS_BLENDER_OIDN_OUTPUT={denoised_png}")
-
-# Node Wrangler is a graph-editing convenience add-on, not a headless runtime dependency.
-try:
-    bpy.ops.preferences.addon_enable(module="node_wrangler")
-    node_wrangler = "node_wrangler" in bpy.context.preferences.addons
-except Exception:
-    node_wrangler = False
-print(f"REGNARIS_NODE_WRANGLER_AVAILABLE={node_wrangler}")
 
 # Add a non-destructive smooth shading pass and persist a native Blender scene.
 for polygon in terrain.data.polygons:

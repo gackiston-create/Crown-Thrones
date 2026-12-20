@@ -286,3 +286,13 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Blender's real NOAA RGHT conversion now creates terrain UVs, assigns downloaded CC0 ground/rock albedo, roughness and normal maps to the actual 3D meshes, and renders a Cycles reference image for each of the three production regions.
 - The production OIDN stage now denoises those three real NOAA-derived Blender renders. The small procedural OIDN image remains only as an independent runtime smoke test. All rendered and denoised images are retained in the Blender geometry artifact for inspection.
 - Verification is pending the next full workflow; no visual-quality lap is counted until the new renders, Unity shader compile, and transition evidence are inspected.
+
+
+### Toolchain completeness audit and resilient frame capture (2026-12-20; awaiting fresh-run verification)
+- Re-read remote LAPS.md, branch history, active workflow and setup script. This session works against GitHub's remote branch; there is no persistent local checkout exposed here, so a local `git status` is not available to assert.
+- The Blender CI command now applies the Debian Python module path to the Blender process itself. The earlier command accidentally applied it to `mkdir`, which would not reliably expose system NumPy to Blender.
+- Unity transition capture now checkpoints timing data after every PNG and can resume on a retained workspace: it accepts an existing frame only when its PNG signature and 960x540 IHDR are valid and a matching timing row exists. A capture-signature file invalidates stale frames when sequence settings change.
+- FFmpeg now encodes H.264, extracts representative frames from that MP4, and checks decoded/source SSIM. ImageMagick validates the decoded dimensions. The metrics JSON records the round-trip measurements.
+- The post-Unity stage reruns the graphics smoke suite and validates the actual Blender GLB terrain again with Trimesh, MeshLab/pymeshlab, glTF Validator and glTF Transform. ImageMagick identifies the real Unity and Blender renders. The production OIDN step denoises real NOAA-derived Blender images; the synthetic image remains only an isolated runtime smoke test.
+- Node Wrangler is intentionally excluded: it is an interactive graph-editing convenience, while this headless production path builds materials procedurally and never requires the add-on. It is not installed or listed as a required tool. Unity Recorder and Unity Hub remain excluded because the licensed Unity Editor batch job already captures RenderTexture frames directly.
+- The environment-ready checklist remains blocked until the corrected complete workflow passes, artifacts are inspected, and the actual versions are captured from the fresh-run logs.

@@ -220,6 +220,22 @@ namespace Regnaris.Editor
         }
 
 
+        private static bool IsReusableTransitionFrame(string path, int width, int height)
+        {
+            if (!File.Exists(path) || new FileInfo(path).Length < 1024)
+                return false;
+            byte[] header = new byte[24];
+            using (var stream = File.OpenRead(path))
+            {
+                if (stream.Read(header, 0, header.Length) != header.Length)
+                    return false;
+            }
+            return header[0] == 137 && header[1] == 80 && header[2] == 78 && header[3] == 71 &&
+                   header[12] == 73 && header[13] == 72 && header[14] == 68 && header[15] == 82 &&
+                   ((header[16] << 24) | (header[17] << 16) | (header[18] << 8) | header[19]) == width &&
+                   ((header[20] << 24) | (header[21] << 16) | (header[22] << 8) | header[23]) == height;
+        }
+
         private static void RenderTransitionSequence(
             Camera camera,
             HybridProjectionCamera hybrid,
@@ -238,6 +254,31 @@ namespace Regnaris.Editor
             string sequenceRoot = Path.Combine(outputRoot, "transition-frames", regionName);
             Directory.CreateDirectory(sequenceRoot);
             string timingPath = Path.Combine(outputRoot, "transition-frame-timing.csv");
+            const string captureSignature = "REGNARIS_UNITY_HYBRID_TRANSITION_V2_61F_960x540_0.70_1.00";
+            string signaturePath = Path.Combine(outputRoot, "transition-capture.signature");
+            if (!File.Exists(signaturePath) || File.ReadAllText(signaturePath).Trim() != captureSignature)
+            {
+                if (Directory.Exists(sequenceRoot))
+                    Directory.Delete(sequenceRoot, true);
+                if (File.Exists(timingPath))
+                    File.Delete(timingPath);
+            }
+            File.WriteAllText(signaturePath, captureSignature + Environment.NewLine);
+
+            var reusableTimingRows = new Dictionary<int, string>();
+            if (File.Exists(timingPath))
+            {
+                string[] previousRows = File.ReadAllLines(timingPath);
+                for (int row = 1; row < previousRows.Length; row++)
+                {
+                    string[] fields = previousRows[row].Split(',');
+                    if (fields.Length == 9 &&
+                        int.TryParse(fields[0], System.Globalization.NumberStyles.Integer,
+                            System.Globalization.CultureInfo.InvariantCulture, out int frameIndex))
+                        reusableTimingRows[frameIndex] = previousRows[row];
+                }
+            }
+
             var timing = new System.Text.StringBuilder();
             timing.AppendLine("frame,progress,zoom,projection_blend,render_ms,fps,camera_x,camera_y,camera_z");
 
@@ -269,6 +310,15 @@ namespace Regnaris.Editor
                         if (float.IsNaN(value) || float.IsInfinity(value))
                             throw new InvalidDataException(
                                 "Non-finite camera projection matrix at transition frame " + index);
+                    }
+
+                    string framePath = Path.Combine(sequenceRoot, "frame_" + index.ToString("D5") + ".png");
+                    if (IsReusableTransitionFrame(framePath, width, height) &&
+                        reusableTimingRows.TryGetValue(index, out string cachedRow))
+                    {
+                        timing.AppendLine(cachedRow);
+                        File.WriteAllText(timingPath, timing.ToString());
+                        continue;
                     }
 
                     var stopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -304,6 +354,10 @@ namespace Regnaris.Editor
                         .Append(position.x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
                         .Append(position.y.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
                         .Append(position.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).AppendLine();
+
+                    // Persist after each frame. On a retained workspace, the next
+                    // invocation resumes from valid PNGs instead of rerendering them.
+                    File.WriteAllText(timingPath, timing.ToString());
                 }
             }
             finally
