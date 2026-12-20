@@ -21,8 +21,10 @@ sys.path.insert(0, str(ROOT / "Tools" / "geodata"))
 from generate_tiles import (  # noqa: E402
     HEADER,
     build_tiles,
+    harmonize_shared_edges,
     resolve_sources,
     validate_source_surface_types,
+    write_rght_tile,
 )
 from validate_manifest import validate  # noqa: E402
 
@@ -50,6 +52,50 @@ class GenerateTilesTests(unittest.TestCase):
                 encoding="utf-8",
             )
             validate_source_surface_types([raster])
+
+
+    def test_shared_edge_harmonization_reconciles_four_tile_corner(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            values = {
+                (0, 0): 0.0,
+                (1, 0): 10.0,
+                (0, 1): 20.0,
+                (1, 1): 30.0,
+            }
+            records = []
+            for (x, y), value in values.items():
+                relative = Path("tiles") / "1" / str(x) / f"{y}.rght"
+                path = output / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write_rght_tile(path, np.full((17, 17), value, dtype=np.float32), False)
+                records.append({"z": 1, "x": x, "y": y, "path": relative.as_posix()})
+
+            metrics = harmonize_shared_edges(records, output, blend_samples=2)
+
+            decoded = {}
+            for record in records:
+                raw = (output / record["path"]).read_bytes()
+                magic, version, flags, width, height, *_ = HEADER.unpack(raw[: HEADER.size])
+                self.assertEqual((magic, version, flags, width, height), (b"RGHT", 1, 1, 17, 17))
+                payload = zlib.decompress(raw[HEADER.size :], wbits=-15)
+                decoded[(record["x"], record["y"])] = np.frombuffer(
+                    payload, dtype="<f4"
+                ).reshape(height, width).copy()
+
+            nw, ne = decoded[(0, 0)], decoded[(1, 0)]
+            sw, se = decoded[(0, 1)], decoded[(1, 1)]
+            np.testing.assert_allclose(nw[:, -1], ne[:, 0], atol=1e-6)
+            np.testing.assert_allclose(sw[:, -1], se[:, 0], atol=1e-6)
+            np.testing.assert_allclose(nw[-1, :], sw[0, :], atol=1e-6)
+            np.testing.assert_allclose(ne[-1, :], se[0, :], atol=1e-6)
+            corners = [nw[-1, -1], ne[-1, 0], sw[0, -1], se[0, 0]]
+            np.testing.assert_allclose(corners, [15.0] * 4, atol=1e-6)
+            self.assertGreater(float(nw[-2, -1]), 0.0)
+            self.assertLess(float(ne[-2, 0]), 10.0)
+            self.assertEqual(metrics["sharedEdges"], 4)
+            self.assertAlmostEqual(metrics["maximumRawMismatchMetres"], 20.0, places=5)
+            self.assertEqual(metrics["maximumPostMismatchMetres"], 0.0)
 
     def test_explicit_source_priority_is_preserved(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -148,6 +194,11 @@ class GenerateTilesTests(unittest.TestCase):
             east = decoded_tiles[(1, 1, 0)]
             np.testing.assert_allclose(
                 west[:, -1], east[:, 0], rtol=0.0, atol=1e-3, equal_nan=True
+            )
+            north = decoded_tiles[(1, 0, 0)]
+            south = decoded_tiles[(1, 0, 1)]
+            np.testing.assert_allclose(
+                north[-1, :], south[0, :], rtol=0.0, atol=1e-3, equal_nan=True
             )
 
 
