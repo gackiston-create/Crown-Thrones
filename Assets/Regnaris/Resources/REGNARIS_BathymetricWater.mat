@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: REGNARIS_BathymetricWater
+  m_Shader: {fileID: 4800000, guid: 4c7f1a2e9b5d4c83a6f0e2d9b1c7a845, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2001
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _VerticalScale: 4
+    - _WaterSurfaceOffset: 0.5
+    - _WaterDepthRange: 4200
+    - _FoamDepth: 24
+    - _FoamWidth: 42
+    - _WaveScale: 0.0012
+    - _WaveSpeed: 0.22
+    - _WaveStrength: 0.12
+    - _SpecularStrength: 0.32
+    m_Colors:
+    - _ShallowColor: {r: 0.12, g: 0.66, b: 0.69, a: 1}
+    - _DeepColor: {r: 0.012, g: 0.10, b: 0.25, a: 1}
+    - _FoamColor: {r: 0.86, g: 0.94, b: 0.90, a: 1}
