@@ -20,6 +20,10 @@ namespace Regnaris.Editor
         private const string WaterShaderPath = "Assets/Regnaris/Runtime/Rendering/WorldWater.shader";
         private const string TerrainMaterialPath = SettingsFolder + "/REGNARIS_WorldTerrain.mat";
         private const string WaterMaterialPath = SettingsFolder + "/REGNARIS_WorldWater.mat";
+        private const string BathymetricWaterShaderPath =
+            "Assets/Regnaris/Runtime/Rendering/WorldWaterBathymetric.shader";
+        private const string BathymetricWaterMaterialPath =
+            "Assets/Regnaris/Resources/REGNARIS_BathymetricWater.mat";
 
         [MenuItem("REGNARIS/Setup/Generate Startup Scene")]
         public static void GenerateStartupScene()
@@ -102,6 +106,10 @@ namespace Regnaris.Editor
                 WaterMaterialPath,
                 WaterShaderPath,
                 "REGNARIS World Water");
+            Material bathymetricWaterMaterial = EnsureMaterialAsset(
+                BathymetricWaterMaterialPath,
+                BathymetricWaterShaderPath,
+                "REGNARIS Bathymetric Water");
             RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
 
             Scene scene;
@@ -136,6 +144,7 @@ namespace Regnaris.Editor
 
             SetMaterialReference(bootstrap, "terrainMaterialAsset", terrainMaterial);
             SetMaterialReference(streaming, "waterMaterialAsset", waterMaterial);
+            SetMaterialReference(streaming, "bathymetricWaterMaterialAsset", bathymetricWaterMaterial);
 
             EditorSceneManager.SaveScene(scene, StartupScenePath);
             EnsureBuildSettings();
