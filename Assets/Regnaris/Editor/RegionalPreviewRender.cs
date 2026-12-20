@@ -344,7 +344,6 @@ namespace Regnaris.Editor
                     frame.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                     frame.Apply(false, false);
                     byte[] png = frame.EncodeToPNG();
-                    string framePath = Path.Combine(sequenceRoot, "frame_" + index.ToString("D5") + ".png");
                     File.WriteAllBytes(framePath, png);
                     stopwatch.Stop();
 
