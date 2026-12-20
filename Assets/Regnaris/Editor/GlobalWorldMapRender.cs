@@ -84,10 +84,10 @@ namespace Regnaris.Editor
                     if (!records.ContainsKey(new TileKey(Zoom, x, y)))
                         throw new InvalidDataException("Global RGHT coverage is missing tile 1/" + x + "/" + y + ".");
 
-            // Use URP's stable Lit shader for global capture. The production terrain
-            // shader's kilometre-scale triplanar/PBR sampling aliases at orbital zoom,
-            // even after detail toggles are disabled. Meshes still come directly from
-            // the project's RGHT decoder and TerrainTileMeshFactory.
+            // Keep the ocean on URP Lit, but use the actual REGNARIS terrain shader
+            // with macro-scale sampling and the same CC0 material maps as the game.
+            // This preserves the project's elevation, slope and biome shading while
+            // filtering texture detail that would alias at planetary camera distance.
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
             if (litShader == null)
                 throw new InvalidOperationException("URP Lit shader is unavailable for global capture.");
