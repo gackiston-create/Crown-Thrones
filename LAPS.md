@@ -557,3 +557,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Added a four-tile corner test and a north/south integration assertion; the previous generator test covered only east/west edges.
 - Acceptance: generator unit tests pass; the actual Greece 3×3 Unity seam report falls from 124.143 m to ≤0.01 m; camera images show no vertical step at the same seam. Visual comparison uses the same fixed Greece anchors and 61-frame transition.
 - This lap is pending CI verification; it is not counted until the new render and seam report are inspected.
+
+
+### Mission Lap 003 candidates prepared (not yet verified)
+- Added a persistent Unity Editor color-space initializer that changes Gamma to Linear on Editor load, rather than relying only on the preview renderer's temporary assignment. It must still be verified in the next Unity compile/build log.
+- Added a feature-flagged bathymetric water shader/material. The preview flag is enabled; runtime controller flag defaults off for rollback. The water renderer reuses each terrain tile's existing mesh, clamps its water pass to sea level, clips land using the interpolated RGHT elevation, and derives depth color/shore foam from that same elevation. It does not sample Scene Depth and does not create a finite plane. The old plane path remains available as the A/B fallback.
+- Acceptance requires a clean Unity shader compile, no water FFT periodic peak/checker pattern, no rectangular water edge, a turquoise-to-deep-blue gradient, and a visible pale shoreline/foam band. No visual improvement is claimed until the next render is opened and measured.
