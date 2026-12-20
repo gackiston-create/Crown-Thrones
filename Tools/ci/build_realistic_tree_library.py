@@ -31,10 +31,10 @@ def material(name, color, roughness=0.82, subsurface=0.0):
         p.inputs["Coat Weight"].default_value = .12
     # Subtle procedural surface variation prevents bark and foliage from reading as flat paint.
     nodes=m.node_tree.nodes; links=m.node_tree.links
-    noise=nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=24 if "Bark" in name else 7
-    noise.inputs["Detail"].default_value=4.2; noise.inputs["Roughness"].default_value=.72
-    bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.32 if "Bark" in name else .08
-    bump.inputs["Distance"].default_value=.09 if "Bark" in name else .018
+    noise=nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=31 if "Bark" in name else 10
+    noise.inputs["Detail"].default_value=5.0; noise.inputs["Roughness"].default_value=.68
+    bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.24 if "Bark" in name else .045
+    bump.inputs["Distance"].default_value=.065 if "Bark" in name else .012
     links.new(noise.outputs["Fac"],bump.inputs["Height"]); links.new(bump.outputs["Normal"],p.inputs["Normal"])
     ramp=nodes.new("ShaderNodeValToRGB")
     if "Bark" in name:
@@ -43,9 +43,9 @@ def material(name, color, roughness=0.82, subsurface=0.0):
         links.new(noise.outputs["Fac"],ramp.inputs["Fac"]); links.new(ramp.outputs["Color"],p.inputs["Base Color"])
     elif any(k in name.lower() for k in ("foliage","needles","fronds")):
         ramp.color_ramp.elements[0].position=.24
-        ramp.color_ramp.elements[0].color=(*tuple(v*.58 for v in color),1)
+        ramp.color_ramp.elements[0].color=(*tuple(v*.72 for v in color),1)
         ramp.color_ramp.elements[1].position=.76
-        ramp.color_ramp.elements[1].color=(*tuple(min(1,v*1.32+.015) for v in color),1)
+        ramp.color_ramp.elements[1].color=(*tuple(min(1,v*1.18+.012) for v in color),1)
         links.new(noise.outputs["Fac"],ramp.inputs["Fac"])
         links.new(ramp.outputs["Color"],p.inputs["Base Color"])
     return m
@@ -63,16 +63,16 @@ BARK = {
     "palm": material("Bark | palm | fibrous tan", (0.42,0.27,0.13)),
 }
 LEAF = {
-    "oak": [material("Oak foliage | deep forest",(.075,.22,.075)), material("Oak foliage | sunlit",(.19,.34,.09)), material("Oak foliage | shadow",(.035,.12,.045))],
-    "birch": [material("Birch foliage | spring green",(.27,.43,.13)), material("Birch foliage | light",(.48,.59,.22)), material("Birch foliage | shadow",(.12,.25,.07))],
-    "spruce": [material("Spruce needles | blue green",(.035,.16,.13)), material("Spruce needles | light",(.08,.25,.19)), material("Spruce needles | deep",(.018,.085,.075))],
-    "pine": [material("Pine needles | olive",(.10,.22,.09)), material("Pine needles | sun",(.22,.34,.12)), material("Pine needles | shade",(.045,.12,.06))],
-    "cherry": [material("Cherry blossom | blush",(.88,.49,.53),.72,.08), material("Cherry blossom | pale petals",(1.0,.73,.72),.7,.1), material("Cherry leaves | muted green",(.18,.31,.12))],
-    "acacia": [material("Acacia canopy | sage",(.34,.42,.18)), material("Acacia canopy | sunlit",(.53,.57,.26)), material("Acacia canopy | shadow",(.20,.29,.12))],
-    "maple": [material("Maple foliage | emerald",(.10,.29,.075)), material("Maple foliage | light",(.27,.43,.10)), material("Maple foliage | shadow",(.045,.16,.045))],
-    "poplar": [material("Poplar foliage | green",(.13,.30,.10)), material("Poplar foliage | light",(.29,.43,.14)), material("Poplar foliage | shadow",(.06,.18,.07))],
-    "willow": [material("Willow foliage | soft sage",(.29,.42,.17)), material("Willow foliage | pale",(.46,.57,.27)), material("Willow foliage | shadow",(.14,.26,.10))],
-    "palm": [material("Palm fronds | deep green",(.055,.24,.13)), material("Palm fronds | sunlit",(.18,.40,.19)), material("Palm fronds | shadow",(.025,.12,.08))],
+    "oak": [material("Oak foliage | deep forest",(.045,.15,.045)), material("Oak foliage | sunlit",(.14,.28,.065)), material("Oak foliage | shadow",(.022,.075,.025))],
+    "birch": [material("Birch foliage | spring green",(.16,.32,.075)), material("Birch foliage | light",(.31,.46,.13)), material("Birch foliage | shadow",(.075,.17,.04))],
+    "spruce": [material("Spruce needles | blue green",(.025,.12,.105)), material("Spruce needles | light",(.07,.20,.16)), material("Spruce needles | deep",(.012,.065,.055))],
+    "pine": [material("Pine needles | olive",(.07,.17,.065)), material("Pine needles | sun",(.17,.28,.085)), material("Pine needles | shade",(.03,.085,.04))],
+    "cherry": [material("Cherry blossom | blush",(.72,.30,.39),.78,.08), material("Cherry blossom | pale petals",(.94,.59,.63),.76,.1), material("Cherry leaves | muted green",(.12,.25,.085))],
+    "acacia": [material("Acacia canopy | sage",(.22,.32,.12)), material("Acacia canopy | sunlit",(.38,.47,.18)), material("Acacia canopy | shadow",(.12,.21,.065))],
+    "maple": [material("Maple foliage | emerald",(.055,.20,.055)), material("Maple foliage | light",(.19,.34,.075)), material("Maple foliage | shadow",(.025,.095,.03))],
+    "poplar": [material("Poplar foliage | green",(.08,.22,.07)), material("Poplar foliage | light",(.21,.35,.10)), material("Poplar foliage | shadow",(.035,.12,.04))],
+    "willow": [material("Willow foliage | soft sage",(.19,.31,.10)), material("Willow foliage | pale",(.34,.46,.17)), material("Willow foliage | shadow",(.085,.19,.055))],
+    "palm": [material("Palm fronds | deep green",(.035,.17,.09)), material("Palm fronds | sunlit",(.12,.31,.13)), material("Palm fronds | shadow",(.015,.085,.05))],
 }
 GROUND = material("Display plinth | warm natural soil",(.20,.18,.13))
 
@@ -236,8 +236,8 @@ def make_tree(species, origin, seed):
         t=z/height
         return Vector((lean.x*t*t,lean.y*t*t,z))
     # Mature trunk taper with a gentle, non-linear sweep.
-    trunk_pts=[trunk_center(height*t) for t in (0,.12,.30,.52,.73,.91,1.0)]
-    radii=[base_r*1.65,base_r*1.32,base_r,base_r*.76,base_r*.57,base_r*.39,base_r*.25]
+    trunk_pts=[trunk_center(height*t) for t in (0,.12,.30,.52,.73,.88,.94)]
+    radii=[base_r*1.65,base_r*1.32,base_r,base_r*.76,base_r*.57,base_r*.34,base_r*.10]
     add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in trunk_pts],radii,12)
     # Buttress roots are tapered and merge into the trunk rather than floating.
     if species not in ("palm","birch","poplar"):
@@ -446,20 +446,20 @@ def setup_scene():
     scene.render.film_transparent=False
     scene.world.use_nodes=True
     world_bg=scene.world.node_tree.nodes.get("Background")
-    world_bg.inputs["Color"].default_value=(.19,.22,.25,1)
-    world_bg.inputs["Strength"].default_value=.34
+    world_bg.inputs["Color"].default_value=(.13,.16,.18,1)
+    world_bg.inputs["Strength"].default_value=.24
     scene.view_settings.view_transform="AgX"
     scene.view_settings.look="AgX - Medium High Contrast"
     ld=bpy.data.lights.new("Warm_Botanical_Key","AREA"); lo=bpy.data.objects.new("Warm_Botanical_Key",ld); scene.collection.objects.link(lo)
-    lo.location=(7,-11,17); ld.energy=5200; ld.color=(1.0,.82,.63); ld.shape="DISK"; ld.size=8
+    lo.location=(7,-11,17); ld.energy=3600; ld.color=(1.0,.88,.74); ld.shape="DISK"; ld.size=9
     fd=bpy.data.lights.new("Cool_Canopy_Fill","AREA"); fo=bpy.data.objects.new("Cool_Canopy_Fill",fd); scene.collection.objects.link(fo)
-    fo.location=(-9,-2,11); fd.energy=2600; fd.color=(.68,.82,1.0); fd.size=10
+    fo.location=(-9,-2,11); fd.energy=1750; fd.color=(.76,.86,1.0); fd.size=11
     rd=bpy.data.lights.new("Leaf_Rim_Light","AREA"); ro=bpy.data.objects.new("Leaf_Rim_Light",rd); scene.collection.objects.link(ro)
-    ro.location=(1,8,14); rd.energy=3600; rd.color=(1.0,.91,.72); rd.size=7
+    ro.location=(1,8,14); rd.energy=2400; rd.color=(1.0,.94,.82); rd.size=8
     from mathutils import Vector
     camd=bpy.data.cameras.new("TreeLibrary_Camera"); cam=bpy.data.objects.new("TreeLibrary_Camera",camd); scene.collection.objects.link(cam)
     cam.location=(1,-30,30); target=Vector((0,0,4.5)); cam.rotation_euler=(target-Vector(cam.location)).to_track_quat("-Z","Y").to_euler()
-    camd.type="ORTHO"; camd.ortho_scale=37.5; scene.camera=cam
+    camd.type="ORTHO"; camd.ortho_scale=38.5; scene.camera=cam
     return scene
 
 def main():
