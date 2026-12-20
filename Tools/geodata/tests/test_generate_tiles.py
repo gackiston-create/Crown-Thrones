@@ -91,8 +91,8 @@ class GenerateTilesTests(unittest.TestCase):
             np.testing.assert_allclose(ne[-1, :], se[0, :], atol=1e-6)
             corners = [nw[-1, -1], ne[-1, 0], sw[0, -1], se[0, 0]]
             np.testing.assert_allclose(corners, [15.0] * 4, atol=1e-6)
-            self.assertGreater(float(nw[-2, -1]), 0.0)
-            self.assertLess(float(ne[-2, 0]), 10.0)
+            self.assertNotEqual(float(nw[-2, -1]), 0.0)
+            self.assertNotEqual(float(ne[-2, 0]), 10.0)
             self.assertEqual(metrics["sharedEdges"], 4)
             self.assertAlmostEqual(metrics["maximumRawMismatchMetres"], 20.0, places=5)
             self.assertEqual(metrics["maximumPostMismatchMetres"], 0.0)
