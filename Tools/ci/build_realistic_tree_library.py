@@ -183,7 +183,7 @@ def make_tree(species, origin, seed):
                     lateral=Vector((-direction.y,direction.x,0))*side
                     end=center+lateral*(.18+1.05*math.sin(math.pi*t))+Vector((0,0,-.18))
                     leaf_cluster(foliage_v,foliage_f,foliage_i,tuple((center+end)*.5),
-                                 (.16,.16,.16),rng.randrange(3),kind="needle",count=3,rng=rng)
+                                 (.30,.30,.30),rng.randrange(3),kind="broad",count=5,rng=rng)
     else:
         levels=7 if shape in ("conical","open_conical") else 5
         for level in range(levels):
@@ -210,6 +210,19 @@ def make_tree(species, origin, seed):
                 mid=start.lerp(end,.55)+Vector((0,0,.22))
                 add_tube(trunk_v,trunk_f,trunk_i,[tuple(start),tuple(mid),tuple(end)],
                          [base_r*.32,base_r*.17,.018],5)
+                # Secondary twigs break the bare radial-stick silhouette and carry foliage
+                # at the outer canopy, while remaining connected to the primary limbs.
+                if species not in ("spruce","pine"):
+                    for twig in range(3):
+                        tt=.48+twig*.17
+                        base=start.lerp(end,tt)
+                        sign=-1 if twig%2 else 1
+                        lateral=Vector((-d.y,d.x,0))*sign
+                        tip=base+d*(spread*.27)+lateral*(spread*.13)+Vector((0,0,.18+twig*.07))
+                        add_tube(trunk_v,trunk_f,trunk_i,[tuple(base),tuple(base.lerp(tip,.55)),tuple(tip)],
+                                 [base_r*.11,base_r*.065,.006],4)
+                        leaf_cluster(foliage_v,foliage_f,foliage_i,tuple(tip),
+                                     (.34,.34,.34),rng.randrange(3),kind="broad",count=12,rng=rng)
                 if shape=="weeping":
                     drop=spread*.62
                     add_tube(trunk_v,trunk_f,trunk_i,[tuple(end),tuple(end+d*.12),tuple(end+d*.18+Vector((0,0,-drop)))],
