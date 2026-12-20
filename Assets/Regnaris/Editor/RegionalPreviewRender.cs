@@ -86,7 +86,17 @@ namespace Regnaris.Editor
             Material terrainMaterial = AssetDatabase.LoadAssetAtPath<Material>(
                 "Assets/Regnaris/Settings/REGNARIS_WorldTerrain.mat");
             Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/Regnaris/Settings/REGNARIS_WorldWater.mat");
+                "Assets/Regnaris/Resources/REGNARIS_BathymetricWater.mat");
+            if (waterMaterial == null)
+            {
+                Shader waterShader = Shader.Find("Regnaris/WorldWaterBathymetric");
+                if (waterShader == null)
+                    throw new InvalidOperationException("Bathymetric water shader is missing.");
+                waterMaterial = new Material(waterShader)
+                {
+                    name = "REGNARIS Preview Bathymetric Water"
+                };
+            }
             if (terrainMaterial == null)
                 throw new InvalidOperationException("REGNARIS world terrain material is missing.");
             RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
@@ -640,6 +650,22 @@ namespace Regnaris.Editor
                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
                         tileObject.transform.localPosition = localOrigin;
                         tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
+
+                        if (waterMaterial != null)
+                        {
+                            var waterObject = new GameObject("Bathymetric Water " + key);
+                            waterObject.transform.SetParent(tileObject.transform, false);
+                            waterObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                            MeshRenderer waterRenderer = waterObject.AddComponent<MeshRenderer>();
+                            waterRenderer.sharedMaterial = waterMaterial;
+                            waterRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                            waterRenderer.receiveShadows = false;
+                            waterRenderer.lightProbeUsage = LightProbeUsage.Off;
+                            waterRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                            var waterBlock = new MaterialPropertyBlock();
+                            waterBlock.SetFloat("_VerticalScale", PreviewVerticalExaggeration);
+                            waterRenderer.SetPropertyBlock(waterBlock);
+                        }
                         meshObjects.Add(tileObject);
                     }
                 }
@@ -666,18 +692,8 @@ namespace Regnaris.Editor
                 TerrainTileStreamingController.SmoothTileMeshEdgesForPreview(
                     tileMeshes, PreviewZoom, previewResolution);
 
-                if (waterMaterial != null)
-                {
-                    GameObject water = GameObject.CreatePrimitive(PrimitiveType.Plane);
-                    water.name = "REGNARIS Preview Sea";
-                    water.transform.SetParent(root.transform, false);
-                    water.transform.localPosition = Vector3.zero;
-                    water.transform.localScale = new Vector3(
-                        tileSize * 0.31f, 1f, tileSize * 0.31f);
-                    water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
-                    Collider collider = water.GetComponent<Collider>();
-                    if (collider != null) UnityEngine.Object.DestroyImmediate(collider);
-                }
+                // Water is rendered from the same terrain mesh and RGHT
+                // elevations. No finite plane or Scene Depth sampling remains.
 
                 long sceneVertices = 0;
                 long sceneTriangles = 0;
