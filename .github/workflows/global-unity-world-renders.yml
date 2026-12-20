@@ -51,7 +51,19 @@ jobs:
         working-directory: project
         run: |
           python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json --verify-files
-          test "$(find BuildData/WorldData/1 -name '*.rght' | wc -l)" -eq 4
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("BuildData/WorldData")
+          manifest = json.loads((root / "world-terrain.json").read_text())
+          tiles = [t for t in manifest["tiles"] if t["z"] == 1]
+          expected = {(1, x, y) for y in range(2) for x in range(2)}
+          actual = {(t["z"], t["x"], t["y"]) for t in tiles}
+          assert actual == expected, f"incomplete zoom-1 world: {actual}"
+          for tile in tiles:
+              assert (root / tile["path"]).is_file(), tile["path"]
+          print("GLOBAL_ZOOM1_COVERAGE=4/4")
+          PY
       - name: Install Unity and reproducible graphics toolchain
         run: bash project/setup.sh --ci
       - name: Render five views directly from the Unity world meshes
