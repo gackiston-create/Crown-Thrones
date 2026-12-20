@@ -76,9 +76,9 @@ namespace Regnaris.Editor
             if (groundNormal != null) material.SetTexture("_GroundNormal", groundNormal);
             material.SetFloat("_PbrTextureScale", 0.0005f);
             int normalMapCount = (rockNormal != null ? 1 : 0) + (groundNormal != null ? 1 : 0);
-            material.SetFloat("_PbrNormalStrength", normalMapCount == 2 ? 0.32f : normalMapCount == 1 ? 0.20f : 0.0f);
+            material.SetFloat("_PbrNormalStrength", normalMapCount == 2 ? 0.42f : normalMapCount == 1 ? 0.28f : 0.0f);
             material.SetFloat("_PbrTextureStrength",
-                rockAlbedo != null && groundAlbedo != null ? 0.45f : 0.22f);
+                rockAlbedo != null && groundAlbedo != null ? 0.56f : 0.28f);
             EditorUtility.SetDirty(material);
             Debug.Log("REGNARIS: CC0 PBR maps assigned. albedo=" + (rockAlbedo != null || groundAlbedo != null) +
                 ", roughness=" + (rockRoughness != null || groundRoughness != null) +
@@ -96,6 +96,40 @@ namespace Regnaris.Editor
                 1,
                 BuildTargetGroup.Unknown);
 #pragma warning restore CS0618
+        }
+
+        private static void SetBool(SerializedObject asset, string name, bool value)
+        {
+            SerializedProperty property = asset.FindProperty(name);
+            if (property != null && property.propertyType == SerializedPropertyType.Boolean) property.boolValue = value;
+        }
+
+        private static void SetInt(SerializedObject asset, string name, int value)
+        {
+            SerializedProperty property = asset.FindProperty(name);
+            if (property != null && property.propertyType == SerializedPropertyType.Integer) property.intValue = value;
+        }
+
+        private static void SetFloat(SerializedObject asset, string name, float value)
+        {
+            SerializedProperty property = asset.FindProperty(name);
+            if (property != null && property.propertyType == SerializedPropertyType.Float) property.floatValue = value;
+        }
+
+        private static void ApplyMobilePipelineSettings(RenderPipelineAsset pipeline)
+        {
+            var asset = new SerializedObject(pipeline);
+            SetBool(asset, "m_MainLightShadowsSupported", true);
+            SetBool(asset, "m_AdditionalLightShadowsSupported", false);
+            SetBool(asset, "m_SupportsHDR", false);
+            SetBool(asset, "m_SupportsTerrainHoles", false);
+            SetBool(asset, "m_RequireDepthTexture", true);
+            SetInt(asset, "m_MSAA", 4);
+            SetInt(asset, "m_MainLightShadowmapResolution", 2048);
+            SetInt(asset, "m_ShadowCascadeCount", 2);
+            SetFloat(asset, "m_ShadowDistance", 100000f);
+            SetFloat(asset, "m_RenderScale", 1f);
+            asset.ApplyModifiedPropertiesWithoutUndo();
         }
 
         [MenuItem("REGNARIS/Setup/Configure URP for Mobile")]
@@ -163,6 +197,7 @@ namespace Regnaris.Editor
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
 
+            ApplyMobilePipelineSettings(pipeline);
             GraphicsSettings.defaultRenderPipeline = pipeline;
             int previousQuality = QualitySettings.GetQualityLevel();
 

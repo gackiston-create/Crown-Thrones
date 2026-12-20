@@ -348,3 +348,14 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 | Node Wrangler | excluded | Interactive-only; not used by procedural/headless material pipeline |
 | Standalone OIDN CLI | excluded | pyoidn binding is tested and used in production |
 
+
+
+### Graphics and vegetation pass 009: single-scale relief, stronger geometry and lighting (2026-12-20; visual verification pending)
+
+- Root-cause audit found that the tracked `TerrainTileMeshFactory.Schedule` already applies row-wise Web Mercator elevation correction, while the external `patches/regnaris-fixes.patch` added a second correction inside Burst. The regional-preview workflow applied this patch at runtime, so Unity neighbour tiles were corrected twice while Blender's centre tile was corrected once. This explains a deterministic centre/neighbour vertical-scale mismatch.
+- The same external patch disabled URP main-light shadows. The terrain shader also calculated diffuse lighting before applying PBR normal maps and did not request a shadow coordinate, so normal maps could not shape diffuse light and terrain received no directional shadows.
+- Integrate camera depth/aspect fixes and the terrain-height ceiling into tracked source. Remove runtime patch application so the committed source is exactly what CI compiles and renders.
+- Add a conservative 3x3 local-prominence/ruggedness filter: sharpen only existing high-relief peaks and valleys, preserve low-relief rounded hills, cap displacement at 120 m, preserve NoData, and fade to zero at tile edges. Blender and Unity use mirrored implementations.
+- Raise preview geometry from 513x513 to full 1025x1025 source sampling and vertical exaggeration from 3x to 4x. Improve direct lighting, directional shadows, PBR normal response, and natural-forest canopy breakup driven by the verified natural-cover mask.
+- Add automated tests for hill preservation, peak sharpening, NoData and tile-edge behavior, plus render-image checks for blank, flat, noisy and banded output.
+- This pass is not counted as a completed visual-quality lap until fresh Unity renders are visually inspected. The regional-preview workflow still does not package the natural-cover mask, so forest canopy shading is implemented for runtime tiles with valid masks but is not yet visually certified in these preview images. No individual 3D tree instancing is claimed in this pass.

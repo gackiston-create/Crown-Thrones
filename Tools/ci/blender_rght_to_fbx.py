@@ -16,6 +16,7 @@ import struct
 import zlib
 
 import bpy
+from terrain_relief import enhance_height_samples
 
 HEADER = struct.Struct("<4sHHIIfffI")
 REGIONS = (
@@ -213,17 +214,29 @@ def build_tile(name, record, data_root, output_root, stride, vertical_exaggerati
     world_half_width = math.pi * earth_radius
     tile_span = (2.0 * world_half_width) / (1 << int(record["z"]))
     tile_north = world_half_width - int(record["y"]) * tile_span
+    # Match Unity's single row-wise Mercator correction, then apply the same
+    # conservative peak/ruggedness filter used by TerrainTileMeshFactory.
+    corrected_samples = list(samples)
+    for row in range(height):
+        northing = tile_north - (row / (height - 1)) * tile_span
+        mercator_radians = max(-math.pi, min(math.pi, northing / earth_radius))
+        mercator_scale = math.cosh(mercator_radians)
+        row_offset = row * width
+        for col in range(width):
+            index = row_offset + col
+            value = samples[index]
+            if math.isfinite(value):
+                corrected_samples[index] = value * mercator_scale
+    enhanced_samples = enhance_height_samples(corrected_samples, width, height)
+
     vertices = []
     valid = []
     for row in sampled:
         northing_fraction = 1.0 - (row / (height - 1))
-        northing = tile_north - (row / (height - 1)) * tile_span
-        mercator_radians = max(-math.pi, min(math.pi, northing / earth_radius))
-        mercator_scale = math.cosh(mercator_radians)
         for col in sampled:
-            value = samples[row * width + col]
+            value = enhanced_samples[row * width + col]
             valid.append(math.isfinite(value))
-            elevation = value * vertical_exaggeration * mercator_scale if math.isfinite(value) else 0.0
+            elevation = value * vertical_exaggeration if math.isfinite(value) else 0.0
             vertices.append((tile_span * col / (width - 1),
                              tile_span * northing_fraction,
                              elevation))
@@ -302,8 +315,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--sample-stride", type=int, default=2)
-    parser.add_argument("--vertical-exaggeration", type=float, default=3.0)
+    parser.add_argument("--sample-stride", type=int, default=1)
+    parser.add_argument("--vertical-exaggeration", type=float, default=4.0)
     parser.add_argument("--materials-root", default="")
     parser.add_argument("--preview-output", default="")
     parser.add_argument("--preview-samples", type=int, default=16)
@@ -358,6 +371,13 @@ def main():
         "blenderVersion": bpy.app.version_string,
         "verticalExaggeration": args.vertical_exaggeration,
         "mercatorVerticalCorrection": True,
+        "mercatorCorrectionCount": 1,
+        "mountainReliefEnhancement": {
+            "enabled": True,
+            "method": "3x3 prominence and local-ruggedness high-pass; 120 m displacement cap; two-sample tile-edge fade",
+            "hillPreservation": "low-relief, low-slope rounded forms are not sharpened",
+            "syntheticPeaks": False
+        },
         "regions": results,
         "previewRenders": preview_renders,
         "previewSamples": args.preview_samples if args.preview_output else None,

@@ -301,6 +301,64 @@ namespace Regnaris.Tests
             }
         }
 
+        [Test]
+        public void TerrainReliefEnhancer_LeavesGentleRollingHillsRounded()
+        {
+            const int resolution = 9;
+            var hill = new float[resolution * resolution];
+            for (int z = 0; z < resolution; z++)
+            for (int x = 0; x < resolution; x++)
+            {
+                float dx = x - 4f, dz = z - 4f;
+                hill[z * resolution + x] = 250f - 5f * (dx * dx + dz * dz);
+            }
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(hill, resolution, resolution);
+            for (int i = 0; i < hill.Length; i++)
+                Assert.AreEqual(hill[i], enhanced[i], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainReliefEnhancer_SharpensExistingProminentMountainPeak()
+        {
+            const int resolution = 9;
+            var mountain = new float[resolution * resolution];
+            mountain[4 * resolution + 4] = 500f;
+            mountain[0] = 500f;
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(mountain, resolution, resolution);
+            Assert.Greater(enhanced[4 * resolution + 4], 500f);
+            Assert.AreEqual(500f, enhanced[0], 1e-5f);
+            Assert.AreEqual(0f, enhanced[8 * resolution + 8], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainReliefEnhancer_PreservesNoDataAndDoesNotEnhanceAcrossIt()
+        {
+            const int resolution = 9;
+            var samples = new float[resolution * resolution];
+            samples[4 * resolution + 4] = 500f;
+            samples[3 * resolution + 3] = float.NaN;
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(samples, resolution, resolution);
+            Assert.IsTrue(float.IsNaN(enhanced[3 * resolution + 3]));
+            Assert.AreEqual(samples[4 * resolution + 4], enhanced[4 * resolution + 4], 1e-5f);
+        }
+
+        [Test]
+        public void HybridCamera_KeepsUsableDepthRatioAtContinentalZoom()
+        {
+            var cameraObject = new GameObject("Depth Ratio Test Camera");
+            try
+            {
+                Camera camera = cameraObject.AddComponent<Camera>();
+                HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
+                hybrid.Configure(Vector3.zero, 1f, 22000000f, 626000f * 0.52f);
+                Assert.Less(camera.farClipPlane / camera.nearClipPlane, 1000f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+            }
+        }
+
         private static byte[] BuildRghtTile(int width, int height, float[] samples)
         {
             Assert.AreEqual(width * height, samples.Length);

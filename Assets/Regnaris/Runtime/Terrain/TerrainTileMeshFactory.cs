@@ -62,6 +62,11 @@ namespace Regnaris.Terrain
                 }
             }
 
+            // Sharpen only existing high-relief peaks and valleys. Low-relief hills
+            // stay rounded, and the edge fade preserves exact shared tile heights.
+            mercatorCorrectedSamples = EnhanceMountainRelief(
+                mercatorCorrectedSamples, data.Width, data.Height);
+
             return BurstHeightTileMeshBuilder.Schedule(
                 data.Width,
                 mercatorCorrectedSamples,
@@ -70,6 +75,57 @@ namespace Regnaris.Terrain
                 Vector3.zero,
                 batchSize);
         }
+
+        public static float[] EnhanceMountainRelief(float[] samples, int width, int height)
+        {
+            if (samples == null || width < 2 || height < 2 || samples.Length != width * height)
+                throw new ArgumentException("Height samples do not match the supplied dimensions.", nameof(samples));
+
+            float[] enhanced = (float[])samples.Clone();
+            if (width < 3 || height < 3) return enhanced;
+
+            for (int row = 1; row < height - 1; row++)
+            {
+                int north = (row - 1) * width, middle = row * width, south = (row + 1) * width;
+                for (int column = 1; column < width - 1; column++)
+                {
+                    int index = middle + column;
+                    float c = samples[index];
+                    float nw = samples[north + column - 1], n = samples[north + column], ne = samples[north + column + 1];
+                    float w = samples[middle + column - 1], e = samples[middle + column + 1];
+                    float sw = samples[south + column - 1], s = samples[south + column], se = samples[south + column + 1];
+                    if (!Finite(c) || !Finite(nw) || !Finite(n) || !Finite(ne) ||
+                        !Finite(w) || !Finite(e) || !Finite(sw) || !Finite(s) || !Finite(se))
+                        continue;
+
+                    float mean = (4f * c + 2f * (n + s + e + w) + nw + ne + sw + se) / 16f;
+                    float min = Mathf.Min(c, Mathf.Min(nw, Mathf.Min(n, Mathf.Min(ne, Mathf.Min(w,
+                        Mathf.Min(e, Mathf.Min(sw, Mathf.Min(s, se))))))));
+                    float max = Mathf.Max(c, Mathf.Max(nw, Mathf.Max(n, Mathf.Max(ne, Mathf.Max(w,
+                        Mathf.Max(e, Mathf.Max(sw, Mathf.Max(s, se))))))));
+                    float steepest = Mathf.Max(Mathf.Abs(c - n), Mathf.Abs(c - s),
+                        Mathf.Abs(c - e), Mathf.Abs(c - w));
+                    float residual = c - mean;
+                    float rugged = Smooth(140f, 360f, max - min) * Smooth(25f, 120f, steepest);
+                    float prominence = Smooth(8f, 45f, Mathf.Abs(residual));
+                    float edge = Mathf.Clamp01(Mathf.Min(
+                        Mathf.Min(row * 0.5f, (height - 1 - row) * 0.5f),
+                        Mathf.Min(column * 0.5f, (width - 1 - column) * 0.5f)));
+                    enhanced[index] = c + Mathf.Clamp(residual * 0.55f * rugged * prominence,
+                        -120f, 120f) * edge;
+                }
+            }
+            return enhanced;
+        }
+
+        private static float Smooth(float a, float b, float x)
+        {
+            float t = Mathf.Clamp01((x - a) / (b - a));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static bool Finite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
 
         public static Mesh Build(
             RuntimeHeightTileData data,

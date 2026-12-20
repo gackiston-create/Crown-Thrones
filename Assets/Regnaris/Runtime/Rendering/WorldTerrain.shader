@@ -2,17 +2,17 @@ Shader "Regnaris/WorldTerrain"
 {
     Properties
     {
-        _LowColor ("Low Elevation", Color) = (0.29, 0.28, 0.25, 1)
-        _HighColor ("High Elevation", Color) = (0.48, 0.43, 0.32, 1)
-        _RockColor ("Exposed Rock", Color) = (0.38, 0.36, 0.32, 1)
+        _LowColor ("Low Elevation", Color) = (0.24, 0.32, 0.21, 1)
+        _HighColor ("High Elevation", Color) = (0.49, 0.47, 0.34, 1)
+        _RockColor ("Exposed Rock", Color) = (0.47, 0.43, 0.36, 1)
         _HeightScale ("Height Blend Scale", Float) = 0.00018
-        _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.68
-        _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.90
+        _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.74
+        _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.93
         _DetailScale ("Surface Detail Scale", Float) = 0.00016
-        _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.10
+        _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.14
         _NaturalMask ("Natural Land Cover", 2D) = "black" {}
         _NaturalMaskEnabled ("Natural Land Cover Enabled", Float) = 0
-        _NaturalMaskStrength ("Natural Land Cover Blend", Range(0, 1)) = 0.58
+        _NaturalMaskStrength ("Natural Land Cover Blend", Range(0, 1)) = 0.74
         _RockAlbedo ("CC0 Rock Albedo", 2D) = "white" {}
         _RockRoughness ("CC0 Rock Roughness", 2D) = "gray" {}
         _GroundAlbedo ("CC0 Ground Albedo", 2D) = "white" {}
@@ -38,6 +38,8 @@ Shader "Regnaris/WorldTerrain"
             #pragma fragment Frag
             // Derivatives filter material detail at the actual screen footprint.
             #pragma target 3.0
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -82,6 +84,7 @@ Shader "Regnaris/WorldTerrain"
                 half3 normalWS : TEXCOORD1;
                 float heightBlend : TEXCOORD2;
                 float2 uv : TEXCOORD3;
+                float4 shadowCoord : TEXCOORD4;
             };
 
             float Hash31(float3 p)
@@ -125,6 +128,7 @@ Shader "Regnaris/WorldTerrain"
                 output.positionHCS = positionInputs.positionCS;
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
+                output.shadowCoord = GetShadowCoord(positionInputs);
                 output.heightBlend = saturate(input.positionOS.y * _HeightScale);
                 output.uv = input.uv;
                 return output;
@@ -133,8 +137,7 @@ Shader "Regnaris/WorldTerrain"
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
-                Light mainLight = GetMainLight();
-                half ndotl = saturate(dot(normalWS, mainLight.direction));
+                Light mainLight = GetMainLight(input.shadowCoord);
 
                 half3 lowToHigh = lerp(
                     _LowColor.rgb,
@@ -223,6 +226,7 @@ Shader "Regnaris/WorldTerrain"
                 normalWS = normalize(lerp(normalWS, materialNormal,
                     saturate(_PbrNormalStrength * pbrBlend)));
 
+                half ndotl = saturate(dot(normalWS, mainLight.direction));
                 half3 viewDirection = normalize(GetWorldSpaceViewDir(input.positionWS));
                 half3 halfDirection = normalize(mainLight.direction + viewDirection);
                 half specular = pow(saturate(dot(normalWS, halfDirection)),
@@ -230,15 +234,21 @@ Shader "Regnaris/WorldTerrain"
                                 smoothness * pbrBlend * 0.16h;
 
                 half4 naturalMask = SAMPLE_TEXTURE2D(_NaturalMask, sampler_NaturalMask, input.uv);
-                terrainColor = lerp(
-                    terrainColor,
-                    naturalMask.rgb,
+                half forestSignal = saturate((naturalMask.g - naturalMask.r * 1.5h) * 8.0h);
+                forestSignal *= 1.0h - step(naturalMask.g + 0.02h, naturalMask.b);
+
+                float canopyA = ValueNoise(float3(stablePositionWS.xz * 0.0018, 17.3));
+                float canopyB = ValueNoise(float3(stablePositionWS.xz * 0.0047, 73.1));
+                half canopy = lerp(0.70h, 1.22h, smoothstep(0.24, 0.78, canopyA));
+                canopy *= lerp(0.92h, 1.08h, canopyB);
+                half3 naturalColor = naturalMask.rgb * lerp(1.0h, canopy, forestSignal);
+                terrainColor = lerp(terrainColor, naturalColor,
                     saturate(naturalMask.a * _NaturalMaskEnabled * _NaturalMaskStrength));
 
                 half3 ambient = SampleSH(normalWS);
-                half directLighting = 0.20h + ndotl * 0.80h;
+                half directLighting = 0.14h + ndotl * mainLight.shadowAttenuation * 0.86h;
                 half3 direct = terrainColor * mainLight.color * directLighting;
-                half3 shaded = direct + terrainColor * ambient * 0.34h + mainLight.color * specular;
+                half3 shaded = direct + terrainColor * ambient * 0.26h + mainLight.color * specular;
                 return half4(saturate(shaded), 1.0h);
             }
             ENDHLSL

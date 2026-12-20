@@ -20,7 +20,7 @@ namespace Regnaris.Editor
         private const int PreviewZoom = 6;
         private const int ImageWidth = 1600;
         private const int ImageHeight = 900;
-        private const float PreviewVerticalExaggeration = 3f;
+        private const float PreviewVerticalExaggeration = 4f;
 
         private static readonly (string Name, double Latitude, double Longitude)[] Regions =
         {
@@ -98,7 +98,7 @@ namespace Regnaris.Editor
                 "Source: NOAA ETOPO 2022 15 Arc-Second, EGM2008, CC0 1.0\n" +
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
                 "Renderer: Blender RGHT-to-FBX center mesh + Unity Burst RGHT neighbouring meshes + HybridProjectionCamera (perspective blend 1.0)\n" +
-                "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (Mercator-corrected)\n" +
+                "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (single Mercator correction + local mountain-relief enhancement)\n" +
                 "Graphics device: " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + "\n" +
                 "Rendered regions: " + completed + "\n");
             AssetDatabase.Refresh();
@@ -418,8 +418,10 @@ namespace Regnaris.Editor
             keyLight.type = LightType.Directional;
             keyLight.intensity = 1.15f;
             keyLight.shadows = LightShadows.Soft;
+            keyLight.shadowStrength = 0.78f;
+            keyLight.shadowResolution = LightShadowResolution.High;
             lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
-            RenderSettings.ambientLight = new Color(0.48f, 0.50f, 0.54f);
+            RenderSettings.ambientLight = new Color(0.38f, 0.40f, 0.36f);
 
             var meshObjects = new List<GameObject>();
             var ownedMeshes = new List<Mesh>();

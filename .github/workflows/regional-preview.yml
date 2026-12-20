@@ -35,13 +35,6 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
-      - name: Apply REGNARIS terrain fix patch
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd project
-          git apply --recount --inaccurate-eof --check -p1 < patches/regnaris-fixes.patch
-          git apply --recount --inaccurate-eof -p1 < patches/regnaris-fixes.patch
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -138,6 +131,11 @@ jobs:
         run: |
           set -euo pipefail
           python project/Tools/ci/graphics_toolchain_smoke.py --output project/BuildData/GraphicsToolchainSmoke
+      - name: Test terrain relief and render-quality gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s project/Tools/ci/tests -v
       - name: Blender imports verified RGHT tiles and exports Unity FBX terrain
         shell: bash
         run: |
@@ -152,7 +150,7 @@ jobs:
             --materials-root project/Assets/Regnaris/Art/CC0 \
             --preview-output project/BuildData/Previews/BlenderGeometry \
             --preview-samples 16 \
-            --sample-stride 2 --vertical-exaggeration 3
+            --sample-stride 1 --vertical-exaggeration 4
           test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Alps_Central_Europe.png
           test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Greece_Aegean_Anatolia.png
           test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Caucasus.png

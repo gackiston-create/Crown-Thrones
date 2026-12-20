@@ -594,6 +594,24 @@ namespace Regnaris.Terrain
                 }
                 prioritizedDesiredTiles.RemoveRange(maxResidentTiles, overflow);
             }
+
+            UpdateCameraReliefCeiling();
+        }
+
+        private void UpdateCameraReliefCeiling()
+        {
+            if (hybridCamera == null) return;
+            float highest = 0f;
+            foreach (TileKey key in desiredTiles)
+            {
+                if (!manifestTiles.TryGetValue(key, out WorldTerrainManifestTile record)) continue;
+                ProjectedBounds bounds = key.GetProjectedBounds();
+                float radians = (float)(bounds.North / WebMercatorProjection.EarthRadiusMetres);
+                float mercatorScale = Mathf.Min(12f, (float)Math.Cosh(Mathf.Clamp(radians, -3.1416f, 3.1416f)));
+                float top = Mathf.Max(0f, record.maximumElevation) * Mathf.Max(0f, verticalScale) * mercatorScale;
+                if (top > highest) highest = top;
+            }
+            hybridCamera.TerrainReliefCeiling = highest * 1.1f + 50f;
         }
 
         private void ClearActiveTileSet()
