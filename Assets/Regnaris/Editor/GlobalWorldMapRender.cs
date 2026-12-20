@@ -78,13 +78,20 @@ namespace Regnaris.Editor
             terrainMaterial.SetColor("_LowColor", new Color(0.28f, 0.39f, 0.25f, 1f));
             terrainMaterial.SetColor("_HighColor", new Color(0.72f, 0.68f, 0.52f, 1f));
             terrainMaterial.SetColor("_RockColor", new Color(0.48f, 0.46f, 0.40f, 1f));
+            // Import the project's CC0 maps first. ConfigureCc0TerrainTextures sets
+            // defaults, so global-capture sampling values must be applied afterwards.
+            RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
+            if (terrainMaterial.GetTexture("_RockAlbedo") == null ||
+                terrainMaterial.GetTexture("_GroundAlbedo") == null)
+                throw new InvalidOperationException(
+                    "Global capture requires downloaded CC0 rock and ground albedo maps.");
             terrainMaterial.SetFloat("_HeightScale", 0.00018f);
             terrainMaterial.SetFloat("_DetailScale", 0.015f);
             terrainMaterial.SetFloat("_DetailStrength", 0.035f);
-            terrainMaterial.SetFloat("_PbrTextureScale", 0.012f);
+            terrainMaterial.SetFloat("_PbrTextureScale", 0.0005f);
             terrainMaterial.SetFloat("_PbrTextureStrength", 0.20f);
             terrainMaterial.SetFloat("_PbrNormalStrength", 0f);
-            RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
+            terrainMaterial.SetFloat("_NaturalMaskEnabled", 0f);
 
             Material waterMaterial = new Material(litShader)
             {
@@ -113,7 +120,8 @@ namespace Regnaris.Editor
             camera.allowHDR = true;
             camera.allowMSAA = true;
             HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
-            float halfWorld = (float)WebMercatorProjection.WorldHalfWidthMetres * WorldUnitScale;
+            float halfWorldMetres = (float)WebMercatorProjection.WorldHalfWidthMetres;
+            float halfWorld = halfWorldMetres * WorldUnitScale;
             float halfHeight = halfWorld * 1.035f;
             hybrid.MaximumFarClip = halfWorld * 8f;
             hybrid.TerrainReliefCeiling = 45000f * VerticalScale * WorldUnitScale;
@@ -162,11 +170,14 @@ namespace Regnaris.Editor
                 GameObject ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
                 ocean.name = "REGNARIS Global Ocean Surface";
                 ocean.transform.SetParent(rootObject.transform, false);
-                // Unity primitive planes are 10 x 10 units. Scale this one to the full 2 x halfWorld
-                // Web Mercator footprint; the previous 0.0004 factor made the ocean only ~80 km
-                // wide, leaving almost the entire global bathymetry painted as green terrain.
+                // The ocean is a child of the 0.001-scaled world root. Its local
+                // scale must therefore use unscaled projected metres; using halfWorld
+                // here applies the world scale twice and shrinks the ocean by 1000x.
+                // Unity primitive planes are 10 x 10 units, so this covers the full
+                // 2 x half-world Web Mercator footprint after the parent scale.
                 ocean.transform.localPosition = new Vector3(0f, 0f, 0f);
-                ocean.transform.localScale = new Vector3(halfWorld * 0.2f, 1f, halfWorld * 0.2f);
+                ocean.transform.localScale = new Vector3(
+                    halfWorldMetres * 0.2f, 1f, halfWorldMetres * 0.2f);
                 ocean.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
                 Collider oceanCollider = ocean.GetComponent<Collider>();
                 if (oceanCollider != null) UnityEngine.Object.DestroyImmediate(oceanCollider);
