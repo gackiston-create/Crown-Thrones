@@ -69,3 +69,11 @@ jobs:
             BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload tree preview image
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Tree-Library-Preview
+          path: BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png
+          if-no-files-found: error
+          retention-days: 7
