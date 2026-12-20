@@ -37,8 +37,34 @@ namespace Regnaris.Terrain
                 throw new ArgumentException("Terrain height tiles must be square.", nameof(data));
 
             ProjectedBounds bounds = tileKey.GetProjectedBounds();
+
+            // The Blender center-tile exporter scales elevation by the local
+            // Web Mercator map scale at every raster row. Apply the identical
+            // per-row correction to runtime/Burst neighbour tiles; otherwise
+            // the center FBX and adjacent tiles have different vertical scales
+            // and produce visible cliffs/seams at every tile boundary.
+            float[] mercatorCorrectedSamples = new float[data.Samples.Length];
+            int lastRow = data.Height - 1;
+            for (int row = 0; row < data.Height; row++)
+            {
+                double northing = bounds.North -
+                    ((double)row / lastRow) * bounds.Height;
+                double mercatorRadians = northing / WebMercatorProjection.EarthRadiusMetres;
+                float mercatorScale = (float)Math.Cosh(mercatorRadians);
+                int rowOffset = row * data.Width;
+                for (int column = 0; column < data.Width; column++)
+                {
+                    float elevation = data.Samples[rowOffset + column];
+                    mercatorCorrectedSamples[rowOffset + column] =
+                        float.IsNaN(elevation) || float.IsInfinity(elevation)
+                            ? elevation
+                            : elevation * mercatorScale;
+                }
+            }
+
             return BurstHeightTileMeshBuilder.Schedule(
-                data,
+                data.Width,
+                mercatorCorrectedSamples,
                 (float)bounds.Width,
                 verticalScale,
                 Vector3.zero,
