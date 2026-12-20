@@ -296,3 +296,55 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The post-Unity stage reruns the graphics smoke suite and validates the actual Blender GLB terrain again with Trimesh, MeshLab/pymeshlab, glTF Validator and glTF Transform. ImageMagick identifies the real Unity and Blender renders. The production OIDN step denoises real NOAA-derived Blender images; the synthetic image remains only an isolated runtime smoke test.
 - Node Wrangler is intentionally excluded: it is an interactive graph-editing convenience, while this headless production path builds materials procedurally and never requires the add-on. It is not installed or listed as a required tool. Unity Recorder and Unity Hub remain excluded because the licensed Unity Editor batch job already captures RenderTexture frames directly.
 - The environment-ready checklist remains blocked until the corrected complete workflow passes, artifacts are inspected, and the actual versions are captured from the fresh-run logs.
+
+
+### Full graphics toolchain verification and Unity transition capture (2026-12-20)
+
+- Full end-to-end workflow [Run 50597425624](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50597425624) completed successfully: both NOAA terrain generation and Unity rendering jobs passed; all 28 steps in the Unity job completed without failure.
+- The fresh runner executed `setup.sh --ci`, the complete graphics smoke suite, Blender real-data geometry generation, Trimesh/MeshLab/glTF validation, Cycles renders and OIDN denoising, Unity URP batch rendering, post-render validation, and the 61-frame 2D-to-3D transition encoder. Unity batch login/entitlement succeeded using repository Secrets; no credential values are embedded in source.
+- Tool versions reported by the successful runner: Blender 4.0.2; FFmpeg 6.1.1; ImageMagick 6.9.12-98; Pillow 13.0.0; OpenCV 5.1.0; scikit-image 0.26.0; PyTorch 2.16.0+cpu; torchvision 0.29.2+cpu; LPIPS 0.1.4; Trimesh 5.2.5; PyMeshLab 2025.7.post1; pyoidn 2.5.1.0. The glTF Validator and gltf-transform CLI both passed real GLB validation; their exact package versions were not emitted in the captured setup summary and are intentionally not guessed.
+- Production wiring audit:
+  - ImageMagick: post-render image identification and decoded-frame dimension checks in `.github/workflows/regional-preview.yml` and `Tools/ci/validate_transition_video.py`.
+  - Pillow: PNG decode, image integrity and image metric preparation in `Tools/ci/graphics_toolchain_smoke.py` / validation scripts.
+  - OpenCV: Farneback optical flow for transition motion analysis in `Tools/ci/validate_transition_video.py`.
+  - scikit-image: adjacent-frame SSIM and MP4 round-trip SSIM in `Tools/ci/validate_transition_video.py`.
+  - LPIPS: perceptual adjacent-frame distance in `Tools/ci/validate_transition_video.py`.
+  - OpenImageDenoise (pyoidn): denoises all three actual NOAA-derived Blender Cycles reference renders through `Tools/ci/denoise_image_oidn.py`; procedural image remains a runtime smoke test only.
+  - FFmpeg/libx264: encodes the PNG sequence to H.264 MP4, extracts five decoded keyframes for round-trip checks and verifies the video stream.
+  - Blender headless: converts real RGHT terrain into FBX/GLB, creates a saved .blend scene and renders production Cycles PNG references in `Tools/ci/blender_rght_to_fbx.py`; the Unity transition itself uses a resumable 61-frame RenderTexture sequence from `Assets/Regnaris/Editor/RegionalPreviewRender.cs`.
+  - Trimesh and PyMeshLab: validate actual production GLB topology, bounds and face/vertex counts in `Tools/ci/validate_mesh_assets.py`, before and after Unity rendering.
+  - glTF Validator and gltf-transform: validate and inspect all three real regional GLBs in the same mesh-validation stage.
+  - Poly Haven and ambientCG CC0 materials: downloaded/cached by `Tools/ci/download_cc0_materials.py`; Blender binds albedo/roughness/normal maps to real meshes; Unity imports and binds PBR textures in `RegnarisProjectSetup.cs` and samples triplanar maps in `WorldTerrain.shader`.
+  - Unity Editor batch mode: the licensed Unity 6.0.7f1 editor via GameCI compiles the project, imports Blender FBX and renders all three perspective previews plus the transition frames. A separate Unity Hub and Unity Recorder are unnecessary because this editor path already works and the capture is implemented with RenderTexture.
+- Explicit exclusions: Node Wrangler is not installed because it is an interactive graph-editing convenience and the production material graphs are generated procedurally; installing it would not be used by the headless pipeline. Unity Hub and Unity Recorder are also excluded because GameCI's licensed Unity Editor is already installed in the runner and the project capture script writes frames directly. No standalone OIDN CLI is retained; the tested pyoidn binding is the production denoiser.
+- Resume reliability: transition PNGs are validated and checkpointed per frame; a signature prevents stale frames from a different capture configuration being reused. GitHub Actions cache restore/save is scoped to the exact commit/run attempt and only restores compatible commit-prefix checkpoints.
+- Transition video artifact: [REGNARIS-2D-to-3D-Transition-Video, artifact 17354269586](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50597425624/artifacts/17354269586), 50.9 MB, contains the 61-frame source sequence, 5 keyframes, timing CSV, metrics JSON/CSV and H.264 MP4. MP4 is 960x540, 30 FPS, 2.033 s.
+- Transition metrics: adjacent SSIM mean 0.58066 / min 0.46201; Farneback mean flow 4.012 px/frame, mean p95 12.076 px/frame, max mean flow 7.314 px/frame, max acceleration 0.591; adjacent LPIPS mean 0.01621 / max 0.04206. Mean capture render time 3188 ms/frame, p95 4671 ms, average capture rate 0.3395 FPS, minimum 0.2088 FPS. No invalid, black, blank or burnt frames; minimum coverage 0.7045, minimum center-land coverage 0.6825, clipped fraction 0.0. FFmpeg round-trip SSIM against source keyframes mean 0.95201 / min 0.94367.
+- Opened and visually inspected the 0%, 25%, 50%, 75% and 100% keyframes and all three Unity perspective previews. The earlier coordinate-basis defect is improved: the final transition frame now contains visible terrain rather than sea-only. However visual inspection found unresolved production defects that automated gates did not catch: conspicuous rectangular tile boundaries/overlap and mismatched terrain-to-water edges in all regions; the Greece and Caucasus views show large ocean gaps between terrain pieces; a dark empty upper band is visible in the perspective previews. The 61-frame transition is technically complete but is not accepted as visually clean.
+- The Unity perspective image-quality gate passed all three images (Alps coverage 0.870/luma std 18.772; Greece 0.874/12.565; Caucasus 0.870/16.991). These are coarse integrity metrics, not proof of correct tile adjacency or photorealism. Keep visual QA mandatory.
+- Artifacts: [Unity perspective previews 17354558048](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50597425624/artifacts/17354558048), [Unity diagnostics 17354463721](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50597425624/artifacts/17354463721), [Blender geometry/preflight 17353499199](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50597425624/artifacts/17353499199), [NOAA terrain source 17353964535](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50597425624/artifacts/17353964535).
+- Environment decision: **READY for repeatable CI graphics work**. Every retained tool is exercised by the main workflow; no required installed-but-unused tool remains. This does not certify visual readiness of the terrain output. Continue Package A at the next lap with priority on tile adjacency, water/terrain masking and camera framing. No lap is counted for the toolchain-only setup.
+
+#### Environment ready
+
+| Tool | Version / status | Production connection |
+|---|---|---|
+| Blender | 4.0.2 | Real RGHT FBX/GLB conversion and Cycles PNG reference rendering |
+| FFmpeg | 6.1.1 | H.264/libx264 encoding, frame extraction and round-trip verification |
+| ImageMagick | 6.9.12-98 | Render/decoded image identification and dimensions |
+| Pillow | 13.0.0 | PNG decoding and image integrity/metrics support |
+| OpenCV | 5.1.0 | Farneback optical flow |
+| scikit-image | 0.26.0 | SSIM |
+| PyTorch / torchvision | 2.16.0+cpu / 0.29.2+cpu | LPIPS runtime |
+| LPIPS | 0.1.4 | Perceptual transition metrics |
+| pyoidn / OpenImageDenoise | 2.5.1.0 | Production denoising of real Blender terrain renders |
+| Trimesh | 5.2.5 | GLB mesh validation |
+| PyMeshLab | 2025.7.post1 | Independent mesh validation |
+| glTF Validator | installed, exact version not emitted | Real GLB validation |
+| gltf-transform | installed, exact version not emitted | GLB inspection/validation |
+| Poly Haven / ambientCG | CC0 downloads, cached | PBR albedo, roughness and normal textures |
+| Unity Editor | 6000.7.0f1 | Batch import, shader setup, regional rendering and transition capture |
+| Unity Hub / Unity Recorder | excluded | Redundant in the working GameCI + RenderTexture capture pipeline |
+| Node Wrangler | excluded | Interactive-only; not used by procedural/headless material pipeline |
+| Standalone OIDN CLI | excluded | pyoidn binding is tested and used in production |
+
