@@ -261,8 +261,9 @@ def make_tree(species, origin, seed):
                 for side_sign in (-1,1):
                     lateral=Vector((-d.y,d.x,0))*side_sign
                     tip=c+lateral*(.14+1.18*envelope)-d*.24+Vector((0,0,-.22*envelope))
+                    leaflet_length=(tip-c).length
                     add_leaf(foliage_v,foliage_f,foliage_i,c,tip-c,
-                             .42*envelope+.08,.075*envelope+.018,
+                             leaflet_length,.040*envelope+.012,
                              rng.choices([0,1,2],[.58,.28,.14])[0])
     elif species in ("spruce","pine"):
         tiers=10 if species=="spruce" else 8
@@ -391,8 +392,8 @@ def setup_scene():
     fo.location=(-10,-3,10); fd.energy=1900; fd.size=12
     from mathutils import Vector
     camd=bpy.data.cameras.new("TreeLibrary_Camera"); cam=bpy.data.objects.new("TreeLibrary_Camera",camd); scene.collection.objects.link(cam)
-    cam.location=(2,-29,18); target=Vector((0,0,4.5)); cam.rotation_euler=(target-Vector(cam.location)).to_track_quat("-Z","Y").to_euler()
-    camd.type="ORTHO"; camd.ortho_scale=29.5; scene.camera=cam
+    cam.location=(1,-30,30); target=Vector((0,0,4.5)); cam.rotation_euler=(target-Vector(cam.location)).to_track_quat("-Z","Y").to_euler()
+    camd.type="ORTHO"; camd.ortho_scale=35.0; scene.camera=cam
     return scene
 
 def main():
@@ -400,7 +401,7 @@ def main():
     species=["oak","birch","spruce","pine","cherry","acacia","maple","poplar","willow","palm"]
     positions=[]
     for i,s in enumerate(species):
-        x=(i%5-2)*4.7; y=(i//5-.5)*6.8
+        x=(i%5-2)*4.7; y=(i//5-.5)*13.2
         root=make_tree(s,(x,y,0),SEED+i*101)
         positions.append(root)
         bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=1.45, depth=.16, location=(x,y,-.14))
