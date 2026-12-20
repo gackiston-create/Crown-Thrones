@@ -1,6 +1,6 @@
 # REGNARIS Development Laps
 
-Branch: `agent/regional-preview-self-trigger`
+Branch: `agent/victoria-visual-quality`
 Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, rendering and delivery.
 
 ## Counters (reset for the 2026-12-20 visual-quality mission)
@@ -8,6 +8,21 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - New mission laps completed: **0 / 60**
 - Lap numbering is sequential only. The previous A/B/C quota counters are obsolete and are not targets.
 - GitHub Actions quota is not treated as a blocker for this public repository; avoid wasteful runs, but do not stop useful work because of the old counters.
+
+## Stage status for the 2026-12-20 mission
+
+1. **Baseline measurement:** partially complete. A nine-tile Greece scene has measured vertices, triangles, mesh memory and per-tile schedule/complete times. The complete transition MP4, verified GC allocation and all-zoom resident counts are still pending.
+2. **Geometry and mobile budget:** not started. Measured baseline exceeds the provisional High triangle and memory budgets by a wide margin. Candidate architecture: adaptive mesh patches/subtiles with a fixed lower mesh grid and full-resolution source height data retained for detail.
+3. **Tile seams and Mercator:** root cause identified in raw RGHT vertical shared-edge samples (up to 24.9166 m before vertical exaggeration). Deterministic edge harmonization and north/south tests have been added to the generator; Unity re-render verification is pending.
+4. **Dark/flat regions and NoData:** pending. Must inspect RGHT sample validity and mesh triangle coverage.
+5. **Water:** pending. Current depth-buffer water shows a checker pattern and lacks the target turquoise-to-deep-blue gradient and beach foam.
+6. **Lighting and surface materials:** partial. Color Space was corrected from Gamma to Linear. Fog is off in the measured CI scene; snow, sand, slope-rock transitions and soft ambient occlusion remain pending.
+7. **Tile replacement and 2D-to-3D transition:** partial. The 1.4-second interval shows no isolated SSIM/optical-flow spike in the partial capture; camera pitch and projection blend still need A/B tests. Full MP4 validation is pending.
+8. **Fine vegetation:** deferred until the geometry/texture budget is stable; no vegetation change accepted.
+9. **Full regression and bug review:** pending.
+10. **Final render/video and two-run stability:** pending.
+
+The supplied screenshot archive was opened and visually inspected. reference/README.md records the visual target and source hashes, but the original binary screenshots have not yet been committed into reference/; this limitation is explicit.
 
 ## Baseline (not counted as a lap)
 
@@ -55,7 +70,7 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Run [#81](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504716228) failed during RGHT generation because the generator still capped resolutions at 513 while the workflow requested 1025. No render was produced; not counted.
 - Run [#82](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50504817912) generated 208 tiles at 1025x1025 successfully, but manifest validation rejected the same resolution because its independent maximum was still 513. Unity was skipped; not counted.
 - Fix committed in [1e5efbf](https://github.com/gackiston-create/Crown-Thrones/commit/1e5efbf69d43e1f4b91be7e79b95ad23d739b8298b279fa3e881ab6aa1d78b10): raise the generator and manifest validator limits to 1025. Added boundary tests in [b625ab8](https://github.com/gackiston-create/Crown-Thrones/commit/b625ab81a510ae00191a26a2e3ca564f9e392e77ef61001cd7497c0e75565c45), asserting 513 and 1025 are accepted and 2049 is rejected.
-- These are recovery/debugging changes, not a completed visual-improvement lap. Package counters remain A 2/100, B 1/~10, C 1/~10.
+- These are recovery/debugging changes, not a completed visual-improvement lap. Legacy A/B/C counters are obsolete; they have no quota and no completion target.
 - Remote GitHub branch history and contents were inspected. There is no persistent local checkout exposed in this session, so a local working-tree `git status` cannot be truthfully reported; the remote branch consists of committed GitHub objects.
 
 
