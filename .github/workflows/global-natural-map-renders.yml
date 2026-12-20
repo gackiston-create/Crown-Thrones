@@ -1,0 +1,41 @@
+name: REGNARIS Global Natural Map Renders
+on:
+  push:
+    branches: ["agent/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  global-map-renders:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[world-render]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial and rendering dependencies
+        run: |
+          python -m pip install -r Tools/geodata/requirements.txt matplotlib
+      - name: Download verified global NOAA ETOPO source
+        run: |
+          python Tools/geodata/download_etopo_global.py --output BuildData/GlobalSource
+      - name: Render four 3D views and one full-world 2D view
+        run: |
+          python Tools/ci/render_global_natural_map.py \
+            --source BuildData/GlobalSource/ETOPO_2022_v1_60s_N90W180_surface.tif \
+            --output BuildData/GlobalMapRenders
+      - name: Upload render files and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Global-Natural-Map-Renders
+          path: |
+            BuildData/REGNARIS_Global_Map_Renders.zip
+            BuildData/GlobalMapRenders
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
