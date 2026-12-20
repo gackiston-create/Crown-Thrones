@@ -338,3 +338,5 @@ def main():
 
 if __name__=="__main__":
     main()
+
+# Rebuild trigger: corrected shell continuation in Blender workflow.
