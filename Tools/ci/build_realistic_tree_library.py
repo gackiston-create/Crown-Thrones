@@ -113,7 +113,7 @@ def leaf_cluster(verts,faces,indices,center,scale,mat_idx,kind="broad",count=20,
         faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
         indices.extend([mat_idx]*4)
 
-def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=8,rings=5):
+def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=12,rings=7):
     # Low-poly but rounded foliage masses give the canopy depth behind the leaf detail.
     c=Vector(center); sx,sy,sz=scale
     start=len(verts)
@@ -122,7 +122,7 @@ def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=8,rings=5):
         phi=math.pi*r/rings
         for s in range(segments):
             theta=2*math.pi*s/segments
-            jitter=rng.uniform(.91,1.09)
+            jitter=rng.uniform(.78,1.22)
             verts.append((c.x+sx*math.sin(phi)*math.cos(theta)*jitter,
                           c.y+sy*math.sin(phi)*math.sin(theta)*jitter,
                           c.z+sz*math.cos(phi)*jitter))
@@ -193,15 +193,15 @@ def make_tree(species, origin, seed):
                 spread=(1-t)*2.65+.18
                 branches=5 if level<4 else 4
             elif shape=="column":
-                spread=1.0+.12*math.sin(t*math.pi); branches=4
+                spread=.78+.10*math.sin(t*math.pi); branches=4
             elif shape=="umbrella":
-                spread=.55+2.35*t; branches=5
+                spread=.45+1.65*t; branches=5
             elif shape=="weeping":
-                spread=.75+1.45*t; branches=6
+                spread=.62+1.10*t; branches=6
             elif shape=="airy":
-                spread=.65+1.2*t; branches=4
+                spread=.50+.88*t; branches=4
             else:
-                spread=.85+1.45*math.sin(math.pi*(.18+t*.72)); branches=5
+                spread=.55+1.00*math.sin(math.pi*(.18+t*.72)); branches=5
             for b in range(branches):
                 a=2*math.pi*b/branches+level*2.399+rng.uniform(-.16,.16)
                 d=Vector((math.cos(a),math.sin(a),0))
@@ -223,14 +223,16 @@ def make_tree(species, origin, seed):
                 for k in range(5):
                     a=2*math.pi*k/5+j*1.7
                     c=(math.cos(a)*radius*.35,math.sin(a)*radius*.35,z)
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.65,radius*.65,.62),rng.randrange(3),"needle",70,rng)
+                    crown_mass(foliage_v,foliage_f,foliage_i,c,(radius*.62,radius*.62,.58),rng.randrange(3),rng,10,6)
+                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.60,radius*.60,.52),rng.randrange(3),"needle",110,rng)
         elif shape=="open_conical":
             for j in range(7):
                 t=j/7; z=height*(.38+.48*t); radius=(1-t)*1.45+.2
                 for k in range(4):
                     a=2*math.pi*k/4+j*2.1
                     c=(math.cos(a)*radius*.4,math.sin(a)*radius*.4,z)
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.5,radius*.5,.34),rng.randrange(3),"needle",48,rng)
+                    crown_mass(foliage_v,foliage_f,foliage_i,c,(radius*.56,radius*.56,.40),rng.randrange(3),rng,10,6)
+                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.48,radius*.48,.30),rng.randrange(3),"needle",90,rng)
         else:
             if shape=="column": centers=[(0,0,height*.57),(.10,.05,height*.78),(-.08,-.04,height*.90)]; dims=[(.68,.66,1.35),(.72,.68,1.25),(.58,.55,1.0)]
             elif shape=="umbrella": centers=[(0,0,height*.82),(1.05,.20,height*.80),(-1.0,-.15,height*.80),(.05,1.0,height*.80),(-.05,-1.0,height*.80)]; dims=[(1.35,1.25,.48),(.95,.90,.42),(.95,.90,.42),(.92,.88,.40),(.92,.88,.40)]
@@ -240,8 +242,8 @@ def make_tree(species, origin, seed):
             elif shape=="dome": centers=[(0,0,height*.70),(.55,.12,height*.77),(-.55,-.10,height*.76),(.05,.55,height*.73)]; dims=[(1.05,.98,.85),(.86,.82,.78),(.86,.82,.78),(.78,.76,.72)]
             else: centers=[(0,0,height*.69),(.62,.10,height*.75),(-.58,-.12,height*.75),(.05,.62,height*.72),(-.08,-.60,height*.72)]; dims=[(1.0,.94,.88),(.78,.74,.72),(.78,.74,.72),(.72,.68,.68),(.72,.68,.68)]
             for c,dim in zip(centers,dims):
-                crown_mass(foliage_v,foliage_f,foliage_i,c,dim,rng.randrange(3),rng,10,6)
-                count=440 if species in ("oak","maple","birch","cherry","willow") else 340
+                crown_mass(foliage_v,foliage_f,foliage_i,c,dim,rng.randrange(3),rng,12,7)
+                count=620 if species in ("oak","maple","birch","cherry","willow") else 460
                 for _ in range(count):
                     # Sample leaf locations in a volume, biasing toward the canopy surface.
                     u=rng.uniform(-.82,.82); a=rng.uniform(0,2*math.pi); radial=math.sqrt(max(0,1-u*u))*rng.uniform(.78,1.04)
