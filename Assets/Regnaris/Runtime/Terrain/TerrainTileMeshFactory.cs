@@ -39,43 +39,43 @@ namespace Regnaris.Terrain
 
             ProjectedBounds bounds = tileKey.GetProjectedBounds();
 
-            // The Blender center-tile exporter scales elevation by the local
-            // Web Mercator map scale at every raster row. Apply the identical
-            // per-row correction to runtime/Burst neighbour tiles; otherwise
-            // the center FBX and adjacent tiles have different vertical scales
-            // and produce visible cliffs/seams at every tile boundary.
-            float[] mercatorCorrectedSamples = new float[data.Samples.Length];
-            int lastRow = data.Height - 1;
-            for (int row = 0; row < data.Height; row++)
-            {
-                double northing = bounds.North -
-                    ((double)row / lastRow) * bounds.Height;
-                double mercatorRadians = northing / WebMercatorProjection.EarthRadiusMetres;
-                float mercatorScale = (float)Math.Cosh(mercatorRadians);
-                int rowOffset = row * data.Width;
-                for (int column = 0; column < data.Width; column++)
-                {
-                    float elevation = data.Samples[rowOffset + column];
-                    mercatorCorrectedSamples[rowOffset + column] =
-                        float.IsNaN(elevation) || float.IsInfinity(elevation)
-                            ? elevation
-                            : elevation * mercatorScale;
-                }
-            }
-
-            // Sharpen only existing high-relief peaks and valleys. Low-relief hills
-            // stay rounded, and the edge fade preserves exact shared tile heights.
-            mercatorCorrectedSamples = EnhanceMountainRelief(
-                mercatorCorrectedSamples, data.Width, data.Height);
-
             int outputResolution = meshResolution <= 0 ? data.Width : meshResolution;
             if (outputResolution < 2 || outputResolution > data.Width)
                 throw new ArgumentOutOfRangeException(nameof(meshResolution),
                     "Mesh resolution must be between 2 and the source tile resolution.");
 
+            // Keep the 1025² RGHT source intact, but only process samples that
+            // the selected runtime mesh will actually use. Mercator scale varies
+            // only by raster row, so applying it after bilinear resampling at
+            // the corresponding projected row is deterministic and seam-safe.
+            // This avoids allocating and enhancing a million-sample intermediate
+            // array for a 257² mobile mesh.
             float[] meshSamples = outputResolution == data.Width
-                ? mercatorCorrectedSamples
-                : ResampleGrid(mercatorCorrectedSamples, data.Width, outputResolution);
+                ? (float[])data.Samples.Clone()
+                : ResampleGrid(data.Samples, data.Width, outputResolution);
+
+            int lastRow = outputResolution - 1;
+            for (int row = 0; row < outputResolution; row++)
+            {
+                double northing = bounds.North -
+                    ((double)row / lastRow) * bounds.Height;
+                float mercatorScale = (float)Math.Cosh(
+                    northing / WebMercatorProjection.EarthRadiusMetres);
+                int rowOffset = row * outputResolution;
+                for (int column = 0; column < outputResolution; column++)
+                {
+                    int index = rowOffset + column;
+                    float elevation = meshSamples[index];
+                    if (!float.IsNaN(elevation) && !float.IsInfinity(elevation))
+                        meshSamples[index] = elevation * mercatorScale;
+                }
+            }
+
+            // Apply relief enhancement at the actual mesh sampling density.
+            // Fine-scale source data remains available for a future height/normal
+            // texture path; the mesh is deliberately the mobile macro silhouette.
+            meshSamples = EnhanceMountainRelief(
+                meshSamples, outputResolution, outputResolution);
 
             return BurstHeightTileMeshBuilder.Schedule(
                 outputResolution,
