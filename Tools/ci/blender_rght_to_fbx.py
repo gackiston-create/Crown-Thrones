@@ -16,6 +16,7 @@ import struct
 import zlib
 
 import bpy
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from terrain_relief import enhance_height_samples
 
 HEADER = struct.Struct("<4sHHIIfffI")
