@@ -190,23 +190,24 @@ def add_leaf(verts,faces,indices,base,direction,length,width,mat_idx,kind="oval"
     side.rotate(__import__("mathutils").Quaternion(d, rng.uniform(-.45,.45)))
     normal=d.cross(side).normalized()
     b=Vector(base); tip=b+d*length
-    # Leaf outline profiles distinguish broad, palmate, lobed and narrow species.
-    if kind=="oak_lobed": profile=[.18,.72,.48,.88,.52,.78,.28]
-    elif kind=="maple_palmate": profile=[.12,.66,.30,.82,.26,.70,.10]
-    elif kind=="lanceolate": profile=[.12,.58,.82,.72,.38,.16]
-    elif kind=="compound": profile=[.12,.48,.62,.48,.08]
-    else: profile=[.12,.62,.96,.88,.58,.22]
-    # A compact, cambered leaf card: five vertices instead of a dense closed shell.
-    # This preserves a readable midrib silhouette while dramatically reducing GLB size.
-    mid=b.lerp(tip,.52)
-    left=mid-side*width
-    right=mid+side*width
-    ridge=mid+normal*(width*.24)
+    # Species-shaped outline: lobed oak, fingered maple, narrow poplar/willow,
+    # and compact compound acacia leaflets. A seven-vertex fan keeps the mesh light.
+    if kind=="oak_lobed": profile=(.16,.72,.42,.92,.50,.78,.16)
+    elif kind=="maple_palmate": profile=(.08,.72,.22,.88,.20,.72,.08)
+    elif kind=="lanceolate": profile=(.08,.48,.82,.94,.76,.34,.08)
+    elif kind=="compound": profile=(.06,.40,.68,.72,.62,.30,.06)
+    else: profile=(.08,.58,.92,1.0,.84,.42,.08)
+    p0=b.lerp(tip,.27); p1=b.lerp(tip,.69)
+    left0=p0-side*(width*profile[1]); left1=p1-side*(width*profile[3])
+    right1=p1+side*(width*profile[4]); right0=p0+side*(width*profile[5])
+    ridge=b.lerp(tip,.51)+normal*(width*.20)
     start=len(verts)
-    verts.extend([tuple(b),tuple(left),tuple(tip),tuple(right),tuple(ridge)])
-    faces.extend([(start,start+1,start+4),(start+1,start+2,start+4),
-                  (start+2,start+3,start+4),(start+3,start,start+4)])
-    indices.extend([mat_idx]*4)
+    verts.extend([tuple(b),tuple(left0),tuple(left1),tuple(tip),
+                  tuple(right1),tuple(right0),tuple(ridge)])
+    faces.extend([(start,start+1,start+6),(start+1,start+2,start+6),
+                  (start+2,start+3,start+6),(start+3,start+4,start+6),
+                  (start+4,start+5,start+6),(start+5,start,start+6)])
+    indices.extend([mat_idx]*6)
 
 
 def make_tree(species, origin, seed):
@@ -316,7 +317,7 @@ def make_tree(species, origin, seed):
                     tip=base+d*rng.uniform(.35,.68)*radius+side*rng.uniform(.12,.34)+Vector((0,0,rng.uniform(-.08,.22)))
                     branch([base,base.lerp(tip,.58),tip],base_r*.09)
                     # Needle bundles radiate in small fans from the twig, not a solid cone.
-                    for nleaf in range(42 if species=="spruce" else 34):
+                    for nleaf in range(26 if species=="spruce" else 22):
                         u2=rng.uniform(.25,1.0)
                         c=base.lerp(tip,u2)
                         nd=(d*rng.uniform(-.5,.5)+side*rng.uniform(-1,1)+Vector((0,0,rng.uniform(-.8,.8)))).normalized()
@@ -363,7 +364,7 @@ def make_tree(species, origin, seed):
                         if species=="willow": twig_len*=.78
                         twig_tip=twig_base+d*twig_len*.50+side*twig_len*.28+Vector((0,0,twig_len*rng.uniform(.12,.62)))
                         if species=="willow":
-                            drop=rng.uniform(.65,1.55)
+                            drop=rng.uniform(1.0,2.0)
                             twig_tip.z-=drop
                         elif species=="birch":
                             twig_tip.z-=rng.uniform(.08,.38)
@@ -373,14 +374,14 @@ def make_tree(species, origin, seed):
                 if species=="willow":
                     for w in range(3):
                         p=end.lerp(start,.12*w)+d*.10
-                        tip=p+d*rng.uniform(.10,.30)+Vector((0,0,-rng.uniform(1.0,2.25)))
+                        tip=p+d*rng.uniform(.10,.30)+Vector((0,0,-rng.uniform(1.35,2.75)))
                         branch([p,p.lerp(tip,.45),tip],base_r*.045)
                         leaf_at(tip,Vector((0,0,-1)),16)
         # Fill the crown with leaf-bearing twig ends, never with opaque ellipsoid blobs.
         # Extra fine shoots are scattered through the crown volume to prevent a skeletal look.
         # Crown envelopes are species-specific: broad oak/maple domes, airy birch,
         # upright poplar, umbrella acacia, and cascading willow.
-        for _ in range(4550 if species in ("oak","maple","cherry","birch","acacia","willow") else 3500):
+        for _ in range(2050 if species in ("oak","maple","cherry","birch","acacia","willow") else 1650):
             t=rng.random()
             if species=="acacia":
                 z=height*(.76+.15*rng.random()); rx,ry=2.95,2.55
@@ -411,7 +412,7 @@ def make_tree(species, origin, seed):
             p=trunk_center(z)+Vector((math.cos(ang)*rx*radial,math.sin(ang)*ry*radial,0))
             axis=Vector((math.cos(ang)*rng.uniform(.35,1),math.sin(ang)*rng.uniform(.35,1),rng.uniform(-.45,1.0)))
             if species=="willow": axis.z-=rng.uniform(.35,1.0)
-            leaf_at(p,axis,rng.randint(7,12) if species not in ("cherry","acacia") else rng.randint(8,12))
+            leaf_at(p,axis,rng.randint(5,9) if species not in ("cherry","acacia") else rng.randint(6,9))
     bark=mesh_object("TREE_"+species.upper()+"_TrunkBranches",trunk_v,trunk_f,[BARK[species]],trunk_i)
     foliage=mesh_object("TREE_"+species.upper()+"_Canopy",foliage_v,foliage_f,LEAF[species],foliage_i)
     root=bpy.data.objects.new("TREE_"+species.upper()+"_ROOT",None)
