@@ -29,6 +29,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate repository structure and runtime contracts
+        working-directory: project
+        run: python Tools/ci/validate_project.py
       - name: Install geospatial pipeline dependencies
         working-directory: project
         run: python -m pip install -r Tools/geodata/requirements.txt
