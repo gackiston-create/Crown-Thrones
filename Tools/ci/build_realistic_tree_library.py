@@ -216,7 +216,7 @@ def make_tree(species, origin, seed):
         side=axis.cross(Vector((0,0,1)))
         if side.length<.05: side=axis.cross(Vector((0,1,0)))
         side.normalize()
-        bend=rng.uniform(-.10,.10)*p0.distance(p1)
+        bend=rng.uniform(-.10,.10)*(p1-p0).length
         pts=[p0,p0.lerp(p1,.24)+side*bend*.35+Vector((0,0,rng.uniform(-.035,.035))),
              p0.lerp(p1,.53)+side*bend+Vector((0,0,rng.uniform(-.04,.04))),
              p0.lerp(p1,.81)+side*bend*.42,p1]
