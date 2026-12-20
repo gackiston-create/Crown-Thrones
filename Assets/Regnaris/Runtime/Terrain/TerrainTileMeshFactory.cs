@@ -27,7 +27,8 @@ namespace Regnaris.Terrain
             TileKey tileKey,
             LocalWorldFrame worldFrame,
             float verticalScale = 1f,
-            int batchSize = 128)
+            int batchSize = 128,
+            int meshResolution = 0)
         {
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
@@ -67,13 +68,69 @@ namespace Regnaris.Terrain
             mercatorCorrectedSamples = EnhanceMountainRelief(
                 mercatorCorrectedSamples, data.Width, data.Height);
 
+            int outputResolution = meshResolution <= 0 ? data.Width : meshResolution;
+            if (outputResolution < 2 || outputResolution > data.Width)
+                throw new ArgumentOutOfRangeException(nameof(meshResolution),
+                    "Mesh resolution must be between 2 and the source tile resolution.");
+
+            float[] meshSamples = outputResolution == data.Width
+                ? mercatorCorrectedSamples
+                : ResampleGrid(mercatorCorrectedSamples, data.Width, outputResolution);
+
             return BurstHeightTileMeshBuilder.Schedule(
-                data.Width,
-                mercatorCorrectedSamples,
+                outputResolution,
+                meshSamples,
                 (float)bounds.Width,
                 verticalScale,
                 Vector3.zero,
                 batchSize);
+        }
+
+        /// <summary>
+        /// Deterministically samples a full-resolution RGHT grid onto a lower
+        /// vertex grid. Endpoints are preserved exactly so neighbouring tiles
+        /// share identical boundary coordinates and heights.
+        /// </summary>
+        public static float[] ResampleGrid(float[] source, int sourceResolution, int outputResolution)
+        {
+            if (source == null || sourceResolution < 2 || outputResolution < 2 ||
+                outputResolution > sourceResolution ||
+                source.Length != sourceResolution * sourceResolution)
+                throw new ArgumentException("Invalid source or output grid dimensions.");
+
+            if (sourceResolution == outputResolution)
+                return (float[])source.Clone();
+
+            var output = new float[outputResolution * outputResolution];
+            double scale = (double)(sourceResolution - 1) / (outputResolution - 1);
+            for (int y = 0; y < outputResolution; y++)
+            {
+                double sourceY = y * scale;
+                int y0 = (int)Math.Floor(sourceY);
+                int y1 = Math.Min(y0 + 1, sourceResolution - 1);
+                float fy = (float)(sourceY - y0);
+                for (int x = 0; x < outputResolution; x++)
+                {
+                    double sourceX = x * scale;
+                    int x0 = (int)Math.Floor(sourceX);
+                    int x1 = Math.Min(x0 + 1, sourceResolution - 1);
+                    float fx = (float)(sourceX - x0);
+                    float a = source[y0 * sourceResolution + x0];
+                    float b = source[y0 * sourceResolution + x1];
+                    float c = source[y1 * sourceResolution + x0];
+                    float d = source[y1 * sourceResolution + x1];
+                    int target = y * outputResolution + x;
+                    if (!Finite(a) || !Finite(b) || !Finite(c) || !Finite(d))
+                    {
+                        output[target] = float.NaN;
+                        continue;
+                    }
+                    float top = Mathf.Lerp(a, b, fx);
+                    float bottom = Mathf.Lerp(c, d, fx);
+                    output[target] = Mathf.Lerp(top, bottom, fy);
+                }
+            }
+            return output;
         }
 
         public static float[] EnhanceMountainRelief(float[] samples, int width, int height)
