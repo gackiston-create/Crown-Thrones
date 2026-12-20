@@ -125,6 +125,12 @@ jobs:
         run: |
           set -euo pipefail
           python project/Tools/ci/graphics_toolchain_smoke.py --output project/BuildData/GraphicsToolchainSmoke
+      - name: Run CI project contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd project
+          python -m unittest discover -s Tools/ci/tests -p 'test_*.py' -v
       - name: Test terrain relief and render-quality gates
         shell: bash
         run: |
