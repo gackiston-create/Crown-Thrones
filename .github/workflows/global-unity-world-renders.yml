@@ -231,8 +231,15 @@ jobs:
           identify -format '%f %wx%h %[channels]\n' verify/*.png
           python - <<'PY'
           from pathlib import Path
+          import json
           import numpy as np
           from PIL import Image
+
+          report = json.loads(Path("project/BuildData/GlobalWorldRenders/render-report.json").read_text())
+          if report.get("naturalLandCover") is not True or report.get("cc0Pbr") is not True:
+              raise SystemExit("render report does not confirm natural masks and CC0 PBR")
+          if report.get("naturalMaskTiles") != 4 or report.get("tileResolution") != 1025:
+              raise SystemExit("render report does not confirm full high-detail world coverage")
 
           root = Path("verify")
           names = [
