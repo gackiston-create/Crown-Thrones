@@ -391,3 +391,15 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Seven visual iterations were rendered and inspected. Iterations improved leaf density, branch hierarchy, conifer foliage volume, palm pinnate leaflets, canopy shading and species color balance.
 - Visual QA remains **not approved**: the current contact sheet is still too stylized/low-poly for the requested realistic standard. Spruce/pine need more natural needle-bearing branch silhouettes; broadleaf crowns need less geometric massing and more organic branching; willow and poplar need more distinctive species-specific architecture. Do not label this library final or integrate it into gameplay until the next visual review passes.
 - User explicitly requested a repeated build-render-inspect-revise loop. Continue iterating on this branch and retain the generated PNG as the review gate; workflow success alone is not visual approval.
+
+
+### Tree Library visual iteration 8–12 (2026-12-20; still not approved)
+- Replaced the previous crown ellipsoids and radial-stick layout with species-specific multi-order branch networks and individually modelled leaf blades. Added curved branch centrelines, denser foliage, procedural bark colour/noise response and a two-row ten-tree inspection composition.
+- Iteration 8 workflow initially passed and revealed the intended direction, but its broadleaf crowns were too sparse and its palm fronds read as layered scales.
+- Iteration 9 hit a Blender API error: `Vector.distance` is unavailable. Corrected to vector subtraction length; no output from the failed run was counted as a visual lap.
+- Iteration 10 successfully rendered all ten trees in two rows and fixed the palm leaflet-length calculation. The palm still looked like a radial umbrella; acacia and willow were sparse, while the conifers remained stylized.
+- Iteration 11 improved acacia's flat umbrella canopy, willow/poplar leaf size and bark colour variation. It still did not reach natural photographic realism.
+- Iteration 12 changed palm geometry to fewer, longer feathered pinnate fronds. Latest successful run: [50614036218](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50614036218), artifact [17361615426](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50614036218/artifacts/17361615426).
+- The current preview has all ten species visible, but the result remains stylized/low-poly: oak/cherry/maple/birch canopies are still too uniform, spruce/pine needle structure is spiky, willow and acacia silhouettes need more natural branching, and palm fronds are still too graphic. The bark response is improved but trunk silhouettes and surface detail remain simple.
+- **Visual QA: NOT APPROVED.** Do not integrate into gameplay or label the library final. Continue with a more fundamental botanical architecture/material redesign, not merely more density. The latest artifact is an inspection candidate only.
+- Latest source commit before this log: `9eb65dc9e79f8a70513ea38f93b981578fe279dfa7b78df1734e9329e8442062`; branch remains `agent/regional-preview-self-trigger`.
