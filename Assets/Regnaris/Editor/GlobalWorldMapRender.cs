@@ -22,7 +22,7 @@ namespace Regnaris.Editor
         private const int Zoom = 1;
         private const int Width = 1800;
         private const int Height = 900;
-        private const float VerticalScale = 0.003f;
+        private const float VerticalScale = 0.0001f;
 
         public static void Render()
         {
