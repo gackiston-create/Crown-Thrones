@@ -53,9 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p BuildData/TreeLibrary
-          REGNARIS_TREE_OUTPUT="$GITHUB_WORKSPACE/BuildData/TreeLibrary" \
-            blender --background --factory-startup \\
-            --python project/Tools/ci/build_realistic_tree_library.py
+          REGNARIS_TREE_OUTPUT="$GITHUB_WORKSPACE/BuildData/TreeLibrary" blender --background --factory-startup --python project/Tools/ci/build_realistic_tree_library.py
           test -s BuildData/TreeLibrary/REGNARIS_Realistic_Tree_Library.blend
           test -s BuildData/TreeLibrary/REGNARIS_Realistic_Tree_Library.glb
           test -s BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png
