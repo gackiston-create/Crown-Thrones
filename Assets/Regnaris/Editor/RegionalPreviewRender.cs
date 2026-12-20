@@ -598,7 +598,7 @@ namespace Regnaris.Editor
                             : 0L;
                         File.AppendAllText(
                             Path.Combine(outputRoot, name + "_tile-build-metrics.csv"),
-                            key.Z + "," + key.X + "," + key.Y + "," +
+                            key.Zoom + "," + key.X + "," + key.Y + "," +
                             data.Width + "," + mesh.vertexCount + "," + triangleCount + "," +
                             scheduleWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
                             completeWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
