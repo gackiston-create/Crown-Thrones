@@ -264,6 +264,7 @@ namespace Regnaris.Editor
                     File.Delete(timingPath);
             }
             File.WriteAllText(signaturePath, captureSignature + Environment.NewLine);
+            Directory.CreateDirectory(sequenceRoot);
 
             var reusableTimingRows = new Dictionary<int, string>();
             if (File.Exists(timingPath))
@@ -292,6 +293,8 @@ namespace Regnaris.Editor
             RenderTexture previousActive = RenderTexture.active;
             float previousAspect = camera.aspect;
             var frame = new Texture2D(width, height, TextureFormat.RGB24, false);
+            int resumedFrames = 0;
+            int newlyRenderedFrames = 0;
             try
             {
                 camera.aspect = (float)width / height;
@@ -317,10 +320,12 @@ namespace Regnaris.Editor
                         reusableTimingRows.TryGetValue(index, out string cachedRow))
                     {
                         timing.AppendLine(cachedRow);
+                        resumedFrames++;
                         File.WriteAllText(timingPath, timing.ToString());
                         continue;
                     }
 
+                    newlyRenderedFrames++;
                     var stopwatch = System.Diagnostics.Stopwatch.StartNew();
                     if (GraphicsSettings.currentRenderPipeline != null)
                     {
@@ -373,7 +378,8 @@ namespace Regnaris.Editor
             File.WriteAllText(timingPath, timing.ToString());
             Debug.Log(
                 "REGNARIS transition PNG sequence rendered: region=" + regionName +
-                ", frames=" + frameCount + ", fps=" + videoFps +
+                ", frames=" + frameCount + ", resumed=" + resumedFrames +
+                ", newlyRendered=" + newlyRenderedFrames + ", fps=" + videoFps +
                 ", startProjectionBlend=0, endProjectionBlend=1, output=" + sequenceRoot);
         }
 
