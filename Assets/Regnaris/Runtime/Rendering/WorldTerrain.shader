@@ -17,6 +17,9 @@ Shader "Regnaris/WorldTerrain"
         _RockRoughness ("CC0 Rock Roughness", 2D) = "gray" {}
         _GroundAlbedo ("CC0 Ground Albedo", 2D) = "white" {}
         _GroundRoughness ("CC0 Ground Roughness", 2D) = "gray" {}
+        _RockNormal ("CC0 Rock Normal", 2D) = "bump" {}
+        _GroundNormal ("CC0 Ground Normal", 2D) = "bump" {}
+        _PbrNormalStrength ("PBR Normal Strength", Range(0, 1)) = 0.32
         _PbrTextureScale ("PBR World Texture Scale", Float) = 0.0005
         _PbrTextureStrength ("PBR Texture Strength", Range(0, 1)) = 0.45
     }
@@ -52,6 +55,7 @@ Shader "Regnaris/WorldTerrain"
                 float _NaturalMaskStrength;
                 float _PbrTextureScale;
                 float _PbrTextureStrength;
+                float _PbrNormalStrength;
             CBUFFER_END
 
             TEXTURE2D(_NaturalMask);
@@ -60,6 +64,8 @@ Shader "Regnaris/WorldTerrain"
             TEXTURE2D(_RockRoughness); SAMPLER(sampler_RockRoughness);
             TEXTURE2D(_GroundAlbedo); SAMPLER(sampler_GroundAlbedo);
             TEXTURE2D(_GroundRoughness); SAMPLER(sampler_GroundRoughness);
+            TEXTURE2D(_RockNormal); SAMPLER(sampler_RockNormal);
+            TEXTURE2D(_GroundNormal); SAMPLER(sampler_GroundNormal);
             float4 _RegnarisWorldOrigin;
 
             struct Attributes
@@ -195,6 +201,28 @@ Shader "Regnaris/WorldTerrain"
                 half pbrBlend = saturate(_PbrTextureStrength * textureFade);
                 terrainColor = lerp(terrainColor, pbrColor, pbrBlend);
                 half smoothness = 1.0h - lerp(groundRoughness, rockRoughness, rockBySlope);
+
+                half3 rockN_X = UnpackNormal(SAMPLE_TEXTURE2D(_RockNormal, sampler_RockNormal, uvX));
+                half3 rockN_Y = UnpackNormal(SAMPLE_TEXTURE2D(_RockNormal, sampler_RockNormal, uvY));
+                half3 rockN_Z = UnpackNormal(SAMPLE_TEXTURE2D(_RockNormal, sampler_RockNormal, uvZ));
+                half3 groundN_X = UnpackNormal(SAMPLE_TEXTURE2D(_GroundNormal, sampler_GroundNormal, uvX));
+                half3 groundN_Y = UnpackNormal(SAMPLE_TEXTURE2D(_GroundNormal, sampler_GroundNormal, uvY));
+                half3 groundN_Z = UnpackNormal(SAMPLE_TEXTURE2D(_GroundNormal, sampler_GroundNormal, uvZ));
+
+                // Rotate tangent-space normal vectors into the three world-space
+                // triplanar projection bases before blending them by geometric slope.
+                half3 rockWorldNormal = normalize(
+                    half3(rockN_X.z * sign(normalWS.x), rockN_X.y, rockN_X.x) * triWeights.x +
+                    half3(rockN_Y.x, rockN_Y.z * sign(normalWS.y), rockN_Y.y) * triWeights.y +
+                    half3(rockN_Z.x, rockN_Z.y, rockN_Z.z * sign(normalWS.z)) * triWeights.z);
+                half3 groundWorldNormal = normalize(
+                    half3(groundN_X.z * sign(normalWS.x), groundN_X.y, groundN_X.x) * triWeights.x +
+                    half3(groundN_Y.x, groundN_Y.z * sign(normalWS.y), groundN_Y.y) * triWeights.y +
+                    half3(groundN_Z.x, groundN_Z.y, groundN_Z.z * sign(normalWS.z)) * triWeights.z);
+                half3 materialNormal = normalize(lerp(groundWorldNormal, rockWorldNormal, rockBySlope));
+                normalWS = normalize(lerp(normalWS, materialNormal,
+                    saturate(_PbrNormalStrength * pbrBlend)));
+
                 half3 viewDirection = normalize(GetWorldSpaceViewDir(input.positionWS));
                 half3 halfDirection = normalize(mainLight.direction + viewDirection);
                 half specular = pow(saturate(dot(normalWS, halfDirection)),

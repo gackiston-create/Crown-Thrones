@@ -14,14 +14,17 @@ namespace Regnaris.Editor
         private const string RendererPath = SettingsFolder + "/Regnaris_UniversalRenderer.asset";
         private const string PipelinePath = SettingsFolder + "/Regnaris_URP.asset";
 
-        private static void ConfigurePbrTextureImporter(string path, bool srgb)
+        private static void ConfigurePbrTextureImporter(string path, bool srgb, bool normalMap = false)
         {
             TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) return;
-            bool changed = importer.sRGBTexture != srgb ||
+            TextureImporterType targetType = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            bool changed = importer.sRGBTexture != (normalMap ? false : srgb) ||
+                           importer.textureType != targetType ||
                            importer.wrapMode != TextureWrapMode.Repeat ||
                            importer.filterMode != FilterMode.Trilinear;
-            importer.sRGBTexture = srgb;
+            importer.textureType = targetType;
+            importer.sRGBTexture = normalMap ? false : srgb;
             importer.wrapMode = TextureWrapMode.Repeat;
             importer.filterMode = FilterMode.Trilinear;
             importer.anisoLevel = 4;
@@ -37,20 +40,29 @@ namespace Regnaris.Editor
             ConfigurePbrTextureImporter(root + "PolyHaven/rock_roughness.jpg", false);
             ConfigurePbrTextureImporter(root + "PolyHaven/rock_albedo.png", true);
             ConfigurePbrTextureImporter(root + "PolyHaven/rock_roughness.png", false);
+            ConfigurePbrTextureImporter(root + "PolyHaven/rock_normal.jpg", false, true);
+            ConfigurePbrTextureImporter(root + "PolyHaven/rock_normal.png", false, true);
             ConfigurePbrTextureImporter(root + "ambientCG/ground_albedo.jpg", true);
             ConfigurePbrTextureImporter(root + "ambientCG/ground_roughness.jpg", false);
             ConfigurePbrTextureImporter(root + "ambientCG/ground_albedo.png", true);
             ConfigurePbrTextureImporter(root + "ambientCG/ground_roughness.png", false);
+            ConfigurePbrTextureImporter(root + "ambientCG/ground_normal.jpg", false, true);
+            ConfigurePbrTextureImporter(root + "ambientCG/ground_normal.png", false, true);
             Texture2D rockAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_albedo.jpg");
             Texture2D rockRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_roughness.jpg");
+            Texture2D rockNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_normal.jpg");
             Texture2D groundAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_albedo.jpg");
             Texture2D groundRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_roughness.jpg");
+            Texture2D groundNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_normal.jpg");
             if (rockAlbedo == null) rockAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_albedo.png");
             if (rockRoughness == null) rockRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_roughness.png");
+            if (rockNormal == null) rockNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "PolyHaven/rock_normal.png");
             if (groundAlbedo == null) groundAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_albedo.png");
             if (groundRoughness == null) groundRoughness = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_roughness.png");
+            if (groundNormal == null) groundNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "ambientCG/ground_normal.png");
             bool hasAny = rockAlbedo != null || rockRoughness != null ||
-                          groundAlbedo != null || groundRoughness != null;
+                          groundAlbedo != null || groundRoughness != null ||
+                          rockNormal != null || groundNormal != null;
             if (!hasAny)
             {
                 Debug.LogWarning("REGNARIS: no CC0 PBR maps available; using procedural terrain fallback.");
@@ -60,11 +72,17 @@ namespace Regnaris.Editor
             if (rockRoughness != null) material.SetTexture("_RockRoughness", rockRoughness);
             if (groundAlbedo != null) material.SetTexture("_GroundAlbedo", groundAlbedo);
             if (groundRoughness != null) material.SetTexture("_GroundRoughness", groundRoughness);
+            if (rockNormal != null) material.SetTexture("_RockNormal", rockNormal);
+            if (groundNormal != null) material.SetTexture("_GroundNormal", groundNormal);
             material.SetFloat("_PbrTextureScale", 0.0005f);
+            int normalMapCount = (rockNormal != null ? 1 : 0) + (groundNormal != null ? 1 : 0);
+            material.SetFloat("_PbrNormalStrength", normalMapCount == 2 ? 0.32f : normalMapCount == 1 ? 0.20f : 0.0f);
             material.SetFloat("_PbrTextureStrength",
                 rockAlbedo != null && groundAlbedo != null ? 0.45f : 0.22f);
             EditorUtility.SetDirty(material);
-            Debug.Log("REGNARIS: available Poly Haven / ambientCG CC0 PBR maps assigned (partial maps use procedural defaults).");
+            Debug.Log("REGNARIS: CC0 PBR maps assigned. albedo=" + (rockAlbedo != null || groundAlbedo != null) +
+                ", roughness=" + (rockRoughness != null || groundRoughness != null) +
+                ", normal=" + normalMapCount + "/2.");
         }
 
         private static void ConfigureNewInputSystem()

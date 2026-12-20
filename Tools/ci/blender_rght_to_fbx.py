@@ -24,6 +24,128 @@ REGIONS = (
     ("Caucasus", 42.2, 44.0),
 )
 PREVIEW_ZOOM = 6
+BUILT_OBJECTS = {}
+
+
+def find_map(root, provider, stem):
+    if not root:
+        return None
+    folder = os.path.join(root, provider)
+    for extension in (".jpg", ".png", ".jpeg", ".tif", ".tiff"):
+        candidate = os.path.join(folder, stem + extension)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def create_pbr_material(name, root, provider, prefix, fallback):
+    material = bpy.data.materials.new(name)
+    material.diffuse_color = (*fallback, 1.0)
+    material.use_nodes = True
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    shader = nodes.get("Principled BSDF")
+    if shader is None:
+        return material
+
+    albedo_path = find_map(root, provider, prefix + "_albedo")
+    roughness_path = find_map(root, provider, prefix + "_roughness")
+    normal_path = find_map(root, provider, prefix + "_normal")
+
+    def image_node(path, label, non_color=False):
+        if not path:
+            return None
+        image = bpy.data.images.load(path, check_existing=True)
+        if non_color:
+            image.colorspace_settings.name = "Non-Color"
+        node = nodes.new("ShaderNodeTexImage")
+        node.label = label
+        node.image = image
+        node.interpolation = "Linear"
+        node.extension = "REPEAT"
+        return node
+
+    albedo = image_node(albedo_path, name + " albedo")
+    roughness = image_node(roughness_path, name + " roughness", True)
+    normal = image_node(normal_path, name + " normal", True)
+    if albedo:
+        links.new(albedo.outputs["Color"], shader.inputs["Base Color"])
+    if roughness:
+        links.new(roughness.outputs["Color"], shader.inputs["Roughness"])
+    if normal:
+        normal_node = nodes.new("ShaderNodeNormalMap")
+        normal_node.inputs["Strength"].default_value = 0.45
+        links.new(normal.outputs["Color"], normal_node.inputs["Color"])
+        links.new(normal_node.outputs["Normal"], shader.inputs["Normal"])
+    return material
+
+
+def apply_cc0_materials(obj, materials_root):
+    ground = create_pbr_material(
+        "REGNARIS CC0 Ground", materials_root, "ambientCG", "ground", (0.31, 0.28, 0.22))
+    rock = create_pbr_material(
+        "REGNARIS CC0 Rock", materials_root, "PolyHaven", "rock", (0.35, 0.32, 0.28))
+    obj.data.materials.clear()
+    obj.data.materials.append(ground)
+    obj.data.materials.append(rock)
+    for polygon in obj.data.polygons:
+        polygon.material_index = 1 if polygon.normal.z < 0.72 else 0
+
+
+def render_real_terrain(obj, output_root, samples):
+    from mathutils import Vector
+
+    os.makedirs(output_root, exist_ok=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = max(8, int(samples))
+    scene.cycles.use_denoising = False  # External pyoidn is the production denoiser.
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 540
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.film_transparent = False
+    scene.world.color = (0.025, 0.035, 0.05)
+
+    corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+    min_x = min(p.x for p in corners); max_x = max(p.x for p in corners)
+    min_y = min(p.y for p in corners); max_y = max(p.y for p in corners)
+    min_z = min(p.z for p in corners); max_z = max(p.z for p in corners)
+    span = max(max_x - min_x, max_y - min_y)
+    target = Vector(((min_x + max_x) * 0.5, (min_y + max_y) * 0.5,
+                     (min_z + max_z) * 0.35))
+    camera_data = bpy.data.cameras.new("REGNARIS Production Preview Camera")
+    camera = bpy.data.objects.new("REGNARIS Production Preview Camera", camera_data)
+    scene.collection.objects.link(camera)
+    camera.location = target + Vector((span * 0.24, -span * 0.42, span * 0.24))
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera_data.lens = 32
+    camera_data.clip_end = span * 5.0
+    scene.camera = camera
+
+    sun_data = bpy.data.lights.new("REGNARIS Production Sun", type="SUN")
+    sun = bpy.data.objects.new("REGNARIS Production Sun", sun_data)
+    scene.collection.objects.link(sun)
+    sun.location = target + Vector((-span * 0.5, -span * 0.4, span))
+    sun.rotation_euler = (target - sun.location).to_track_quat("-Z", "Y").to_euler()
+    sun_data.energy = 2.0
+    sun_data.angle = math.radians(0.8)
+
+    region = obj.name.replace("REGNARIS_BlenderTerrain_", "")
+    destination = os.path.join(output_root, "blender-rght-" + region + ".png")
+    scene.render.filepath = destination
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.render.render(write_still=True)
+    if not os.path.isfile(destination) or os.path.getsize(destination) < 4096:
+        raise RuntimeError("Real NOAA Blender preview missing or too small: " + destination)
+
+    bpy.data.objects.remove(camera, do_unlink=True)
+    bpy.data.objects.remove(sun, do_unlink=True)
+    scene.camera = None
+    print("REGNARIS_BLENDER_REAL_TERRAIN_RENDER=PASS " + destination)
+    return destination
 
 
 def xyz_tile(latitude, longitude, zoom):
@@ -110,10 +232,17 @@ def build_tile(name, record, data_root, output_root, stride, vertical_exaggerati
     mesh = bpy.data.meshes.new("REGNARIS_RGHT_" + name)
     mesh.from_pydata(vertices, [], faces)
     mesh.update()
+    uv_layer = mesh.uv_layers.new(name="REGNARIS_TerrainUV")
+    for polygon in mesh.polygons:
+        for loop_index in polygon.loop_indices:
+            vertex_index = mesh.loops[loop_index].vertex_index
+            vx, vy, _ = vertices[vertex_index]
+            uv_layer.data[loop_index].uv = (vx / tile_span, vy / tile_span)
+        polygon.use_smooth = True
     obj = bpy.data.objects.new("REGNARIS_BlenderTerrain_" + name, mesh)
     bpy.context.collection.objects.link(obj)
-    for polygon in mesh.polygons:
-        polygon.use_smooth = True
+    apply_cc0_materials(obj, MATERIALS_ROOT)
+    BUILT_OBJECTS[name] = obj
 
     # FBX converts Blender Z-up coordinates into Unity Y-up coordinates.
     for existing in bpy.context.selected_objects:
@@ -164,6 +293,9 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--sample-stride", type=int, default=2)
     parser.add_argument("--vertical-exaggeration", type=float, default=3.0)
+    parser.add_argument("--materials-root", default="")
+    parser.add_argument("--preview-output", default="")
+    parser.add_argument("--preview-samples", type=int, default=16)
     argv = sys.argv
     if "--" in argv:
         argv = argv[argv.index("--") + 1:]
@@ -186,6 +318,8 @@ def main():
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
+    global MATERIALS_ROOT
+    MATERIALS_ROOT = os.path.abspath(args.materials_root) if args.materials_root else ""
     results = []
     for name, latitude, longitude in REGIONS:
         x, y = xyz_tile(latitude, longitude, PREVIEW_ZOOM)
@@ -193,6 +327,12 @@ def main():
         if record is None:
             raise FileNotFoundError(f"Manifest lacks center tile for {name}: z{PREVIEW_ZOOM}/{x}/{y}")
         results.append(build_tile(name, record, data_root, output_root, args.sample_stride, args.vertical_exaggeration))
+
+    preview_renders = []
+    if args.preview_output:
+        for name, _, _ in REGIONS:
+            preview_renders.append(render_real_terrain(
+                BUILT_OBJECTS[name], os.path.abspath(args.preview_output), args.preview_samples))
 
     blend_path = os.path.join(output_root, "REGNARIS_Real_RGHT_Terrain.blend")
     bpy.ops.object.select_all(action="SELECT")
@@ -208,6 +348,9 @@ def main():
         "verticalExaggeration": args.vertical_exaggeration,
         "mercatorVerticalCorrection": True,
         "regions": results,
+        "previewRenders": preview_renders,
+        "previewSamples": args.preview_samples if args.preview_output else None,
+        "cc0MaterialsRoot": MATERIALS_ROOT,
         "blend": os.path.basename(blend_path),
     }
     report_path = os.path.join(output_root, "blender-terrain-report.json")

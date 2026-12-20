@@ -144,11 +144,18 @@ jobs:
           set -euo pipefail
           mkdir -p project/Assets/Regnaris/Generated/BlenderTerrain
           PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" \
-            blender --background --factory-startup \
+            mkdir -p project/BuildData/Previews/BlenderGeometry
+          blender --background --factory-startup \
             --python project/Tools/ci/blender_rght_to_fbx.py -- \
             --manifest project/BuildData/WorldData/world-terrain.json \
             --output project/Assets/Regnaris/Generated/BlenderTerrain \
+            --materials-root project/Assets/Regnaris/Art/CC0 \
+            --preview-output project/BuildData/Previews/BlenderGeometry \
+            --preview-samples 16 \
             --sample-stride 2 --vertical-exaggeration 3
+          test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Alps_Central_Europe.png
+          test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Greece_Aegean_Anatolia.png
+          test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Caucasus.png
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.fbx
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.fbx
           test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.fbx
@@ -181,6 +188,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          for region in Alps_Central_Europe Greece_Aegean_Anatolia Caucasus; do
+            python project/Tools/ci/denoise_image_oidn.py \
+              --input "project/BuildData/Previews/BlenderGeometry/blender-rght-$region.png" \
+              --output "project/BuildData/Previews/BlenderGeometry/blender-rght-$region-oidn.png"
+          done
+          # Keep the small synthetic smoke render as an independent OIDN runtime check.
           python project/Tools/ci/denoise_image_oidn.py \
             --input project/BuildData/Previews/BlenderGeometry/blender_oidn_denoise_smoke.png \
             --output project/BuildData/Previews/BlenderGeometry/blender_oidn_denoised.png
