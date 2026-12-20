@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using Regnaris.CameraSystem;
+using Regnaris.Geography;
+using Regnaris.Streaming;
+using Regnaris.Terrain;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Regnaris.Editor
+{
+    /// <summary>
+    /// Captures the complete zoom-1 REGNARIS world from the project's own RGHT
+    /// tile format, Burst mesh factory, terrain/water materials and hybrid camera.
+    /// No external map renderer or political overlay is involved.
+    /// </summary>
+    public static class GlobalWorldMapRender
+    {
+        private const int Zoom = 1;
+        private const int Width = 1800;
+        private const int Height = 900;
+        private const float VerticalScale = 4f;
+
+        public static void Render()
+        {
+            RegnarisProjectSetup.ConfigureUrpForMobile();
+            if (GraphicsSettings.currentRenderPipeline == null)
+                throw new InvalidOperationException("URP was not activated.");
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                throw new InvalidOperationException("Unity has no graphics device.");
+
+            string root = Directory.GetCurrentDirectory();
+            string dataRoot = Path.Combine(root, "BuildData", "WorldData");
+            string outputRoot = Path.Combine(root, "BuildData", "GlobalWorldRenders");
+            string manifestPath = Path.Combine(dataRoot, "world-terrain.json");
+            if (!File.Exists(manifestPath))
+                throw new FileNotFoundException("Global RGHT manifest is missing.", manifestPath);
+
+            WorldTerrainManifest manifest = JsonUtility.FromJson<WorldTerrainManifest>(
+                File.ReadAllText(manifestPath));
+            if (manifest == null || manifest.tiles == null ||
+                Array.IndexOf(manifest.availableZooms, Zoom) < 0)
+                throw new InvalidDataException("Global RGHT manifest has no zoom-1 coverage.");
+
+            var records = new Dictionary<TileKey, WorldTerrainManifestTile>();
+            foreach (WorldTerrainManifestTile record in manifest.tiles)
+            {
+                if (record.z == Zoom)
+                    records[new TileKey(record.z, record.x, record.y)] = record;
+            }
+            if (records.Count != 4)
+                throw new InvalidDataException(
+                    "A complete zoom-1 world requires exactly four RGHT tiles; found " + records.Count + ".");
+            for (int y = 0; y < 2; y++)
+                for (int x = 0; x < 2; x++)
+                    if (!records.ContainsKey(new TileKey(Zoom, x, y)))
+                        throw new InvalidDataException("Global RGHT coverage is missing tile 1/" + x + "/" + y + ".");
+
+            Material terrainMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/Regnaris/Settings/REGNARIS_WorldTerrain.mat");
+            Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/Regnaris/Settings/REGNARIS_WorldWater.mat");
+            if (terrainMaterial == null || waterMaterial == null)
+                throw new InvalidOperationException("REGNARIS world terrain/water materials are missing.");
+
+            var worldFrame = new LocalWorldFrame(new ProjectedCoordinate(0d, 0d));
+            var rootObject = new GameObject("REGNARIS Complete Global World");
+            var ownedMeshes = new List<Mesh>();
+            var tileObjects = new List<GameObject>();
+            var cameraObject = new GameObject("REGNARIS Global World Capture Camera");
+            cameraObject.tag = "MainCamera";
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.055f, 0.085f, 0.105f, 1f);
+            camera.aspect = (float)Width / Height;
+            camera.allowHDR = true;
+            camera.allowMSAA = true;
+            HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
+            float halfWorld = (float)WebMercatorProjection.WorldHalfWidthMetres;
+            float halfHeight = halfWorld * 1.035f;
+            hybrid.MaximumFarClip = halfWorld * 8f;
+            hybrid.TerrainReliefCeiling = 45000f;
+
+            var lightObject = new GameObject("REGNARIS Global World Key Light");
+            Light keyLight = lightObject.AddComponent<Light>();
+            keyLight.type = LightType.Directional;
+            keyLight.intensity = 1.25f;
+            keyLight.shadows = LightShadows.Soft;
+            keyLight.shadowStrength = 0.68f;
+            keyLight.shadowResolution = LightShadowResolution.High;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.48f, 0.55f, 0.62f);
+            RenderSettings.ambientEquatorColor = new Color(0.34f, 0.37f, 0.31f);
+            RenderSettings.ambientGroundColor = new Color(0.16f, 0.18f, 0.16f);
+
+            RenderTexture target = null;
+            Texture2D image = null;
+            try
+            {
+                for (int y = 0; y < 2; y++)
+                {
+                    for (int x = 0; x < 2; x++)
+                    {
+                        var key = new TileKey(Zoom, x, y);
+                        WorldTerrainManifestTile record = records[key];
+                        string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
+                        if (!File.Exists(tilePath))
+                            throw new FileNotFoundException("Global RGHT tile is missing.", tilePath);
+                        RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
+                        Mesh mesh = TerrainTileMeshFactory.Build(data, key, worldFrame, VerticalScale);
+                        ownedMeshes.Add(mesh);
+
+                        var tileObject = new GameObject("REGNARIS Terrain Tile " + key);
+                        tileObject.transform.SetParent(rootObject.transform, false);
+                        tileObject.transform.localPosition =
+                            TerrainTileMeshFactory.GetLocalSouthWest(key, worldFrame);
+                        tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
+                        tileObjects.Add(tileObject);
+                    }
+                }
+
+                // One continuous sea-level surface sits below every positive land elevation.
+                GameObject ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                ocean.name = "REGNARIS Global Ocean Surface";
+                ocean.transform.SetParent(rootObject.transform, false);
+                ocean.transform.localPosition = new Vector3(0f, -2f, 0f);
+                ocean.transform.localScale = new Vector3(halfWorld * 0.0004f, 1f, halfWorld * 0.0004f);
+                ocean.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
+                Collider oceanCollider = ocean.GetComponent<Collider>();
+                if (oceanCollider != null) UnityEngine.Object.DestroyImmediate(oceanCollider);
+
+                target = new RenderTexture(Width, Height, 32, RenderTextureFormat.ARGBHalf)
+                {
+                    antiAliasing = 4,
+                    name = "REGNARIS Complete World Capture"
+                };
+                target.Create();
+                camera.targetTexture = target;
+                image = new Texture2D(Width, Height, TextureFormat.RGBA32, true, false);
+
+                var views = new[]
+                {
+                    ("01_world_3d_northwest.png", 35f, 56f, true),
+                    ("02_world_3d_northeast.png", 125f, 56f, true),
+                    ("03_world_3d_southeast.png", 215f, 56f, true),
+                    ("04_world_3d_southwest.png", 305f, 56f, true),
+                    ("05_world_2d_full.png", 0f, 90f, false)
+                };
+
+                Directory.CreateDirectory(outputRoot);
+                foreach (var view in views)
+                {
+                    hybrid.Configure(Vector3.zero, view.Item4 ? 1f : 0f, halfHeight, halfHeight);
+                    hybrid.CameraYaw = view.Item2;
+                    hybrid.CameraPitch = view.Item3;
+                    camera.aspect = (float)Width / Height;
+                    camera.targetTexture = target;
+
+                    var request = new RenderPipeline.StandardRequest { destination = target };
+                    if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                        throw new InvalidOperationException("URP does not support global map screenshot requests.");
+                    RenderPipeline.SubmitRenderRequest(camera, request);
+
+                    RenderTexture previous = RenderTexture.active;
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                    image.Apply(true, false);
+                    RenderTexture.active = previous;
+
+                    Color32[] pixels = image.GetPixels32();
+                    Color32 first = pixels[0];
+                    int changed = 0;
+                    for (int i = 1; i < pixels.Length; i++)
+                    {
+                        Color32 p = pixels[i];
+                        if (Mathf.Abs(p.r - first.r) + Mathf.Abs(p.g - first.g) + Mathf.Abs(p.b - first.b) > 8)
+                            changed++;
+                    }
+                    if (changed < Width * Height / 20)
+                        throw new InvalidDataException("Global Unity capture is blank or mostly background: " + view.Item1);
+
+                    File.WriteAllBytes(Path.Combine(outputRoot, view.Item1), image.EncodeToPNG());
+                    Debug.Log("REGNARIS global Unity view saved: " + view.Item1 + ", changedPixels=" + changed);
+                }
+
+                File.WriteAllText(Path.Combine(outputRoot, "render-report.json"),
+                    JsonUtility.ToJson(new GlobalRenderReport
+                    {
+                        renderer = "Unity URP + REGNARIS TerrainTileMeshFactory + HybridProjectionCamera",
+                        source = "NOAA ETOPO 2022 60 arc-second global DTM converted to RGHT",
+                        worldTiles = 4,
+                        zoom = Zoom,
+                        tileResolution = manifest.tileResolution,
+                        verticalScale = VerticalScale,
+                        politicalBorders = false,
+                        countryLabels = false,
+                        images = new[] {
+                            "01_world_3d_northwest.png", "02_world_3d_northeast.png",
+                            "03_world_3d_southeast.png", "04_world_3d_southwest.png",
+                            "05_world_2d_full.png"
+                        }
+                    }, true) + Environment.NewLine);
+                File.WriteAllText(Path.Combine(outputRoot, "README.txt"),
+                    "REGNARIS global world map renders\n" +
+                    "All five images are direct Unity URP captures of the same four connected RGHT terrain meshes.\n" +
+                    "The meshes are built by the project's TerrainTileMeshFactory and viewed through HybridProjectionCamera.\n" +
+                    "No political borders, country labels, or political overlays are present.\n" +
+                    "The world uses the project's Web Mercator tile scheme (latitude clipped to +/-85.0511 degrees).\n");
+
+                string archive = Path.Combine(root, "BuildData", "REGNARIS_Global_Unity_Map_Renders.zip");
+                if (File.Exists(archive)) File.Delete(archive);
+                ZipFile.CreateFromDirectory(outputRoot, archive, CompressionLevel.Optimal, false);
+                using (ZipArchive zip = ZipFile.OpenRead(archive))
+                {
+                    int pngCount = 0;
+                    foreach (ZipArchiveEntry entry in zip.Entries)
+                        if (entry.FullName.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) pngCount++;
+                    if (pngCount != 5)
+                        throw new InvalidDataException("Global Unity ZIP must contain exactly five PNG files.");
+                }
+                Debug.Log("REGNARIS_GLOBAL_UNITY_RENDER_PASS=1 ZIP=" + archive);
+            }
+            finally
+            {
+                if (image != null) UnityEngine.Object.DestroyImmediate(image);
+                if (target != null)
+                {
+                    target.Release();
+                    UnityEngine.Object.DestroyImmediate(target);
+                }
+                foreach (Mesh mesh in ownedMeshes)
+                    if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
+                foreach (GameObject tile in tileObjects)
+                    if (tile != null) UnityEngine.Object.DestroyImmediate(tile);
+                if (rootObject != null) UnityEngine.Object.DestroyImmediate(rootObject);
+                if (cameraObject != null) UnityEngine.Object.DestroyImmediate(cameraObject);
+                if (lightObject != null) UnityEngine.Object.DestroyImmediate(lightObject);
+            }
+        }
+
+        [Serializable]
+        private sealed class GlobalRenderReport
+        {
+            public string renderer;
+            public string source;
+            public int worldTiles;
+            public int zoom;
+            public int tileResolution;
+            public float verticalScale;
+            public bool politicalBorders;
+            public bool countryLabels;
+            public string[] images;
+        }
+    }
+}
