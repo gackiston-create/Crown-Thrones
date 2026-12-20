@@ -63,7 +63,7 @@ def main():
  output=Path(a.output);output.parent.mkdir(parents=True,exist_ok=True)
  subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-framerate",str(a.fps),
   "-i",str(Path(a.frames)/"frame_%05d.png"),"-frames:v",str(len(files)),"-c:v","libx264",
-  "-preset","medium","-crf","18","-pix_fmt","yuv420p","-movflags","+faststart",str(output)],check=True)
+  "-preset","medium","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart",str(output)],check=True)
  probe=subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_name,width,height,avg_frame_rate,nb_frames",
   "-show_entries","format=duration,size","-of","json",str(output)],check=True,text=True,capture_output=True)
  info=json.loads(probe.stdout);stream=info["streams"][0]
@@ -106,6 +106,7 @@ def main():
   "opticalFlow":{"meanPixelsPerFrame":float(np.mean(flow_means)),"meanP95":float(np.mean(flow_p95)),
    "maxMean":float(np.max(flow_means)),"maxAcceleration":float(max(acceleration,default=0))},
   "lpipsAdjacent":{"mean":float(np.mean(lpips_values)),"maximum":float(np.max(lpips_values))},
+   "ffmpegRoundTripSSIM":{"minimum":float(np.min(decoded_ssim)),"mean":float(np.mean(decoded_ssim))},
   "renderPerformance":{"meanFrameMs":float(np.mean(render_ms)),"p95FrameMs":float(np.percentile(render_ms,95)),
    "meanRenderFps":float(np.mean([1000/x for x in render_ms])),"minimumRenderFps":float(np.min([1000/x for x in render_ms])),"videoFps":a.fps},
   "frameChecks":{"minimumCoverage":float(min(x["coverage"] for x in frame_checks)),
