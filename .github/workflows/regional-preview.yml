@@ -237,11 +237,7 @@ jobs:
         run: |
           set -euo pipefail
           python project/Tools/ci/graphics_toolchain_smoke.py --output project/BuildData/Previews/GraphicsToolchainPostRender
-          python project/Tools/ci/validate_mesh_assets.py \\
-            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb \\
-            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb \\
-            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb \\
-            --report project/BuildData/Previews/BlenderGeometry/mesh-validation-post-render.json
+          python project/Tools/ci/validate_mesh_assets.py project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb --report project/BuildData/Previews/BlenderGeometry/mesh-validation-post-render.json
       - name: Analyze and encode the real 2D-to-3D camera transition
         shell: bash
         run: |
