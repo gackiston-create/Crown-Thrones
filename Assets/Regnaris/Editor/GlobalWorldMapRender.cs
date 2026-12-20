@@ -76,6 +76,11 @@ namespace Regnaris.Editor
             if (naturalRecords.Count != 4)
                 throw new InvalidDataException(
                     "A complete natural zoom-1 overlay requires four tiles; found " + naturalRecords.Count + ".");
+            for (int y = 0; y < 2; y++)
+                for (int x = 0; x < 2; x++)
+                    if (!naturalRecords.ContainsKey(new TileKey(Zoom, x, y)))
+                        throw new InvalidDataException(
+                            "Natural land-cover coverage is missing tile 1/" + x + "/" + y + ".");
             if (records.Count != 4)
                 throw new InvalidDataException(
                     "A complete zoom-1 world requires exactly four RGHT tiles; found " + records.Count + ".");
