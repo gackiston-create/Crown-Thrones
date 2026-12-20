@@ -22,6 +22,7 @@ namespace Regnaris.Editor
         private const int ImageWidth = 1600;
         private const int ImageHeight = 900;
         private const float PreviewVerticalExaggeration = 4f;
+        private const bool PreviewUseBathymetricWater = true;
 
         // A single coastal region is the fixed A/B visual anchor. The other
         // regions remain in the Blender preflight but are not re-rendered for
@@ -86,15 +87,19 @@ namespace Regnaris.Editor
             Material terrainMaterial = AssetDatabase.LoadAssetAtPath<Material>(
                 "Assets/Regnaris/Settings/REGNARIS_WorldTerrain.mat");
             Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/Regnaris/Resources/REGNARIS_BathymetricWater.mat");
+                PreviewUseBathymetricWater
+                    ? "Assets/Regnaris/Resources/REGNARIS_BathymetricWater.mat"
+                    : "Assets/Regnaris/Settings/REGNARIS_WorldWater.mat");
             if (waterMaterial == null)
             {
-                Shader waterShader = Shader.Find("Regnaris/WorldWaterBathymetric");
+                string shaderName = PreviewUseBathymetricWater
+                    ? "Regnaris/WorldWaterBathymetric" : "Regnaris/WorldWater";
+                Shader waterShader = Shader.Find(shaderName);
                 if (waterShader == null)
-                    throw new InvalidOperationException("Bathymetric water shader is missing.");
+                    throw new InvalidOperationException("Preview water shader is missing: " + shaderName);
                 waterMaterial = new Material(waterShader)
                 {
-                    name = "REGNARIS Preview Bathymetric Water"
+                    name = "REGNARIS Preview Water"
                 };
             }
             if (terrainMaterial == null)
@@ -651,7 +656,7 @@ namespace Regnaris.Editor
                         tileObject.transform.localPosition = localOrigin;
                         tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
 
-                        if (waterMaterial != null)
+                        if (PreviewUseBathymetricWater && waterMaterial != null)
                         {
                             var waterObject = new GameObject("Bathymetric Water " + key);
                             waterObject.transform.SetParent(tileObject.transform, false);
@@ -692,8 +697,18 @@ namespace Regnaris.Editor
                 TerrainTileStreamingController.SmoothTileMeshEdgesForPreview(
                     tileMeshes, PreviewZoom, previewResolution);
 
-                // Water is rendered from the same terrain mesh and RGHT
-                // elevations. No finite plane or Scene Depth sampling remains.
+                if (!PreviewUseBathymetricWater && waterMaterial != null)
+                {
+                    GameObject water = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                    water.name = "REGNARIS Preview Legacy Sea";
+                    water.transform.SetParent(root.transform, false);
+                    water.transform.localPosition = Vector3.zero;
+                    water.transform.localScale = new Vector3(
+                        tileSize * 0.31f, 1f, tileSize * 0.31f);
+                    water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
+                    Collider collider = water.GetComponent<Collider>();
+                    if (collider != null) UnityEngine.Object.DestroyImmediate(collider);
+                }
 
                 long sceneVertices = 0;
                 long sceneTriangles = 0;
