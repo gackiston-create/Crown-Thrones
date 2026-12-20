@@ -536,3 +536,10 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Current regional manifest tile counts around the Greece center (one 3×3 desired neighborhood, all source tiles 1025²) are z0=1, z1=1, z2=1, z3=4, z4=6, z5=9, z6=9. At 2,097,152 triangles and 58,787,416 bytes per tile, those scenes contain respectively 2.10M/58.8MB, 2.10M/58.8MB, 2.10M/58.8MB, 8.39M/235MB, 12.58M/353MB, 18.87M/529MB and 18.87M/529MB. This is for the generated regional preview manifest, not the empty global manifest.
 - Height raycast status: no `Raycast` or `MeshCollider` implementation was found in the repository search. A CPU height sampler is not present and remains unmeasured/not implemented.
 - Stage 1 is now **partially met**: the repeatable coastal anchors, mesh counts, per-tile build time, mesh memory, Color Space, CI graphics device, and a complete transition MP4 are recorded. GC allocation remains unmeasured because the current thread-allocation API returned zero; raycast is not implemented; all-zoom runtime counts are inferred from the regional manifest, not a live runtime capture. Do not mark Stage 1 fully complete until those gaps are either measured or explicitly accepted as unavailable.
+
+
+### Mission Lap 002 planned: RGHT shared-edge continuity
+- Main objective: remove the measured 13–25 m north/south RGHT edge discontinuity before changing mesh geometry. The generator now averages both sides of each shared edge, fades corrections two samples inward, preserves NaN semantics, rewrites RGHT v1 with fresh CRC/SHA, and updates manifest min/max/checksums.
+- Added a four-tile corner test and a north/south integration assertion; the previous generator test covered only east/west edges.
+- Acceptance: generator unit tests pass; the actual Greece 3×3 Unity seam report falls from 124.143 m to ≤0.01 m; camera images show no vertical step at the same seam. Visual comparison uses the same fixed Greece anchors and 61-frame transition.
+- This lap is pending CI verification; it is not counted until the new render and seam report are inspected.
