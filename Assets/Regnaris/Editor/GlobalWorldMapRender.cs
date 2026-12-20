@@ -22,7 +22,7 @@ namespace Regnaris.Editor
         private const int Zoom = 1;
         private const int Width = 1800;
         private const int Height = 900;
-        private const float VerticalScale = 4f;
+        private const float VerticalScale = 0.003f;
 
         public static void Render()
         {
@@ -41,7 +41,7 @@ namespace Regnaris.Editor
 
             WorldTerrainManifest manifest = JsonUtility.FromJson<WorldTerrainManifest>(
                 File.ReadAllText(manifestPath));
-            if (manifest == null || manifest.tiles == null ||
+            if (manifest == null || manifest.tiles == null || manifest.availableZooms == null ||
                 Array.IndexOf(manifest.availableZooms, Zoom) < 0)
                 throw new InvalidDataException("Global RGHT manifest has no zoom-1 coverage.");
 
@@ -70,6 +70,7 @@ namespace Regnaris.Editor
             var rootObject = new GameObject("REGNARIS Complete Global World");
             var ownedMeshes = new List<Mesh>();
             var tileObjects = new List<GameObject>();
+            var tileMeshes = new Dictionary<TileKey, Mesh>();
             var cameraObject = new GameObject("REGNARIS Global World Capture Camera");
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
@@ -91,6 +92,7 @@ namespace Regnaris.Editor
             keyLight.shadows = LightShadows.Soft;
             keyLight.shadowStrength = 0.68f;
             keyLight.shadowResolution = LightShadowResolution.High;
+            lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.48f, 0.55f, 0.62f);
             RenderSettings.ambientEquatorColor = new Color(0.34f, 0.37f, 0.31f);
@@ -120,8 +122,10 @@ namespace Regnaris.Editor
                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
                         tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
                         tileObjects.Add(tileObject);
+                        tileMeshes.Add(key, mesh);
                     }
                 }
+                TerrainTileStreamingController.SmoothTileMeshEdgesForPreview(tileMeshes, Zoom, manifest.tileResolution);
 
                 // One continuous sea-level surface sits below every positive land elevation.
                 GameObject ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -154,10 +158,25 @@ namespace Regnaris.Editor
                 Directory.CreateDirectory(outputRoot);
                 foreach (var view in views)
                 {
-                    hybrid.Configure(Vector3.zero, view.Item4 ? 1f : 0f, halfHeight, halfHeight);
-                    hybrid.CameraYaw = view.Item2;
-                    hybrid.CameraPitch = view.Item3;
                     camera.aspect = (float)Width / Height;
+                    if (view.Item4)
+                    {
+                        hybrid.enabled = true;
+                        hybrid.Configure(Vector3.zero, 1f, halfHeight, halfHeight);
+                        hybrid.CameraYaw = view.Item2;
+                        hybrid.CameraPitch = view.Item3;
+                    }
+                    else
+                    {
+                        hybrid.enabled = false;
+                        camera.ResetProjectionMatrix();
+                        camera.orthographic = true;
+                        camera.orthographicSize = halfHeight;
+                        camera.nearClipPlane = 0.1f;
+                        camera.farClipPlane = 200000f;
+                        camera.transform.position = new Vector3(0f, 100000f, 0f);
+                        camera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                    }
                     camera.targetTexture = target;
 
                     var request = new RenderPipeline.StandardRequest { destination = target };
