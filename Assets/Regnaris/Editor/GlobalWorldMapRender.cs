@@ -22,7 +22,8 @@ namespace Regnaris.Editor
         private const int Zoom = 1;
         private const int Width = 1800;
         private const int Height = 900;
-        private const float VerticalScale = 1f;
+        private const float VerticalScale = 15f;
+        private const float WorldUnitScale = 0.001f;
 
         public static void Render()
         {
@@ -66,16 +67,24 @@ namespace Regnaris.Editor
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
             if (litShader == null)
                 throw new InvalidOperationException("URP Lit shader is unavailable for global capture.");
-            Material terrainMaterial = new Material(litShader)
+            Shader terrainShader = Shader.Find("Regnaris/WorldTerrain");
+            if (terrainShader == null)
+                throw new InvalidOperationException("REGNARIS WorldTerrain shader is unavailable.");
+            Material terrainMaterial = new Material(terrainShader)
             {
                 name = "REGNARIS Global Terrain Capture Material",
                 renderQueue = (int)RenderQueue.Geometry
             };
-            terrainMaterial.SetColor("_BaseColor", new Color(0.34f, 0.43f, 0.25f, 1f));
-            terrainMaterial.SetFloat("_Metallic", 0f);
-            terrainMaterial.SetFloat("_Smoothness", 0.12f);
-            terrainMaterial.SetFloat("_Surface", 0f);
-            terrainMaterial.SetFloat("_ZWrite", 1f);
+            terrainMaterial.SetColor("_LowColor", new Color(0.28f, 0.39f, 0.25f, 1f));
+            terrainMaterial.SetColor("_HighColor", new Color(0.72f, 0.68f, 0.52f, 1f));
+            terrainMaterial.SetColor("_RockColor", new Color(0.48f, 0.46f, 0.40f, 1f));
+            terrainMaterial.SetFloat("_HeightScale", 0.00018f);
+            terrainMaterial.SetFloat("_DetailScale", 0.015f);
+            terrainMaterial.SetFloat("_DetailStrength", 0.035f);
+            terrainMaterial.SetFloat("_PbrTextureScale", 0.012f);
+            terrainMaterial.SetFloat("_PbrTextureStrength", 0.20f);
+            terrainMaterial.SetFloat("_PbrNormalStrength", 0f);
+            RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
 
             Material waterMaterial = new Material(litShader)
             {
@@ -90,6 +99,8 @@ namespace Regnaris.Editor
 
             var worldFrame = new LocalWorldFrame(new ProjectedCoordinate(0d, 0d));
             var rootObject = new GameObject("REGNARIS Complete Global World");
+            // Compress planet-scale coordinates while exaggerating only elevation.
+            rootObject.transform.localScale = Vector3.one * WorldUnitScale;
             var ownedMeshes = new List<Mesh>();
             var tileObjects = new List<GameObject>();
             var tileMeshes = new Dictionary<TileKey, Mesh>();
@@ -102,10 +113,10 @@ namespace Regnaris.Editor
             camera.allowHDR = true;
             camera.allowMSAA = true;
             HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
-            float halfWorld = (float)WebMercatorProjection.WorldHalfWidthMetres;
+            float halfWorld = (float)WebMercatorProjection.WorldHalfWidthMetres * WorldUnitScale;
             float halfHeight = halfWorld * 1.035f;
             hybrid.MaximumFarClip = halfWorld * 8f;
-            hybrid.TerrainReliefCeiling = 45000f;
+            hybrid.TerrainReliefCeiling = 45000f * VerticalScale * WorldUnitScale;
 
             var lightObject = new GameObject("REGNARIS Global World Key Light");
             Light keyLight = lightObject.AddComponent<Light>();
@@ -171,7 +182,7 @@ namespace Regnaris.Editor
 
                 var views = new[]
                 {
-                    ("01_world_3d_northwest.png", 35f, 56f, true),
+                    ("01_world_3d_northwest.png", 35f, 62f, true),
                     ("02_world_3d_northeast.png", 125f, 56f, true),
                     ("03_world_3d_southeast.png", 215f, 56f, true),
                     ("04_world_3d_southwest.png", 305f, 56f, true),
@@ -232,7 +243,7 @@ namespace Regnaris.Editor
                 File.WriteAllText(Path.Combine(outputRoot, "render-report.json"),
                     JsonUtility.ToJson(new GlobalRenderReport
                     {
-                        renderer = "Unity URP + REGNARIS TerrainTileMeshFactory + HybridProjectionCamera",
+                        renderer = "Unity URP + REGNARIS TerrainTileMeshFactory + HybridProjectionCamera + CC0 PBR",
                         source = "NOAA ETOPO 2022 60 arc-second global DTM converted to RGHT",
                         worldTiles = 4,
                         zoom = Zoom,
