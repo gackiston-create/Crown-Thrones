@@ -149,136 +149,202 @@ def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=16,rings=9)
     for s in range(segments):
         faces.append((last+s,bottom,last+(s+1)%segments)); indices.append(mat_idx)
 
+def add_leaf(verts,faces,indices,base,direction,length,width,mat_idx,kind="oval",rng=None):
+    rng=rng or random
+    d=Vector(direction).normalized()
+    side=d.cross(Vector((0,0,1)))
+    if side.length<.05: side=d.cross(Vector((0,1,0)))
+    side.normalize()
+    # Slightly curved, pointed leaf with a raised midrib and species-specific outline.
+    b=Vector(base); tip=b+d*length
+    mid=b+d*length*.53
+    if kind=="lobed":
+        left=mid-side*width*.72; right=mid+side*width*.72
+        shoulder1=b.lerp(tip,.30)+side*width*.52
+        shoulder2=b.lerp(tip,.30)-side*width*.52
+        verts.extend([tuple(b),tuple(shoulder1),tuple(left),tuple(tip),tuple(right),tuple(shoulder2),
+                      tuple(mid+Vector((0,0,width*.16)))])
+        n=len(verts)-7
+        faces.extend([(n,n+1,n+6),(n+1,n+2,n+6),(n+2,n+3,n+6),
+                      (n+3,n+4,n+6),(n+4,n+5,n+6),(n+5,n,n+6)])
+        indices.extend([mat_idx]*6)
+    else:
+        verts.extend([tuple(b),tuple(mid-side*width),tuple(tip),tuple(mid+side*width),
+                      tuple(mid+Vector((0,0,width*.20)))])
+        n=len(verts)-5
+        faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
+        indices.extend([mat_idx]*4)
+
 def make_tree(species, origin, seed):
     rng=random.Random(seed)
     trunk_v=[]; trunk_f=[]; trunk_i=[]
     foliage_v=[]; foliage_f=[]; foliage_i=[]
-    # Distinct species silhouettes, height/radius/crown profile.
     cfg={
-      "oak":(8.3,.34,"round"),"birch":(9.2,.19,"airy"),"spruce":(10.2,.25,"conical"),
-      "pine":(9.8,.28,"open_conical"),"cherry":(6.7,.23,"dome"),"acacia":(6.2,.24,"umbrella"),
-      "maple":(8.0,.30,"broad_dome"),"poplar":(10.4,.22,"column"),"willow":(7.0,.25,"weeping"),
-      "palm":(9.0,.24,"palm")
+      "oak":(8.8,.38),"birch":(10.0,.22),"spruce":(11.0,.29),
+      "pine":(10.4,.31),"cherry":(7.2,.26),"acacia":(6.7,.28),
+      "maple":(8.5,.34),"poplar":(11.2,.25),"willow":(7.6,.30),"palm":(9.8,.27)
     }
-    height,base_r,shape=cfg[species]
-    # Slightly curved trunk with taper and buttress flare on mature broadleaf trees.
-    lean=Vector((rng.uniform(-.16,.16),rng.uniform(-.16,.16),0))
-    trunk_pts=[Vector((0,0,0)),Vector((0,0,height*.22))+lean*.15,
-               Vector((0,0,height*.53))+lean*.55,Vector((0,0,height*.82))+lean]
-    add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in trunk_pts],
-             [base_r*1.35,base_r,base_r*.66,base_r*.42],10)
-    # Bark fissures and subtle roots.
-    if species not in ("palm",):
-        for k in range(5 if species in ("oak","maple","willow") else 3):
-            a=2*math.pi*k/5+rng.uniform(-.18,.18)
-            direction=Vector((math.cos(a),math.sin(a),0))
+    height,base_r=cfg[species]
+    lean=Vector((rng.uniform(-.24,.24),rng.uniform(-.24,.24),0))
+    def trunk_center(z):
+        t=z/height
+        return Vector((lean.x*t*t,lean.y*t*t,z))
+    # Mature trunk taper with a gentle, non-linear sweep.
+    trunk_pts=[trunk_center(height*t) for t in (0,.12,.30,.52,.73,.91,1.0)]
+    radii=[base_r*1.65,base_r*1.32,base_r,base_r*.76,base_r*.57,base_r*.39,base_r*.25]
+    add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in trunk_pts],radii,12)
+    # Buttress roots are tapered and merge into the trunk rather than floating.
+    if species not in ("palm","birch","poplar"):
+        for k in range(5 if species in ("oak","maple","willow") else 4):
+            ang=2*math.pi*k/5+rng.uniform(-.22,.22)
+            d=Vector((math.cos(ang),math.sin(ang),0))
             add_tube(trunk_v,trunk_f,trunk_i,
-                     [tuple(direction*base_r*.55),tuple(direction*base_r*1.8+Vector((0,0,.03))),tuple(direction*base_r*2.7+Vector((0,0,.09)))],
-                     [base_r*.20,base_r*.12,.008],5)
-    # Species branch architecture and foliage placements.
-    if shape=="palm":
-        crown_z=height*.88
-        for k in range(13):
-            a=2*math.pi*k/13+rng.uniform(-.08,.08)
-            direction=Vector((math.cos(a),math.sin(a),0))
-            length=rng.uniform(2.6,3.4)
-            points=[Vector((0,0,crown_z)),direction*.55+Vector((0,0,crown_z+.35)),
-                    direction*length*.72+Vector((0,0,crown_z-.30)),
-                    direction*length+Vector((0,0,crown_z-1.75))]
-            add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in points],
-                     [.075,.055,.025,.008],5)
-            # Long pinnate frond leaflets along each arching rachis.
-            for j in range(3,18):
-                t=j/19
-                center=points[1].lerp(points[-1],t)
-                for side in (-1,1):
-                    lateral=Vector((-direction.y,direction.x,0))*side
-                    end=center+lateral*(.18+1.05*math.sin(math.pi*t))+Vector((0,0,-.18))
-                    # Palm leaflets follow the frond rachis.
-                    add_blade(foliage_v,foliage_f,foliage_i,center,end,
-                              rng.uniform(.10,.18),rng.choices([0,1,2],[.55,.30,.15])[0])
-    else:
-        levels=7 if shape in ("conical","open_conical") else 5
-        for level in range(levels):
-            t=(level+.5)/levels
-            z=height*(.35+.53*t)
-            if shape in ("conical","open_conical"):
-                spread=(1-t)*2.65+.18
-                branches=5 if level<4 else 4
-            elif shape=="column":
-                spread=.78+.10*math.sin(t*math.pi); branches=4
-            elif shape=="umbrella":
-                spread=.45+1.65*t; branches=5
-            elif shape=="weeping":
-                spread=.62+1.10*t; branches=6
-            elif shape=="airy":
-                spread=.50+.88*t; branches=4
+              [tuple(d*base_r*.30),tuple(d*base_r*1.25+Vector((0,0,.04))),
+               tuple(d*base_r*2.15+Vector((0,0,.20)))],
+              [base_r*.42,base_r*.22,.012],7)
+    def branch(points,rad):
+        radii=[rad,rad*.66,rad*.34,.006]
+        add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in points],radii,6)
+    def leaf_at(p,axis,count=5):
+        # Compact natural sprays of individually modelled leaves around twig tips.
+        p=Vector(p); axis=Vector(axis).normalized()
+        for q in range(count):
+            d=(axis+Vector((rng.uniform(-.85,.85),rng.uniform(-.85,.85),rng.uniform(-.25,.9)))).normalized()
+            base=p+Vector((rng.uniform(-.055,.055),rng.uniform(-.055,.055),rng.uniform(-.045,.045)))
+            length={"oak":.19,"birch":.15,"cherry":.16,"acacia":.105,"maple":.18,
+                    "poplar":.17,"willow":.13}.get(species,.16)*rng.uniform(.72,1.22)
+            width=length*({"birch":.25,"willow":.17,"poplar":.24,"acacia":.12}.get(species,.43))
+            if species=="cherry" and rng.random()<.78:
+                # Small five-petal blossom clusters, not pink spherical blobs.
+                for petal in range(5):
+                    ang=petal*2*math.pi/5+rng.uniform(-.12,.12)
+                    pd=(Vector((math.cos(ang),math.sin(ang),.25))+axis*.25).normalized()
+                    add_leaf(foliage_v,foliage_f,foliage_i,base,pd,.075,.032,
+                             rng.choices([0,1],[.7,.3])[0],"oval",rng)
             else:
-                spread=.55+1.00*math.sin(math.pi*(.18+t*.72)); branches=5
-            for b in range(branches):
-                a=2*math.pi*b/branches+level*2.399+rng.uniform(-.16,.16)
-                d=Vector((math.cos(a),math.sin(a),0))
-                start=Vector((0,0,z*.92))+lean*(z/height)
-                end=start+d*spread+Vector((0,0,spread*(.30 if shape=="umbrella" else .18)))
-                mid=start.lerp(end,.55)+Vector((0,0,.22))
-                add_tube(trunk_v,trunk_f,trunk_i,[tuple(start),tuple(mid),tuple(end)],
-                         [base_r*.32,base_r*.17,.018],5)
-                # Secondary twigs break the bare radial-stick silhouette and carry foliage
-                # at the outer canopy, while remaining connected to the primary limbs.
-                if species not in ("spruce","pine"):
-                    for twig in range(3):
-                        tt=.48+twig*.17
-                        base=start.lerp(end,tt)
-                        sign=-1 if twig%2 else 1
-                        lateral=Vector((-d.y,d.x,0))*sign
-                        tip=base+d*(spread*.27)+lateral*(spread*.13)+Vector((0,0,.18+twig*.07))
-                        add_tube(trunk_v,trunk_f,trunk_i,[tuple(base),tuple(base.lerp(tip,.55)),tuple(tip)],
-                                 [base_r*.11,base_r*.065,.006],4)
-                        leaf_cluster(foliage_v,foliage_f,foliage_i,tuple(tip),
-                                     (.34,.34,.34),rng.randrange(3),kind="broad",count=12,rng=rng)
-                if shape=="weeping":
-                    drop=spread*.78
-                    add_tube(trunk_v,trunk_f,trunk_i,[tuple(end),tuple(end+d*.12),tuple(end+d*.18+Vector((0,0,-drop)))],
-                             [.035,.022,.006],5)
-        # Crown forms: different distributions and cluster scales per species.
-        if shape=="conical":
-            # Dense irregular needle sprays attached to each tier of real branches.
-            for j in range(9):
-                t=j/9
-                z=height*(.30+.61*t)
-                radius=(1-t)*1.95+.10
-                for k in range(5):
-                    ang=2*math.pi*k/5+j*2.399+rng.uniform(-.12,.12)
-                    c=(math.cos(ang)*radius*.34,math.sin(ang)*radius*.34,z+rng.uniform(-.12,.12))
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.70,radius*.70,.60),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",220,rng)
-        elif shape=="open_conical":
-            for j in range(8):
-                t=j/8
-                z=height*(.36+.50*t)
-                radius=(1-t)*1.55+.18
-                for k in range(4):
-                    ang=2*math.pi*k/4+j*2.399+rng.uniform(-.12,.12)
-                    c=(math.cos(ang)*radius*.38,math.sin(ang)*radius*.38,z+rng.uniform(-.10,.10))
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.62,radius*.62,.38),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",190,rng)
-        else:
-            if shape=="column": centers=[(0,0,height*.57),(.10,.05,height*.78),(-.08,-.04,height*.90)]; dims=[(.68,.66,1.35),(.72,.68,1.25),(.58,.55,1.0)]
-            elif shape=="umbrella": centers=[(0,0,height*.82),(1.05,.20,height*.80),(-1.0,-.15,height*.80),(.05,1.0,height*.80),(-.05,-1.0,height*.80)]; dims=[(1.35,1.25,.48),(.95,.90,.42),(.95,.90,.42),(.92,.88,.40),(.92,.88,.40)]
-            elif shape=="weeping": centers=[(0,0,height*.68),(.42,.10,height*.75),(-.40,-.12,height*.73)]; dims=[(1.10,1.05,1.2),(.85,.82,1.05),(.85,.82,1.05)]
-            elif shape=="airy":
-                centers=[(0,0,height*.64),(0.45,.1,height*.77),(-.5,-.1,height*.76)]; dims=[(.9,.9,1.5)]*3
-            elif shape=="dome": centers=[(0,0,height*.70),(.55,.12,height*.77),(-.55,-.10,height*.76),(.05,.55,height*.73)]; dims=[(1.05,.98,.85),(.86,.82,.78),(.86,.82,.78),(.78,.76,.72)]
-            else: centers=[(0,0,height*.69),(.62,.10,height*.75),(-.58,-.12,height*.75),(.05,.62,height*.72),(-.08,-.60,height*.72)]; dims=[(1.0,.94,.88),(.78,.74,.72),(.78,.74,.72),(.72,.68,.68),(.72,.68,.68)]
-            for c,dim in zip(centers,dims):
-                crown_mass(foliage_v,foliage_f,foliage_i,c,dim,rng.randrange(3),rng,12,7)
-                count=620 if species in ("oak","maple","birch","cherry","willow") else 460
-                for _ in range(count):
-                    # Sample leaf locations in a volume, biasing toward the canopy surface.
-                    u=rng.uniform(-.82,.82); a=rng.uniform(0,2*math.pi); radial=math.sqrt(max(0,1-u*u))*rng.uniform(.78,1.04)
-                    p=(c[0]+dim[0]*radial*math.cos(a),c[1]+dim[1]*radial*math.sin(a),c[2]+dim[2]*u)
-                    if species=="cherry" and rng.random()<.78: mi=rng.randrange(2)
-                    elif species=="cherry": mi=2
-                    else: mi=rng.choices([0,1,2],[.52,.31,.17])[0]
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,p,(.16,.16,.16),mi,"broad",2,rng)
+                kind="lobed" if species in ("maple","oak") else "oval"
+                mi=rng.choices([0,1,2],[.58,.27,.15])[0]
+                add_leaf(foliage_v,foliage_f,foliage_i,base,d,length,width,mi,kind,rng)
+    if species=="palm":
+        crown_z=height*.88
+        for k in range(17):
+            ang=2*math.pi*k/17+rng.uniform(-.13,.13)
+            d=Vector((math.cos(ang),math.sin(ang),0))
+            length=rng.uniform(3.0,4.0)
+            p0=trunk_center(crown_z)
+            p1=p0+d*.75+Vector((0,0,.48))
+            p2=p0+d*length*.72+Vector((0,0,-.55))
+            p3=p0+d*length+Vector((0,0,-2.05*rng.uniform(.82,1.12)))
+            branch([p0,p1,p2,p3],.075)
+            # Pinnate fronds: paired tapered leaflets angle backward along the rachis.
+            for j in range(2,25):
+                t=j/26
+                c=p1.lerp(p3,t)
+                envelope=math.sin(math.pi*t)**.72
+                for side_sign in (-1,1):
+                    lateral=Vector((-d.y,d.x,0))*side_sign
+                    tip=c+lateral*(.16+1.12*envelope)-d*.10+Vector((0,0,-.12))
+                    add_leaf(foliage_v,foliage_f,foliage_i,c,tip-c,
+                             .50*envelope+.10,.12*envelope+.035,
+                             rng.choices([0,1,2],[.58,.28,.14])[0])
+    elif species in ("spruce","pine"):
+        tiers=10 if species=="spruce" else 8
+        for level in range(tiers):
+            t=(level+rng.uniform(.12,.42))/tiers
+            z=height*(.28+.66*t)
+            radius=(1-t)**(1.05 if species=="spruce" else .72)*(2.65 if species=="spruce" else 2.35)+.14
+            n=7 if level<6 else 5
+            for k in range(n):
+                ang=2*math.pi*k/n+level*2.399+rng.uniform(-.20,.20)
+                d=Vector((math.cos(ang),math.sin(ang),0))
+                start=trunk_center(z)
+                droop=-.18 if species=="spruce" else -.04
+                end=start+d*radius+Vector((0,0,radius*droop+.22))
+                mid=start.lerp(end,.55)+Vector((0,0,.12))
+                branch([start,mid,end],base_r*.31)
+                # Several irregular secondary sprays along each bough.
+                for q in range(7 if species=="spruce" else 5):
+                    u=.28+q*.095
+                    base=start.lerp(end,u)
+                    side=Vector((-d.y,d.x,0))*rng.choice([-1,1])
+                    tip=base+d*rng.uniform(.35,.68)*radius+side*rng.uniform(.12,.34)+Vector((0,0,rng.uniform(-.08,.22)))
+                    branch([base,base.lerp(tip,.58),tip],base_r*.09)
+                    # Needle bundles radiate in small fans from the twig, not a solid cone.
+                    for nleaf in range(22 if species=="spruce" else 17):
+                        u2=rng.uniform(.25,1.0)
+                        c=base.lerp(tip,u2)
+                        nd=(d*rng.uniform(-.5,.5)+side*rng.uniform(-1,1)+Vector((0,0,rng.uniform(-.8,.8)))).normalized()
+                        ln=rng.uniform(.18,.34) if species=="spruce" else rng.uniform(.28,.48)
+                        add_leaf(foliage_v,foliage_f,foliage_i,c,nd,ln,ln*.055,
+                                 rng.choices([0,1,2],[.62,.25,.13])[0])
+    else:
+        # Distinct scaffold architecture, with uneven spacing and multiple branching orders.
+        if species=="oak": levels=[.40,.53,.65,.76]; spread=2.85; upward=.38; primary_n=6
+        elif species=="birch": levels=[.48,.61,.73,.84]; spread=1.65; upward=.85; primary_n=5
+        elif species=="cherry": levels=[.48,.60,.71,.81]; spread=2.05; upward=.48; primary_n=6
+        elif species=="acacia": levels=[.55,.65,.74,.81]; spread=2.75; upward=.12; primary_n=6
+        elif species=="maple": levels=[.40,.53,.65,.77]; spread=2.65; upward=.48; primary_n=6
+        elif species=="poplar": levels=[.34,.49,.63,.77,.88]; spread=1.18; upward=1.25; primary_n=5
+        else: levels=[.43,.57,.70,.80]; spread=2.0; upward=.32; primary_n=7
+        for level,zfrac in enumerate(levels):
+            z=height*zfrac*rng.uniform(.97,1.025)
+            n=primary_n+rng.choice([-1,0,0,1])
+            for k in range(n):
+                ang=2*math.pi*k/n+level*2.399+rng.uniform(-.34,.34)
+                d=Vector((math.cos(ang),math.sin(ang),0))
+                start=trunk_center(z)
+                reach=spread*rng.uniform(.72,1.18)
+                end=start+d*reach+Vector((0,0,reach*upward*rng.uniform(.72,1.22)))
+                mid=start.lerp(end,.56)+Vector((0,0,.18))
+                branch([start,mid,end],base_r*rng.uniform(.24,.38))
+                # Secondary limbs split from several points along the scaffold.
+                for q in range(3,8):
+                    u=q/10
+                    joint=start.lerp(end,u)
+                    sign=rng.choice([-1,1])
+                    lateral=Vector((-d.y,d.x,0))*sign
+                    subreach=reach*rng.uniform(.30,.53)
+                    if species=="poplar": subreach*=.72
+                    if species=="acacia": subreach*=1.08
+                    tip=joint+d*subreach*.56+lateral*subreach*.58+Vector((0,0,subreach*rng.uniform(.22,.62)))
+                    branch([joint,joint.lerp(tip,.48)+Vector((0,0,.08)),tip],base_r*.105)
+                    # Tertiary twigs form a broken, non-uniform outline.
+                    for w in range(2,5):
+                        u2=w/6
+                        twig_base=joint.lerp(tip,u2)
+                        side=Vector((-d.y,d.x,0))*rng.choice([-1,1])
+                        twig_len=rng.uniform(.32,.68)
+                        if species=="willow": twig_len*=.78
+                        twig_tip=twig_base+d*twig_len*.50+side*twig_len*.28+Vector((0,0,twig_len*rng.uniform(.12,.62)))
+                        if species=="willow":
+                            drop=rng.uniform(.65,1.55)
+                            twig_tip.z-=drop
+                        elif species=="birch":
+                            twig_tip.z-=rng.uniform(.08,.38)
+                        branch([twig_base,twig_base.lerp(twig_tip,.55),twig_tip],base_r*.035)
+                        leaf_at(twig_tip,d+Vector((0,0,.2)),rng.randint(5,9))
+                # Species-specific terminal growth.
+                if species=="willow":
+                    for w in range(3):
+                        p=end.lerp(start,.12*w)+d*.10
+                        tip=p+d*rng.uniform(.10,.30)+Vector((0,0,-rng.uniform(1.0,2.25)))
+                        branch([p,p.lerp(tip,.45),tip],base_r*.045)
+                        leaf_at(tip,Vector((0,0,-1)),12)
+        # Fill the crown with leaf-bearing twig ends, never with opaque ellipsoid blobs.
+        # Extra fine shoots are scattered through the crown volume to prevent a skeletal look.
+        for _ in range(1150 if species in ("oak","maple","cherry","birch") else 820):
+            t=rng.random()
+            z=height*(.45+.43*t)
+            if species=="poplar": rx,ry=.72,.67
+            elif species=="acacia": rx,ry=2.65,2.35
+            elif species=="willow": rx,ry=1.85,1.65
+            elif species=="birch": rx,ry=1.45,1.32
+            else: rx,ry=2.15,1.95
+            radial=math.sqrt(rng.random())
+            ang=rng.uniform(0,2*math.pi)
+            p=trunk_center(z)+Vector((math.cos(ang)*rx*radial,math.sin(ang)*ry*radial,0))
+            axis=Vector((math.cos(ang),math.sin(ang),rng.uniform(-.35,.8)))
+            leaf_at(p,axis,2 if species not in ("cherry","acacia") else 3)
     bark=mesh_object("TREE_"+species.upper()+"_TrunkBranches",trunk_v,trunk_f,[BARK[species]],trunk_i)
     foliage=mesh_object("TREE_"+species.upper()+"_Canopy",foliage_v,foliage_f,LEAF[species],foliage_i)
     root=bpy.data.objects.new("TREE_"+species.upper()+"_ROOT",None)
@@ -290,6 +356,7 @@ def make_tree(species, origin, seed):
     root["asset_role"]="game_ready_tree"
     root["seed"]=seed
     return root
+
 
 def setup_scene():
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
