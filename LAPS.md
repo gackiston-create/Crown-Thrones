@@ -435,3 +435,14 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Existing global Unity workflow run [50636883454](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50636883454) was active at inspection. Natural-mask generation had reached global tile generation after all source-download steps completed. Its result is not yet known and is not counted as a mission lap.
 - A local working-tree `git status` is unavailable in this session because there is no persistent local checkout; remote branch/tree and commit state are the authoritative status. Do not claim local status was clean.
 - No mission lap has been counted yet.
+
+
+### Mission Lap 001 (baseline instrumentation; awaiting Unity verification)
+- Primary goal: establish repeatable evidence before changing the terrain representation.
+- Added three deterministic camera anchors to each regional capture: FAR/MID/NEAR at 45-degree pitch and 32-degree yaw, with orthographic half-heights fixed at 0.62/0.30/0.12 of the zoom-6 tile width. The same anchor coordinates and camera parameters are reused for every later A/B run.
+- Added per-tile CSV measurements: RGHT source resolution, generated vertices/triangles, synchronous schedule time (Mercator correction + allocation), completion time (Burst job + managed conversion + Mesh upload + normals), Unity-reported mesh memory, managed bytes allocated on the current thread, GC heap delta and source height-buffer size.
+- Added per-scene geometry totals (vertices, triangles and Unity-reported mesh memory) and render-environment diagnostics.
+- The CI Editor setup now records the original Unity Color Space and forces Linear when it was not already Linear. This is a deliberate correction, not a measured statement about a physical phone.
+- Regional workflow now requires all nine fixed-anchor PNGs, all per-tile/scene metric reports, and runs image integrity heuristics over the anchor set.
+- **Not counted yet:** this lap is only complete after Unity compiles, the regional workflow finishes, the three FAR/MID/NEAR images are opened, and the CSV/scene metrics are checked. Local Unity compilation is unavailable in this session.
+- Camera anchor framing uses the Greece/Aegean and other existing regions as repeatable geographic centers. The screenshots will be visually compared to the supplied references, but the references are not content assets to be copied into the game.
