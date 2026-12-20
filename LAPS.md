@@ -369,3 +369,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Reduce excessive micro-normal/texture strength, brighten the terrain palette, and raise the preview camera pitch to remove the black sky band.
 - Add low-poly instanced tree clusters driven by the real forest/mangrove mask. Keep CPU-readable masks, exclude wetlands/shrubland from tree placement, and cap per-tile instances for mobile performance.
 - Next verification: seam-height report, Unity render inspection, speckle gate, forest-mask classification tests, and runtime compile.
+
+
+### Package A, Tree Library: ten distinct procedural 3D tree species (in progress)
+- Added a Blender generator for oak, birch, spruce, pine, cherry, acacia, maple, poplar, willow and palm. Models use actual mesh geometry for trunks, branching, foliage masses, leaf blades/needles and palm fronds; each species has separate bark and foliage materials.
+- Added headless Blender build, PNG inspection render, native .blend save, GLB export and GLB round-trip assertions to the Blender geometry workflow.
+- This work is not counted as complete until the workflow produces the artifacts and the rendered contact sheet is visually inspected. If the render exposes weak silhouettes, bad proportions, flat foliage, material errors or export issues, revise the generator and rerun.
