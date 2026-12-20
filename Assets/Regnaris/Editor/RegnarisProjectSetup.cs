@@ -135,6 +135,13 @@ namespace Regnaris.Editor
         [MenuItem("REGNARIS/Setup/Configure URP for Mobile")]
         public static void ConfigureUrpForMobile()
         {
+            ColorSpace originalColorSpace = PlayerSettings.colorSpace;
+            if (originalColorSpace != ColorSpace.Linear)
+                Debug.LogWarning("REGNARIS color space was " + originalColorSpace + "; switching project to Linear for physically consistent lighting.");
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            Debug.Log("REGNARIS color space diagnostic: before=" + originalColorSpace +
+                ", after=" + PlayerSettings.colorSpace + ".");
+
             Directory.CreateDirectory(SettingsFolder);
             AssetDatabase.Refresh();
             ConfigureNewInputSystem();
