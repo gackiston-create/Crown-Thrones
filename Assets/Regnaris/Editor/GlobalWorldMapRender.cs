@@ -75,6 +75,13 @@ namespace Regnaris.Editor
             {
                 name = "REGNARIS World Water Capture Material"
             };
+            // Global captures cover tens of thousands of kilometres per frame.
+            // Sub-pixel procedural waves and PBR noise alias into a checkerboard at this scale.
+            terrainMaterial.SetFloat("_DetailStrength", 0f);
+            terrainMaterial.SetFloat("_PbrTextureStrength", 0f);
+            terrainMaterial.SetFloat("_PbrNormalStrength", 0f);
+            waterMaterial.SetFloat("_WaveScale", 0f);
+            waterMaterial.SetFloat("_WaveSpeed", 0f);
 
             var worldFrame = new LocalWorldFrame(new ProjectedCoordinate(0d, 0d));
             var rootObject = new GameObject("REGNARIS Complete Global World");
@@ -99,9 +106,7 @@ namespace Regnaris.Editor
             Light keyLight = lightObject.AddComponent<Light>();
             keyLight.type = LightType.Directional;
             keyLight.intensity = 1.25f;
-            keyLight.shadows = LightShadows.Soft;
-            keyLight.shadowStrength = 0.68f;
-            keyLight.shadowResolution = LightShadowResolution.High;
+            keyLight.shadows = LightShadows.None;
             lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.48f, 0.55f, 0.62f);
