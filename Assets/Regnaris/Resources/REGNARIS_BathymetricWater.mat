@@ -31,10 +31,10 @@ Material:
     - _WaterDepthRange: 4200
     - _FoamDepth: 24
     - _FoamWidth: 42
-    - _WaveScale: 0.0012
+    - _WaveScale: 0.00008
     - _WaveSpeed: 0.22
-    - _WaveStrength: 0.12
-    - _SpecularStrength: 0.32
+    - _WaveStrength: 0.035
+    - _SpecularStrength: 0.06
     m_Colors:
     - _ShallowColor: {r: 0.12, g: 0.66, b: 0.69, a: 1}
     - _DeepColor: {r: 0.012, g: 0.10, b: 0.25, a: 1}
