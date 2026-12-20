@@ -99,6 +99,7 @@ namespace Regnaris.Terrain
         [SerializeField] private Transform tileRoot;
         [SerializeField] private Material terrainMaterial;
         [SerializeField] private Material waterMaterialAsset;
+        [SerializeField] private Material bathymetricWaterMaterialAsset;
         [SerializeField] private bool useBathymetricWater;
 
         [Header("Streaming")]
@@ -253,7 +254,9 @@ namespace Regnaris.Terrain
                 return;
 
             Material sourceMaterial = useBathymetricWater
-                ? Resources.Load<Material>("REGNARIS_BathymetricWater")
+                ? (bathymetricWaterMaterialAsset != null
+                    ? bathymetricWaterMaterialAsset
+                    : Resources.Load<Material>("REGNARIS_BathymetricWater"))
                 : waterMaterialAsset;
             if (sourceMaterial != null)
             {
