@@ -281,7 +281,10 @@ namespace Regnaris.Terrain
             }
 
             if (useBathymetricWater)
+            {
+                Debug.Log("REGNARIS_BATHYMETRIC_WATER=ENABLED; per-tile RGHT elevation, no plane or Scene Depth.");
                 return;
+            }
 
             waterSurface = GameObject.CreatePrimitive(PrimitiveType.Plane);
             waterSurface.name = "REGNARIS World Water Surface";
