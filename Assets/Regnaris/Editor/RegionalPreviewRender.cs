@@ -21,6 +21,7 @@ namespace Regnaris.Editor
         private const int PreviewZoom = 6;
         private const int ImageWidth = 1600;
         private const int ImageHeight = 900;
+        private const int PreviewMeshResolution = 257;
         private const float PreviewVerticalExaggeration = 4f;
         private const bool PreviewUseBathymetricWater = true;
 
@@ -125,6 +126,8 @@ namespace Regnaris.Editor
                 "Source: NOAA ETOPO 2022 15 Arc-Second, EGM2008, CC0 1.0\n" +
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
                 "Renderer: Unity Burst RGHT meshes for every tile + runtime shared-edge normal smoothing; Blender FBX imported and checked separately + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Mesh grid: " + PreviewMeshResolution + "x" + PreviewMeshResolution +
+                    " sampled from full " + dataResolutionForReport + " RGHT samples\n" +
                 "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (single Mercator correction + local mountain-relief enhancement)\n" +
                 "Water: " + (PreviewUseBathymetricWater
                     ? "same-mesh RGHT bathymetry, no plane/Scene Depth"
@@ -578,7 +581,7 @@ namespace Regnaris.Editor
             {
                 File.WriteAllText(
                     Path.Combine(outputRoot, name + "_tile-build-metrics.csv"),
-                    "zoom,x,y,source_resolution,vertices,triangles,schedule_ms,complete_ms,mesh_runtime_bytes,managed_allocated_bytes,gc_heap_delta_bytes,source_height_bytes" + Environment.NewLine);
+                    "zoom,x,y,source_resolution,mesh_resolution,vertices,triangles,schedule_ms,complete_ms,mesh_runtime_bytes,managed_allocated_bytes,gc_heap_delta_bytes,source_height_bytes" + Environment.NewLine);
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     int y = center.Y + dy;
@@ -606,7 +609,7 @@ namespace Regnaris.Editor
                         long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
                         var scheduleWatch = System.Diagnostics.Stopwatch.StartNew();
                         HeightTileMeshBuildRequest buildRequest = TerrainTileMeshFactory.Schedule(
-                            data, key, previewFrame, PreviewVerticalExaggeration);
+                            data, key, previewFrame, PreviewVerticalExaggeration, 128, PreviewMeshResolution);
                         scheduleWatch.Stop();
                         var completeWatch = System.Diagnostics.Stopwatch.StartNew();
                         Mesh mesh;
@@ -620,7 +623,7 @@ namespace Regnaris.Editor
                             ? (long)(mesh.GetIndexCount(0) / 3u)
                             : 0L;
                         string tileMetricRow = key.Zoom + "," + key.X + "," + key.Y + "," +
-                            data.Width + "," + mesh.vertexCount + "," + triangleCount + "," +
+                            data.Width + "," + PreviewMeshResolution + "," + mesh.vertexCount + "," + triangleCount + "," +
                             scheduleWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
                             completeWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
                             meshBytes + "," + allocatedBytes + "," + (gcAfter - gcBefore) + "," +
