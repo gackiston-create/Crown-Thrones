@@ -64,7 +64,22 @@ jobs:
               assert (root / tile["path"]).is_file(), tile["path"]
           print("GLOBAL_ZOOM1_COVERAGE=4/4")
           PY
-      - name: Download CC0 terrain PBR materials\n        working-directory: project\n        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0\n      - name: Install Unity and reproducible graphics toolchain
+      - name: Download CC0 terrain PBR materials\n        working-directory: project\n        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0\n      - name: Download CC0 PBR terrain materials
+        working-directory: project
+        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0
+      - name: Require actual CC0 albedo maps for global rendering
+        working-directory: project
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("Assets/Regnaris/Art/CC0")
+          rock = list((root / "PolyHaven").glob("rock_albedo.*"))
+          ground = list((root / "ambientCG").glob("ground_albedo.*"))
+          if not rock or not ground:
+              raise SystemExit("Global render requires both CC0 rock and ground albedo maps.")
+          print("GLOBAL_CC0_PBR_MAPS=PASS")
+          PY
+      - name: Install Unity and reproducible graphics toolchain
         run: bash project/setup.sh --ci
       - name: Render five views directly from the Unity world meshes
         uses: game-ci/unity-builder@v6.0.1
@@ -87,6 +102,52 @@ jobs:
           unzip -q project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip -d verify
           test "$(find verify -maxdepth 1 -name '*.png' | wc -l)" -eq 5
           identify -format '%f %wx%h %[channels]\n' verify/*.png
+          python - <<'PY'
+          from pathlib import Path
+          import numpy as np
+          from PIL import Image
+
+          root = Path("verify")
+          names = [
+              "01_world_3d_northwest.png",
+              "02_world_3d_northeast.png",
+              "03_world_3d_southeast.png",
+              "04_world_3d_southwest.png",
+              "05_world_2d_full.png",
+          ]
+          images = []
+          for name in names:
+              path = root / name
+              if not path.is_file():
+                  raise SystemExit(f"missing global render: {name}")
+              rgb = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
+              if rgb.shape != (900, 1800, 3):
+                  raise SystemExit(f"wrong dimensions for {name}: {rgb.shape}")
+              background = rgb[0, 0]
+              foreground = np.max(np.abs(rgb - background), axis=2) > 10
+              luminance = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+              coverage = float(foreground.mean())
+              detail = float(luminance[foreground].std()) if foreground.any() else 0.0
+              mean_light = float(luminance[foreground].mean()) if foreground.any() else 0.0
+              unique = len(np.unique(rgb.reshape(-1, 3)[::20].astype(np.uint8), axis=0))
+              min_coverage = 0.25
+              if coverage < min_coverage or detail < 12.0 or mean_light < 35.0 or unique < 64:
+                  raise SystemExit(
+                      f"visually weak render {name}: coverage={coverage:.3f}, "
+                      f"detail={detail:.1f}, mean={mean_light:.1f}, colors={unique}"
+                  )
+              print(
+                  f"VISUAL_OK {name}: coverage={coverage:.3f}, "
+                  f"detail={detail:.1f}, mean={mean_light:.1f}, colors={unique}"
+              )
+              images.append(rgb)
+          for i in range(4):
+              for j in range(i + 1, 4):
+                  difference = float(np.abs(images[i] - images[j]).mean())
+                  if difference < 2.0:
+                      raise SystemExit(f"3D views {names[i]} and {names[j]} are duplicates")
+          print("GLOBAL_WORLD_VISUAL_GATE=PASS")
+          PY
       - name: Upload Unity world render ZIP and source diagnostics
         uses: actions/upload-artifact@v4
         with:
