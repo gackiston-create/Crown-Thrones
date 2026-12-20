@@ -55,6 +55,26 @@ namespace Regnaris.CameraSystem
             set => terrainReliefCeiling = Mathf.Max(0f, value);
         }
 
+        public float CameraYaw
+        {
+            get => cameraYaw;
+            set
+            {
+                cameraYaw = value;
+                ApplyProjection();
+            }
+        }
+
+        public float MaximumFarClip
+        {
+            get => maximumFarClip;
+            set
+            {
+                maximumFarClip = Mathf.Max(100f, value);
+                ApplyProjection();
+            }
+        }
+
         public float CameraPitch
         {
             get => cameraPitch;
