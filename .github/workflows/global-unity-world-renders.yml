@@ -1,0 +1,88 @@
+name: REGNARIS Global Unity World Map Renders
+on:
+  push:
+    branches: ["agent/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  global-unity-world:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[world-unity-render]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Download exact project source archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            | tar -xz --strip-components=1 -C project
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install geospatial dependencies
+        working-directory: project
+        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Download verified global NOAA ETOPO source
+        working-directory: project
+        run: python Tools/geodata/download_etopo_global.py --output BuildData/GlobalSource
+      - name: Build complete four-tile RGHT world at preview resolution
+        working-directory: project
+        run: |
+          python Tools/geodata/generate_tiles.py \
+            --input BuildData/GlobalSource/ETOPO_2022_v1_60s_N90W180_surface.tif \
+            --output BuildData/WorldData \
+            --dataset-id regnaris-etopo2022-global-unity-preview \
+            --dataset-type DTM --vertical-datum EGM2008 \
+            --source-attribution "NOAA NCEI ETOPO 2022 60 Arc-Second Global Relief Model" \
+            --source-license "CC0 1.0 Universal" \
+            --source-doi "10.25921/fd45-gt74" \
+            --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
+            --zoom-min 1 --zoom-max 1 --resolution 257 --threads 4 --max-tiles 4
+      - name: Verify all four global RGHT tiles and manifest
+        working-directory: project
+        run: |
+          python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json --verify-files
+          test "$(find BuildData/WorldData/1 -name '*.rght' | wc -l)" -eq 4
+      - name: Install Unity and reproducible graphics toolchain
+        run: bash project/setup.sh --ci
+      - name: Render five views directly from the Unity world meshes
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.83
+          projectPath: project
+          unityVersion: 6000.7.0f1
+          targetPlatform: StandaloneLinux64
+          buildMethod: Regnaris.Editor.GlobalWorldMapRender.Render
+          versioning: None
+      - name: Verify the Unity render ZIP and PNG dimensions
+        run: |
+          set -euo pipefail
+          test -s project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip
+          unzip -t project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip
+          mkdir -p verify
+          unzip -q project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip -d verify
+          test "$(find verify -maxdepth 1 -name '*.png' | wc -l)" -eq 5
+          identify -format '%f %wx%h %[channels]\n' verify/*.png
+      - name: Upload Unity world render ZIP and source diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Global-Unity-World-Renders
+          path: |
+            project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip
+            project/BuildData/GlobalWorldRenders
+            project/BuildData/WorldData/world-terrain.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
