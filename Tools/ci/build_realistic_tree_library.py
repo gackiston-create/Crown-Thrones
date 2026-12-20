@@ -75,7 +75,7 @@ LEAF = {
     "willow": [material("Willow foliage | soft sage",(.19,.31,.10)), material("Willow foliage | pale",(.34,.46,.17)), material("Willow foliage | shadow",(.085,.19,.055))],
     "palm": [material("Palm fronds | deep green",(.035,.17,.09)), material("Palm fronds | sunlit",(.12,.31,.13)), material("Palm fronds | shadow",(.015,.085,.05))],
 }
-GROUND = material("Display plinth | warm natural soil",(.20,.18,.13))
+GROUND = material("Studio ground | muted forest earth",(.105,.115,.095),.96)
 
 def mesh_object(name, verts, faces, mats, indices=None):
     me=bpy.data.meshes.new(name+"_Mesh")
@@ -429,6 +429,9 @@ def make_tree(species, origin, seed):
 def setup_scene():
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     scene=bpy.context.scene
+    # A continuous matte ground plane anchors root flares and catches soft contact shadows.
+    bpy.ops.mesh.primitive_plane_add(size=60, location=(0,0,-.10))
+    ground=bpy.context.object; ground.name="STUDIO_Ground"; ground.data.materials.append(GROUND)
     scene.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version >= (4,2,0) else "BLENDER_EEVEE"
     scene.render.resolution_x=1800; scene.render.resolution_y=1120; scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGB"
@@ -468,7 +471,7 @@ def main():
     # Export all actual mesh objects, preserving material assignments.
     for obj in bpy.context.selected_objects: obj.select_set(False)
     for obj in bpy.context.scene.objects:
-        if obj.type in {"MESH","EMPTY"}: obj.select_set(True)
+        if obj.type in {"MESH","EMPTY"} and obj.name.startswith("TREE_"): obj.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"REGNARIS_Realistic_Tree_Library.glb"),
                               export_format="GLB",use_selection=True,export_apply=True)
     # Re-import GLB in a clean scene and assert all ten roots and non-trivial geometry.
