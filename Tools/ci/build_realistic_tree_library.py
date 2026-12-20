@@ -216,23 +216,24 @@ def make_tree(species, origin, seed):
                              [.035,.022,.006],5)
         # Crown forms: different distributions and cluster scales per species.
         if shape=="conical":
+            # Dense irregular needle sprays attached to each tier of real branches.
             for j in range(9):
                 t=j/9
                 z=height*(.30+.61*t)
                 radius=(1-t)*1.95+.10
                 for k in range(5):
-                    a=2*math.pi*k/5+j*1.7
-                    c=(math.cos(a)*radius*.35,math.sin(a)*radius*.35,z)
-                    crown_mass(foliage_v,foliage_f,foliage_i,c,(radius*.62,radius*.62,.58),rng.randrange(3),rng,10,6)
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.60,radius*.60,.52),rng.randrange(3),"needle",110,rng)
+                    ang=2*math.pi*k/5+j*2.399+rng.uniform(-.12,.12)
+                    c=(math.cos(ang)*radius*.34,math.sin(ang)*radius*.34,z+rng.uniform(-.12,.12))
+                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.70,radius*.70,.60),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",95,rng)
         elif shape=="open_conical":
-            for j in range(7):
-                t=j/7; z=height*(.38+.48*t); radius=(1-t)*1.45+.2
+            for j in range(8):
+                t=j/8
+                z=height*(.36+.50*t)
+                radius=(1-t)*1.55+.18
                 for k in range(4):
-                    a=2*math.pi*k/4+j*2.1
-                    c=(math.cos(a)*radius*.4,math.sin(a)*radius*.4,z)
-                    crown_mass(foliage_v,foliage_f,foliage_i,c,(radius*.56,radius*.56,.40),rng.randrange(3),rng,10,6)
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.48,radius*.48,.30),rng.randrange(3),"needle",90,rng)
+                    ang=2*math.pi*k/4+j*2.399+rng.uniform(-.12,.12)
+                    c=(math.cos(ang)*radius*.38,math.sin(ang)*radius*.38,z+rng.uniform(-.10,.10))
+                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.62,radius*.62,.38),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",85,rng)
         else:
             if shape=="column": centers=[(0,0,height*.57),(.10,.05,height*.78),(-.08,-.04,height*.90)]; dims=[(.68,.66,1.35),(.72,.68,1.25),(.58,.55,1.0)]
             elif shape=="umbrella": centers=[(0,0,height*.82),(1.05,.20,height*.80),(-1.0,-.15,height*.80),(.05,1.0,height*.80),(-.05,-1.0,height*.80)]; dims=[(1.35,1.25,.48),(.95,.90,.42),(.95,.90,.42),(.92,.88,.40),(.92,.88,.40)]
