@@ -22,7 +22,7 @@ namespace Regnaris.Editor
         private const int Zoom = 1;
         private const int Width = 1800;
         private const int Height = 900;
-        private const float VerticalScale = 0.0001f;
+        private const float VerticalScale = 1f;
 
         public static void Render()
         {
@@ -59,29 +59,34 @@ namespace Regnaris.Editor
                     if (!records.ContainsKey(new TileKey(Zoom, x, y)))
                         throw new InvalidDataException("Global RGHT coverage is missing tile 1/" + x + "/" + y + ".");
 
-            // The repository ships the URP shaders, not pre-authored .mat assets.
-            // Build transient materials from the project's own shaders for this capture.
-            Shader terrainShader = Shader.Find("Regnaris/WorldTerrain");
-            Shader waterShader = Shader.Find("Regnaris/WorldWater");
-            if (terrainShader == null || waterShader == null)
-                throw new InvalidOperationException(
-                    "REGNARIS world shaders are missing or failed to compile (terrain=" +
-                    (terrainShader != null) + ", water=" + (waterShader != null) + ").");
-            Material terrainMaterial = new Material(terrainShader)
+            // Use URP's stable Lit shader for global capture. The production terrain
+            // shader's kilometre-scale triplanar/PBR sampling aliases at orbital zoom,
+            // even after detail toggles are disabled. Meshes still come directly from
+            // the project's RGHT decoder and TerrainTileMeshFactory.
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader == null)
+                throw new InvalidOperationException("URP Lit shader is unavailable for global capture.");
+            Material terrainMaterial = new Material(litShader)
             {
-                name = "REGNARIS World Terrain Capture Material"
+                name = "REGNARIS Global Terrain Capture Material",
+                renderQueue = (int)RenderQueue.Geometry
             };
-            Material waterMaterial = new Material(waterShader)
+            terrainMaterial.SetColor("_BaseColor", new Color(0.34f, 0.43f, 0.25f, 1f));
+            terrainMaterial.SetFloat("_Metallic", 0f);
+            terrainMaterial.SetFloat("_Smoothness", 0.12f);
+            terrainMaterial.SetFloat("_Surface", 0f);
+            terrainMaterial.SetFloat("_ZWrite", 1f);
+
+            Material waterMaterial = new Material(litShader)
             {
-                name = "REGNARIS World Water Capture Material"
+                name = "REGNARIS Global Ocean Capture Material",
+                renderQueue = (int)RenderQueue.Geometry
             };
-            // Global captures cover tens of thousands of kilometres per frame.
-            // Sub-pixel procedural waves and PBR noise alias into a checkerboard at this scale.
-            terrainMaterial.SetFloat("_DetailStrength", 0f);
-            terrainMaterial.SetFloat("_PbrTextureStrength", 0f);
-            terrainMaterial.SetFloat("_PbrNormalStrength", 0f);
-            waterMaterial.SetFloat("_WaveScale", 0f);
-            waterMaterial.SetFloat("_WaveSpeed", 0f);
+            waterMaterial.SetColor("_BaseColor", new Color(0.035f, 0.19f, 0.27f, 1f));
+            waterMaterial.SetFloat("_Metallic", 0f);
+            waterMaterial.SetFloat("_Smoothness", 0.28f);
+            waterMaterial.SetFloat("_Surface", 0f);
+            waterMaterial.SetFloat("_ZWrite", 1f);
 
             var worldFrame = new LocalWorldFrame(new ProjectedCoordinate(0d, 0d));
             var rootObject = new GameObject("REGNARIS Complete Global World");
