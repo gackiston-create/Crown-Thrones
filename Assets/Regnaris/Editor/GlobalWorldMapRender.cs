@@ -59,12 +59,22 @@ namespace Regnaris.Editor
                     if (!records.ContainsKey(new TileKey(Zoom, x, y)))
                         throw new InvalidDataException("Global RGHT coverage is missing tile 1/" + x + "/" + y + ".");
 
-            Material terrainMaterial = AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/Regnaris/Settings/REGNARIS_WorldTerrain.mat");
-            Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/Regnaris/Settings/REGNARIS_WorldWater.mat");
-            if (terrainMaterial == null || waterMaterial == null)
-                throw new InvalidOperationException("REGNARIS world terrain/water materials are missing.");
+            // The repository ships the URP shaders, not pre-authored .mat assets.
+            // Build transient materials from the project's own shaders for this capture.
+            Shader terrainShader = Shader.Find("Regnaris/WorldTerrain");
+            Shader waterShader = Shader.Find("Regnaris/WorldWater");
+            if (terrainShader == null || waterShader == null)
+                throw new InvalidOperationException(
+                    "REGNARIS world shaders are missing or failed to compile (terrain=" +
+                    (terrainShader != null) + ", water=" + (waterShader != null) + ").");
+            Material terrainMaterial = new Material(terrainShader)
+            {
+                name = "REGNARIS World Terrain Capture Material"
+            };
+            Material waterMaterial = new Material(waterShader)
+            {
+                name = "REGNARIS World Water Capture Material"
+            };
 
             var worldFrame = new LocalWorldFrame(new ProjectedCoordinate(0d, 0d));
             var rootObject = new GameObject("REGNARIS Complete Global World");
@@ -258,6 +268,8 @@ namespace Regnaris.Editor
                 if (rootObject != null) UnityEngine.Object.DestroyImmediate(rootObject);
                 if (cameraObject != null) UnityEngine.Object.DestroyImmediate(cameraObject);
                 if (lightObject != null) UnityEngine.Object.DestroyImmediate(lightObject);
+                if (terrainMaterial != null) UnityEngine.Object.DestroyImmediate(terrainMaterial);
+                if (waterMaterial != null) UnityEngine.Object.DestroyImmediate(waterMaterial);
             }
         }
 
