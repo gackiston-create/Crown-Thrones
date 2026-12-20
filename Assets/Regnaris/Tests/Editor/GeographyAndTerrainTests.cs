@@ -353,6 +353,54 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void NaturalVegetationRenderer_GeneratesClustersOnlyForForestPixels()
+        {
+            const int resolution = 17;
+            var vertices = new Vector3[resolution * resolution];
+            var normals = new Vector3[resolution * resolution];
+            for (int z = 0; z < resolution; z++)
+            for (int x = 0; x < resolution; x++)
+            {
+                int index = z * resolution + x;
+                vertices[index] = new Vector3(x * 1000f, 0f, z * 1000f);
+                normals[index] = Vector3.up;
+            }
+
+            var mesh = new Mesh();
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.RecalculateBounds();
+
+            var mask = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false, false);
+            var pixels = new Color32[resolution * resolution];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = new Color32(43, 91, 48, 255);
+            mask.SetPixels32(pixels);
+            mask.Apply(false, false);
+
+            var tile = new GameObject("Vegetation Runtime Contract Test");
+            try
+            {
+                NaturalVegetationTileRenderer renderer = tile.AddComponent<NaturalVegetationTileRenderer>();
+                renderer.Rebuild(mesh, mask);
+                Assert.AreEqual((resolution - 2) * (resolution - 2), renderer.ForestClusterCount);
+
+                for (int i = 0; i < pixels.Length; i++)
+                    pixels[i] = new Color32(83, 129, 111, 255);
+                mask.SetPixels32(pixels);
+                mask.Apply(false, false);
+                renderer.Rebuild(mesh, mask);
+                Assert.AreEqual(0, renderer.TotalClusterCount);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tile);
+                UnityEngine.Object.DestroyImmediate(mesh);
+                UnityEngine.Object.DestroyImmediate(mask);
+            }
+        }
+
+        [Test]
         public void TerrainReliefEnhancer_PreservesNoDataAndDoesNotEnhanceAcrossIt()
         {
             const int resolution = 9;

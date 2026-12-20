@@ -45,9 +45,6 @@ namespace Regnaris.Terrain
             Clear();
             if (terrainMesh == null || mask == null || mask.width < 3 || mask.height < 3)
                 return;
-            if (!EnsureResources())
-                return;
-
             Color32[] pixels;
             try
             {
@@ -72,8 +69,7 @@ namespace Regnaris.Terrain
                 return;
 
             float treeHeight = Mathf.Clamp(pixelSpacing * 0.42f, 400f, 1400f);
-            int seed = Mathf.RoundToInt(transform.position.x / 1000f) * 73856093 ^
-                       Mathf.RoundToInt(transform.position.z / 1000f) * 19349663;
+            int seed = ComputeMaskSeed(pixels);
             var forestCandidates = new List<Matrix4x4>();
             var mangroveCandidates = new List<Matrix4x4>();
 
@@ -96,12 +92,12 @@ namespace Regnaris.Terrain
                     if (localNormal.y < 0.52f)
                         continue;
 
-                    Vector3 worldPosition = transform.TransformPoint(localPosition + localNormal * 3f);
+                    Vector3 localBasePosition = localPosition + localNormal * 3f;
                     float yaw = Unit(hash >> 16) * 360f;
                     float variation = 0.86f + Unit(hash >> 24) * 0.28f;
                     float height = treeHeight * variation;
                     Matrix4x4 instance = Matrix4x4.TRS(
-                        worldPosition,
+                        localBasePosition,
                         Quaternion.Euler(0f, yaw, 0f),
                         new Vector3(height * 1.75f, height, height * 1.75f));
 
@@ -114,6 +110,9 @@ namespace Regnaris.Terrain
 
             LimitEvenly(forestCandidates, MaxInstancesPerBiome);
             LimitEvenly(mangroveCandidates, MaxInstancesPerBiome);
+            if (forestCandidates.Count == 0 && mangroveCandidates.Count == 0)
+                return;
+
             forestInstances.AddRange(forestCandidates);
             mangroveInstances.AddRange(mangroveCandidates);
         }
@@ -162,7 +161,7 @@ namespace Regnaris.Terrain
         private void OnWillRenderObject()
         {
             Camera camera = Camera.current;
-            if (camera == null || clusterMesh == null)
+            if (camera == null || TotalClusterCount == 0 || !EnsureResources())
                 return;
 
             DrawInstances(forestInstances, forestMaterial, 0, camera);
@@ -176,10 +175,12 @@ namespace Regnaris.Terrain
             if (material == null || instances.Count == 0)
                 return;
 
+            Matrix4x4 localToWorld = transform.localToWorldMatrix;
             for (int start = 0; start < instances.Count; start += MaxBatchSize)
             {
                 int count = Mathf.Min(MaxBatchSize, instances.Count - start);
-                instances.CopyTo(start, batchMatrices, 0, count);
+                for (int i = 0; i < count; i++)
+                    batchMatrices[i] = localToWorld * instances[start + i];
                 Graphics.DrawMeshInstanced(
                     clusterMesh, subMesh, material, batchMatrices, count, null,
                     ShadowCastingMode.Off, false, gameObject.layer, camera, LightProbeUsage.Off, null);
@@ -277,6 +278,22 @@ namespace Regnaris.Terrain
             Vector3 south = Vector3.Lerp(values[z0 * resolution + x0], values[z0 * resolution + x1], tx);
             Vector3 north = Vector3.Lerp(values[z1 * resolution + x0], values[z1 * resolution + x1], tx);
             return Vector3.Lerp(south, north, tz);
+        }
+
+        private static int ComputeMaskSeed(Color32[] pixels)
+        {
+            unchecked
+            {
+                uint hash = 2166136261u;
+                for (int i = 0; i < pixels.Length; i += 31)
+                {
+                    Color32 color = pixels[i];
+                    hash = (hash ^ color.r) * 16777619u;
+                    hash = (hash ^ color.g) * 16777619u;
+                    hash = (hash ^ color.b) * 16777619u;
+                }
+                return (int)hash;
+            }
         }
 
         private static uint Hash(int x, int y, int seed)

@@ -375,3 +375,12 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Added a Blender generator for oak, birch, spruce, pine, cherry, acacia, maple, poplar, willow and palm. Models use actual mesh geometry for trunks, branching, foliage masses, leaf blades/needles and palm fronds; each species has separate bark and foliage materials.
 - Added headless Blender build, PNG inspection render, native .blend save, GLB export and GLB round-trip assertions to the Blender geometry workflow.
 - This work is not counted as complete until the workflow produces the artifacts and the rendered contact sheet is visually inspected. If the render exposes weak silhouettes, bad proportions, flat foliage, material errors or export issues, revise the generator and rerun.
+
+
+### Graphics/vegetation verification follow-up (2026-12-20)
+- Run #50609614145 generated the regional NOAA terrain successfully. The graphics toolchain smoke test and all terrain-relief tests passed.
+- The job stopped before Blender/Unity rendering because the natural-runtime contract validator still required `LoadImage(bytes, true)`. That assertion contradicted the intentional readable-mask change needed for CPU tree placement. Updated the validator to require `false`.
+- Hardened vegetation placement for floating-origin movement: instance matrices are tile-local and transformed at draw time; deterministic jitter/yaw is seeded from mask contents rather than the tile's moving world position.
+- Empty/non-forest tiles no longer allocate vegetation meshes/materials. Resources are created lazily only when forest instances are visible.
+- Added an EditMode test proving forest pixels generate instances while wetland pixels do not.
+- Next: rerun the full regional preview, inspect seam reports and rendered terrain, then visually validate vegetation with real natural-landcover data.
