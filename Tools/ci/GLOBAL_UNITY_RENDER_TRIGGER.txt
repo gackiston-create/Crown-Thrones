@@ -1,0 +1,1 @@
+Trigger only. The global Unity render workflow builds its output from the actual REGNARIS RGHT meshes and project camera.
