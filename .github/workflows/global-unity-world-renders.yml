@@ -34,7 +34,7 @@ jobs:
       - name: Download verified global NOAA ETOPO source
         working-directory: project
         run: python Tools/geodata/download_etopo_global.py --output BuildData/GlobalSource
-      - name: Build complete four-tile RGHT world at preview resolution
+      - name: Build high-detail complete four-tile RGHT world
         working-directory: project
         run: |
           python Tools/geodata/generate_tiles.py \
@@ -46,7 +46,7 @@ jobs:
             --source-license "CC0 1.0 Universal" \
             --source-doi "10.25921/fd45-gt74" \
             --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
-            --zoom-min 1 --zoom-max 1 --resolution 257 --threads 4 --max-tiles 4
+            --zoom-min 1 --zoom-max 1 --resolution 1025 --resampling cubic --threads 4 --max-tiles 4
       - name: Verify all four global RGHT tiles and manifest
         working-directory: project
         run: |
@@ -64,7 +64,7 @@ jobs:
               assert (root / tile["path"]).is_file(), tile["path"]
           print("GLOBAL_ZOOM1_COVERAGE=4/4")
           PY
-      - name: Install Unity and reproducible graphics toolchain
+      - name: Download CC0 terrain PBR materials\n        working-directory: project\n        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0\n      - name: Install Unity and reproducible graphics toolchain
         run: bash project/setup.sh --ci
       - name: Render five views directly from the Unity world meshes
         uses: game-ci/unity-builder@v6.0.1
