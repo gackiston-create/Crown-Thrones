@@ -1,1 +1,1 @@
-Trigger revision 2: verify all four world tiles from manifest paths before Unity capture.
+Trigger revision 3: Unity global renderer compilation fix.
