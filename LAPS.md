@@ -456,3 +456,16 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The current regional preview water is still a separate finite Unity Plane, and `WorldWater.shader` samples opaque scene depth for bathymetry. This matches the known source of rectangular edge and software-renderer depth artifacts; no water redesign is accepted yet.
 - `RegnarisProjectSetup.ConfigureUrpForMobile()` previously did not explicitly set `PlayerSettings.colorSpace`; the baseline instrumentation now logs the original value and sets Linear before the capture. The actual original value must be taken from the Unity log.
 - The project repository does not track `ProjectSettings/ProjectSettings.asset`; only `ProjectVersion.txt` is present. Therefore Color Space, URP effects and quality settings must be recorded from the running Unity Editor rather than inferred from a missing serialized settings file.
+
+
+### Provisional mobile budgets (must be validated on hardware)
+| Tier | Visible terrain triangles | Resident terrain mesh memory | Resident terrain texture memory | Frame-rate target |
+|---|---:|---:|---:|---|
+| Low | ≤300,000 | ≤48 MB | ≤64 MB | 30 FPS minimum, 60 preferred |
+| Balanced | ≤750,000 | ≤96 MB | ≤128 MB | 60 FPS |
+| High | ≤1,500,000 | ≤160 MB | ≤192 MB | 60 FPS, 120 optional |
+
+- Tile generation must be incremental. No single main-thread tile upload/build step may exceed 4 ms at p95 on the target device; background preparation may take longer, but must not stall rendering. GC allocation target is ≤256 KB per tile upload and ≤256 KB per frame during steady streaming.
+- These are engineering budgets, not measured performance claims. The weakest target phone is not yet identified, so a real device test is required before calling the budget validated. If a candidate exceeds a tier, reduce LOD, tile count, texture resolution or concurrency rather than silently raising the budget.
+- At a 129×129 grid, a full tile contains 32,768 triangles; 24 tiles would be 786,432 triangles, within the High budget. A 65×65 grid contains 8,192 triangles; 24 tiles would be 196,608. These are geometry arithmetic only; A/B image tests decide the actual LOD.
+- The global ETOPO source downloader enforces a WGS84/EGM2008 global raster and a minimum size of 20,000×10,000 samples. For 60-arc-second data, an equatorial z=4 tile spans 22.5° (~1,350 source intervals), while z=5 spans 11.25° (~675 intervals). Thus a 1025-sample output is approximately source-supported through z=4 and upsampled at z=5; Mercator ground spacing varies with latitude. Exact dimensions and per-tile resampling ratios must be confirmed from the actual downloaded raster metadata before finalizing the zoom cutoff.
