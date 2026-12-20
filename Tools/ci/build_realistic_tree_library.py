@@ -31,11 +31,18 @@ def material(name, color, roughness=0.82, subsurface=0.0):
     bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.32 if "Bark" in name else .08
     bump.inputs["Distance"].default_value=.09 if "Bark" in name else .018
     links.new(noise.outputs["Fac"],bump.inputs["Height"]); links.new(bump.outputs["Normal"],p.inputs["Normal"])
+    ramp=nodes.new("ShaderNodeValToRGB")
     if "Bark" in name:
-        ramp=nodes.new("ShaderNodeValToRGB")
         ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(*tuple(c*.48 for c in color),1)
         ramp.color_ramp.elements[1].position=.78; ramp.color_ramp.elements[1].color=(*tuple(min(1,v*1.48) for v in color),1)
         links.new(noise.outputs["Fac"],ramp.inputs["Fac"]); links.new(ramp.outputs["Color"],p.inputs["Base Color"])
+    elif any(k in name.lower() for k in ("foliage","needles","fronds")):
+        ramp.color_ramp.elements[0].position=.24
+        ramp.color_ramp.elements[0].color=(*tuple(v*.58 for v in color),1)
+        ramp.color_ramp.elements[1].position=.76
+        ramp.color_ramp.elements[1].color=(*tuple(min(1,v*1.32+.015) for v in color),1)
+        links.new(noise.outputs["Fac"],ramp.inputs["Fac"])
+        links.new(ramp.outputs["Color"],p.inputs["Base Color"])
     return m
 
 BARK = {
@@ -233,9 +240,9 @@ def make_tree(species, origin, seed):
         for q in range(count):
             d=(axis+Vector((rng.uniform(-.85,.85),rng.uniform(-.85,.85),rng.uniform(-.25,.9)))).normalized()
             base=p+Vector((rng.uniform(-.055,.055),rng.uniform(-.055,.055),rng.uniform(-.045,.045)))
-            length={"oak":.19,"birch":.17,"cherry":.16,"acacia":.16,"maple":.18,
-                    "poplar":.21,"willow":.19}.get(species,.16)*rng.uniform(.72,1.22)
-            width=length*({"birch":.28,"willow":.25,"poplar":.29,"acacia":.25}.get(species,.43))
+            length={"oak":.31,"birch":.23,"cherry":.22,"acacia":.23,"maple":.30,
+                    "poplar":.26,"willow":.25}.get(species,.22)*rng.uniform(.72,1.28)
+            width=length*({"birch":.34,"willow":.25,"poplar":.32,"acacia":.28}.get(species,.48))
             if species=="cherry" and rng.random()<.78:
                 # Small five-petal blossom clusters, not pink spherical blobs.
                 for petal in range(5):
@@ -355,19 +362,40 @@ def make_tree(species, origin, seed):
                         leaf_at(tip,Vector((0,0,-1)),12)
         # Fill the crown with leaf-bearing twig ends, never with opaque ellipsoid blobs.
         # Extra fine shoots are scattered through the crown volume to prevent a skeletal look.
-        for _ in range(3000 if species in ("oak","maple","cherry","birch","acacia","willow") else 2400):
+        # Crown envelopes are species-specific: broad oak/maple domes, airy birch,
+        # upright poplar, umbrella acacia, and cascading willow.
+        for _ in range(4200 if species in ("oak","maple","cherry","birch","acacia","willow") else 3200):
             t=rng.random()
-            z=height*(.79+.08*rng.random()) if species=="acacia" else height*(.45+.43*t)
-            if species=="poplar": rx,ry=.72,.67
-            elif species=="acacia": rx,ry=2.65,2.35
-            elif species=="willow": rx,ry=1.85,1.65
-            elif species=="birch": rx,ry=1.45,1.32
-            else: rx,ry=2.15,1.95
-            radial=math.sqrt(rng.random())
+            if species=="acacia":
+                z=height*(.76+.15*rng.random()); rx,ry=2.95,2.55
+                radial=math.sqrt(rng.random())
+            elif species=="poplar":
+                z=height*(.38+.58*t); rx,ry=.92,.82
+                radial=math.sqrt(rng.random())*(.78+.22*math.sin(math.pi*t))
+            elif species=="birch":
+                z=height*(.48+.48*t); rx,ry=1.42,1.28
+                radial=math.sqrt(rng.random())*(.55+.45*math.sin(math.pi*t))
+            elif species=="willow":
+                z=height*(.48+.42*t); rx,ry=2.35,2.05
+                radial=math.sqrt(rng.random())*(.82+.18*math.sin(math.pi*t))
+                z-=.45*radial
+            elif species=="oak":
+                z=height*(.48+.38*t); rx,ry=3.0,2.7
+                radial=math.sqrt(rng.random())*(.72+.28*math.sin(math.pi*t))
+            elif species=="maple":
+                z=height*(.46+.43*t); rx,ry=2.75,2.5
+                radial=math.sqrt(rng.random())*(.72+.28*math.sin(math.pi*t))
+            elif species=="cherry":
+                z=height*(.48+.43*t); rx,ry=2.35,2.15
+                radial=math.sqrt(rng.random())*(.78+.22*math.sin(math.pi*t))
+            else:
+                z=height*(.45+.43*t); rx,ry=2.15,1.95
+                radial=math.sqrt(rng.random())
             ang=rng.uniform(0,2*math.pi)
             p=trunk_center(z)+Vector((math.cos(ang)*rx*radial,math.sin(ang)*ry*radial,0))
-            axis=Vector((math.cos(ang),math.sin(ang),rng.uniform(-.35,.8)))
-            leaf_at(p,axis,rng.randint(5,9) if species not in ("cherry","acacia") else rng.randint(7,11))
+            axis=Vector((math.cos(ang)*rng.uniform(.35,1),math.sin(ang)*rng.uniform(.35,1),rng.uniform(-.45,1.0)))
+            if species=="willow": axis.z-=rng.uniform(.35,1.0)
+            leaf_at(p,axis,rng.randint(7,12) if species not in ("cherry","acacia") else rng.randint(8,14))
     bark=mesh_object("TREE_"+species.upper()+"_TrunkBranches",trunk_v,trunk_f,[BARK[species]],trunk_i)
     foliage=mesh_object("TREE_"+species.upper()+"_Canopy",foliage_v,foliage_f,LEAF[species],foliage_i)
     root=bpy.data.objects.new("TREE_"+species.upper()+"_ROOT",None)
