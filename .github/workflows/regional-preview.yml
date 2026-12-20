@@ -232,9 +232,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s project/BuildData/Previews/Alps_Central_Europe_perspective.png
-          test -s project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png
-          test -s project/BuildData/Previews/Caucasus_perspective.png
+          for region in Alps_Central_Europe Greece_Aegean_Anatolia Caucasus; do
+            test -s "project/BuildData/Previews/${region}_perspective.png"
+            test -s "project/BuildData/Previews/${region}_tile-build-metrics.csv"
+            test -s "project/BuildData/Previews/${region}_scene-geometry-metrics.txt"
+            for anchor in FAR MID NEAR; do
+              test -s "project/BuildData/Previews/${region}_${anchor}_45deg.png"
+            done
+          done
           file project/BuildData/Previews/*.png
           identify -format '%f %wx%h %[channels]\\n' project/BuildData/Previews/*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*-oidn.png
           ls -lh project/BuildData/Previews
@@ -298,6 +303,15 @@ jobs:
             project/BuildData/Previews/Alps_Central_Europe_perspective.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png \
             project/BuildData/Previews/Caucasus_perspective.png \
+            project/BuildData/Previews/Alps_Central_Europe_FAR_45deg.png \
+            project/BuildData/Previews/Alps_Central_Europe_MID_45deg.png \
+            project/BuildData/Previews/Alps_Central_Europe_NEAR_45deg.png \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_FAR_45deg.png \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_MID_45deg.png \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_NEAR_45deg.png \
+            project/BuildData/Previews/Caucasus_FAR_45deg.png \
+            project/BuildData/Previews/Caucasus_MID_45deg.png \
+            project/BuildData/Previews/Caucasus_NEAR_45deg.png \
             --json project/BuildData/Previews/render-quality.json
       - name: Upload Unity perspective renders
         uses: actions/upload-artifact@v4
