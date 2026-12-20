@@ -122,6 +122,8 @@ def validate_build_shader_references(root: Path = ROOT) -> list[str]:
             'SetMaterialReference(bootstrap, "terrainMaterialAsset"',
             'SetMaterialReference(streaming, "waterMaterialAsset"',
             'SetMaterialReference(streaming, "bathymetricWaterMaterialAsset"',
+            'SetBooleanValue(streaming, "useBathymetricWater", true)',
+            'property.boolValue = value',
         ),
         "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
             "[SerializeField] private Material terrainMaterialAsset;",
