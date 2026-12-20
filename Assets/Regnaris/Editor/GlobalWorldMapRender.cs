@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using Regnaris.CameraSystem;
 using Regnaris.Geography;
 using Regnaris.Streaming;
@@ -52,6 +53,29 @@ namespace Regnaris.Editor
                 if (record.z == Zoom)
                     records[new TileKey(record.z, record.x, record.y)] = record;
             }
+
+            // The elevation mesh alone cannot provide biomes. Load the project's
+            // independently validated natural-land-cover layer and bind each RGBA
+            // mask to its matching XYZ terrain tile.
+            string naturalRoot = Path.Combine(root, "BuildData", "NaturalLandCover");
+            string naturalManifestPath = Path.Combine(naturalRoot, "natural-landcover.json");
+            if (!File.Exists(naturalManifestPath))
+                throw new FileNotFoundException("Natural land-cover manifest is missing.", naturalManifestPath);
+            NaturalLandCoverManifest naturalManifest = JsonUtility.FromJson<NaturalLandCoverManifest>(
+                File.ReadAllText(naturalManifestPath));
+            if (naturalManifest == null || naturalManifest.tiles == null ||
+                naturalManifest.availableZooms == null ||
+                Array.IndexOf(naturalManifest.availableZooms, Zoom) < 0)
+                throw new InvalidDataException("Natural land-cover manifest has no zoom-1 coverage.");
+            var naturalRecords = new Dictionary<TileKey, NaturalLandCoverManifestTile>();
+            foreach (NaturalLandCoverManifestTile record in naturalManifest.tiles)
+            {
+                if (record.z == Zoom)
+                    naturalRecords[new TileKey(record.z, record.x, record.y)] = record;
+            }
+            if (naturalRecords.Count != 4)
+                throw new InvalidDataException(
+                    "A complete natural zoom-1 overlay requires four tiles; found " + naturalRecords.Count + ".");
             if (records.Count != 4)
                 throw new InvalidDataException(
                     "A complete zoom-1 world requires exactly four RGHT tiles; found " + records.Count + ".");
@@ -91,7 +115,7 @@ namespace Regnaris.Editor
             terrainMaterial.SetFloat("_PbrTextureScale", 0.0005f);
             terrainMaterial.SetFloat("_PbrTextureStrength", 0.20f);
             terrainMaterial.SetFloat("_PbrNormalStrength", 0f);
-            terrainMaterial.SetFloat("_NaturalMaskEnabled", 0f);
+            terrainMaterial.SetFloat("_NaturalMaskStrength", 0.94f);
 
             Material waterMaterial = new Material(litShader)
             {
@@ -109,6 +133,7 @@ namespace Regnaris.Editor
             // Compress planet-scale coordinates while exaggerating only elevation.
             rootObject.transform.localScale = Vector3.one * WorldUnitScale;
             var ownedMeshes = new List<Mesh>();
+            var ownedNaturalMasks = new List<Texture2D>();
             var tileObjects = new List<GameObject>();
             var tileMeshes = new Dictionary<TileKey, Mesh>();
             var cameraObject = new GameObject("REGNARIS Global World Capture Camera");
@@ -159,7 +184,18 @@ namespace Regnaris.Editor
                         tileObject.transform.localPosition =
                             TerrainTileMeshFactory.GetLocalSouthWest(key, worldFrame);
                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-                        tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
+                        MeshRenderer tileRenderer = tileObject.AddComponent<MeshRenderer>();
+                        tileRenderer.sharedMaterial = terrainMaterial;
+
+                        NaturalLandCoverManifestTile naturalRecord = naturalRecords[key];
+                        Texture2D naturalMask = LoadNaturalMask(naturalRoot, naturalRecord);
+                        ownedNaturalMasks.Add(naturalMask);
+                        var properties = new MaterialPropertyBlock();
+                        tileRenderer.GetPropertyBlock(properties);
+                        properties.SetTexture("_NaturalMask", naturalMask);
+                        properties.SetFloat("_NaturalMaskEnabled", 1f);
+                        tileRenderer.SetPropertyBlock(properties);
+
                         tileObjects.Add(tileObject);
                         tileMeshes.Add(key, mesh);
                     }
@@ -254,12 +290,15 @@ namespace Regnaris.Editor
                 File.WriteAllText(Path.Combine(outputRoot, "render-report.json"),
                     JsonUtility.ToJson(new GlobalRenderReport
                     {
-                        renderer = "Unity URP + REGNARIS TerrainTileMeshFactory + HybridProjectionCamera + CC0 PBR",
-                        source = "NOAA ETOPO 2022 60 arc-second global DTM converted to RGHT",
+                        renderer = "Unity URP + REGNARIS TerrainTileMeshFactory + HybridProjectionCamera + CC0 PBR + natural land-cover masks",
+                        source = "NOAA ETOPO 2022 60 arc-second global DTM converted to RGHT; REGNARIS natural land-cover RGBA tiles",
                         worldTiles = 4,
                         zoom = Zoom,
                         tileResolution = manifest.tileResolution,
+                        naturalMaskTiles = naturalRecords.Count,
                         verticalScale = VerticalScale,
+                        naturalLandCover = true,
+                        cc0Pbr = true,
                         politicalBorders = false,
                         countryLabels = false,
                         images = new[] {
@@ -272,6 +311,7 @@ namespace Regnaris.Editor
                     "REGNARIS global world map renders\n" +
                     "All five images are direct Unity URP captures of the same four connected RGHT terrain meshes.\n" +
                     "The meshes are built by the project's TerrainTileMeshFactory and viewed through HybridProjectionCamera.\n" +
+                    "Each tile uses the project's verified natural land-cover RGBA mask and CC0 PBR surface maps.\n" +
                     "No political borders, country labels, or political overlays are present.\n" +
                     "The world uses the project's Web Mercator tile scheme (latitude clipped to +/-85.0511 degrees).\n");
 
@@ -298,6 +338,8 @@ namespace Regnaris.Editor
                 }
                 foreach (Mesh mesh in ownedMeshes)
                     if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
+                foreach (Texture2D mask in ownedNaturalMasks)
+                    if (mask != null) UnityEngine.Object.DestroyImmediate(mask);
                 foreach (GameObject tile in tileObjects)
                     if (tile != null) UnityEngine.Object.DestroyImmediate(tile);
                 if (rootObject != null) UnityEngine.Object.DestroyImmediate(rootObject);
@@ -308,6 +350,42 @@ namespace Regnaris.Editor
             }
         }
 
+        private static Texture2D LoadNaturalMask(
+            string naturalRoot,
+            NaturalLandCoverManifestTile record)
+        {
+            if (record == null || record.width < 2 || record.height < 2 ||
+                string.IsNullOrWhiteSpace(record.path) || string.IsNullOrWhiteSpace(record.checksum))
+                throw new InvalidDataException("Natural land-cover tile record is incomplete.");
+
+            string root = Path.GetFullPath(naturalRoot).TrimEnd(Path.DirectorySeparatorChar) +
+                          Path.DirectorySeparatorChar;
+            string path = Path.GetFullPath(Path.Combine(naturalRoot, record.path));
+            if (!path.StartsWith(root, StringComparison.Ordinal))
+                throw new InvalidDataException("Natural land-cover tile path escapes its data directory.");
+
+            byte[] bytes = File.ReadAllBytes(path);
+            using (SHA256 sha = SHA256.Create())
+            {
+                string actual = BitConverter.ToString(sha.ComputeHash(bytes))
+                    .Replace("-", "").ToLowerInvariant();
+                if (!string.Equals(actual, record.checksum, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Natural land-cover tile SHA-256 mismatch: " + record.path);
+            }
+
+            var texture = new Texture2D(record.width, record.height, TextureFormat.RGBA32, false, true);
+            if (!texture.LoadImage(bytes, false))
+            {
+                UnityEngine.Object.DestroyImmediate(texture);
+                throw new InvalidDataException("Natural land-cover PNG could not be decoded: " + record.path);
+            }
+            texture.name = "REGNARIS Natural Mask " + record.z + "/" + record.x + "/" + record.y;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            texture.anisoLevel = 1;
+            return texture;
+        }
+
         [Serializable]
         private sealed class GlobalRenderReport
         {
@@ -316,7 +394,10 @@ namespace Regnaris.Editor
             public int worldTiles;
             public int zoom;
             public int tileResolution;
+            public int naturalMaskTiles;
             public float verticalScale;
+            public bool naturalLandCover;
+            public bool cc0Pbr;
             public bool politicalBorders;
             public bool countryLabels;
             public string[] images;
