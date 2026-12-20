@@ -62,7 +62,7 @@ def mesh_object(name, verts, faces, mats, indices=None):
     bpy.context.collection.objects.link(ob)
     if indices:
         for poly,idx in zip(me.polygons,indices): poly.material_index=idx
-    for p in me.polygons: p.use_smooth=("Trunk" in name or "Branches" in name)
+    for p in me.polygons: p.use_smooth=("Trunk" in name or "Branches" in name or "Canopy" in name)
     return ob
 
 def add_tube(verts,faces,indices,points,radii,sides=7,mat_index=0):
@@ -113,7 +113,19 @@ def leaf_cluster(verts,faces,indices,center,scale,mat_idx,kind="broad",count=20,
         faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
         indices.extend([mat_idx]*4)
 
-def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=12,rings=7):
+def add_blade(verts,faces,indices,base,tip,width,mat_idx):
+    b=Vector(base); t=Vector(tip); d=(t-b).normalized()
+    side=d.cross(Vector((0,0,1)))
+    if side.length<.05: side=d.cross(Vector((0,1,0)))
+    side.normalize(); side*=width
+    mid=b.lerp(t,.52)
+    ridge=mid+Vector((0,0,width*.24))
+    n=len(verts)
+    verts.extend([tuple(b),tuple(mid+side),tuple(t),tuple(mid-side),tuple(ridge)])
+    faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
+    indices.extend([mat_idx]*4)
+
+def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=16,rings=9):
     # Low-poly but rounded foliage masses give the canopy depth behind the leaf detail.
     c=Vector(center); sx,sy,sz=scale
     start=len(verts)
@@ -122,7 +134,7 @@ def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=12,rings=7)
         phi=math.pi*r/rings
         for s in range(segments):
             theta=2*math.pi*s/segments
-            jitter=rng.uniform(.78,1.22)
+            jitter=rng.uniform(.86,1.14)
             verts.append((c.x+sx*math.sin(phi)*math.cos(theta)*jitter,
                           c.y+sy*math.sin(phi)*math.sin(theta)*jitter,
                           c.z+sz*math.cos(phi)*jitter))
@@ -182,8 +194,9 @@ def make_tree(species, origin, seed):
                 for side in (-1,1):
                     lateral=Vector((-direction.y,direction.x,0))*side
                     end=center+lateral*(.18+1.05*math.sin(math.pi*t))+Vector((0,0,-.18))
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,tuple((center+end)*.5),
-                                 (.30,.30,.30),rng.randrange(3),kind="broad",count=5,rng=rng)
+                    # Palm leaflets follow the frond rachis.
+                    add_blade(foliage_v,foliage_f,foliage_i,center,end,
+                              rng.uniform(.10,.18),rng.choices([0,1,2],[.55,.30,.15])[0])
     else:
         levels=7 if shape in ("conical","open_conical") else 5
         for level in range(levels):
