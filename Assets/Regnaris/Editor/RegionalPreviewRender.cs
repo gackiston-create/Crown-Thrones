@@ -23,11 +23,12 @@ namespace Regnaris.Editor
         private const int ImageHeight = 900;
         private const float PreviewVerticalExaggeration = 4f;
 
+        // A single coastal region is the fixed A/B visual anchor. The other
+        // regions remain in the Blender preflight but are not re-rendered for
+        // every expensive Unity comparison.
         private static readonly (string Name, double Latitude, double Longitude)[] Regions =
         {
-            ("Alps_Central_Europe", 46.5d, 9.0d),
-            ("Greece_Aegean_Anatolia", 38.2d, 23.0d),
-            ("Caucasus", 42.2d, 44.0d)
+            ("Greece_Aegean_Anatolia", 38.2d, 23.0d)
         };
 
         public static void Render()
@@ -99,7 +100,7 @@ namespace Regnaris.Editor
             {
                 RenderRegion(region.Name, region.Latitude, region.Longitude,
                     dataRoot, outputRoot, records, terrainMaterial, waterMaterial,
-                    region.Name == "Alps_Central_Europe");
+                    region.Name == "Greece_Aegean_Anatolia");
                 completed++;
                 Debug.Log("REGNARIS regional preview rendered: " + region.Name);
             }
@@ -596,14 +597,16 @@ namespace Regnaris.Editor
                         long triangleCount = mesh.subMeshCount > 0
                             ? (long)(mesh.GetIndexCount(0) / 3u)
                             : 0L;
-                        File.AppendAllText(
-                            Path.Combine(outputRoot, name + "_tile-build-metrics.csv"),
-                            key.Zoom + "," + key.X + "," + key.Y + "," +
+                        string tileMetricRow = key.Zoom + "," + key.X + "," + key.Y + "," +
                             data.Width + "," + mesh.vertexCount + "," + triangleCount + "," +
                             scheduleWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
                             completeWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
                             meshBytes + "," + allocatedBytes + "," + (gcAfter - gcBefore) + "," +
-                            (long)data.Samples.Length * sizeof(float) + Environment.NewLine);
+                            (long)data.Samples.Length * sizeof(float);
+                        File.AppendAllText(
+                            Path.Combine(outputRoot, name + "_tile-build-metrics.csv"),
+                            tileMetricRow + Environment.NewLine);
+                        Debug.Log("REGNARIS_TILE_METRIC " + name + "," + tileMetricRow);
 
                         if (key.X == center.X && key.Y == center.Y)
                         {
@@ -683,8 +686,7 @@ namespace Regnaris.Editor
                         sceneTriangles += measuredMesh.GetIndexCount(0) / 3u;
                     sceneMeshBytes += Profiler.GetRuntimeMemorySizeLong(measuredMesh);
                 }
-                File.WriteAllText(
-                    Path.Combine(outputRoot, name + "_scene-geometry-metrics.txt"),
+                string sceneMetricReport =
                     "tiles=" + tileMeshes.Count + Environment.NewLine +
                     "vertices=" + sceneVertices + Environment.NewLine +
                     "triangles=" + sceneTriangles + Environment.NewLine +
@@ -693,7 +695,12 @@ namespace Regnaris.Editor
                     "fog=" + RenderSettings.fog + Environment.NewLine +
                     "ambient_mode=" + RenderSettings.ambientMode + Environment.NewLine +
                     "anti_aliasing=" + QualitySettings.antiAliasing + Environment.NewLine +
-                    "shadow_distance=" + QualitySettings.shadowDistance + Environment.NewLine);
+                    "shadow_distance=" + QualitySettings.shadowDistance + Environment.NewLine;
+                File.WriteAllText(
+                    Path.Combine(outputRoot, name + "_scene-geometry-metrics.txt"),
+                    sceneMetricReport);
+                Debug.Log("REGNARIS_SCENE_METRICS " + name + ": " +
+                    sceneMetricReport.Replace(Environment.NewLine, "; "));
 
                 var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
                 {
