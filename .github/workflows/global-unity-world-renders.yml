@@ -191,7 +191,7 @@ jobs:
               assert (root / tile["path"]).is_file(), tile["path"]
           print("GLOBAL_ZOOM1_COVERAGE=4/4")
           PY
-      - name: Download CC0 terrain PBR materials\n        working-directory: project\n        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0\n      - name: Download CC0 PBR terrain materials
+      - name: Download CC0 PBR terrain materials
         working-directory: project
         run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0
       - name: Require actual CC0 albedo maps for global rendering
@@ -283,6 +283,8 @@ jobs:
             project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip
             project/BuildData/GlobalWorldRenders
             project/BuildData/WorldData/world-terrain.json
+            project/BuildData/NaturalLandCover/natural-landcover.json
+            project/Assets/Regnaris/Art/CC0/cc0-materials.json
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
