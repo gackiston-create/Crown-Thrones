@@ -574,3 +574,13 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Candidate for the next A/B run: retain the full RGHT 1025² source data, Mercator correction and relief enhancement, but deterministically resample only the final mesh vertex grid to 257². Endpoints are preserved and all adjacent preview tiles use the same output resolution, so shared edge sample positions remain aligned. Expected geometry: 131,072 triangles/tile; 1,179,648 triangles for the 9-tile preview. This is a calculation, not yet measured. It retains all source samples for data fidelity and allows a later GPU normal/detail-texture path; it does not claim that 257 vertices preserve all 600 m terrain geometry.
 - This candidate is an A/B preview only until its images, seam report, mesh bytes and build times are inspected. Runtime defaults remain unchanged until the A/B is accepted.
 - The new bathymetric water path and persistent Linear initializer are also newer than run 50669747037 and remain unverified. The next Unity run must compile/render the exact current branch head before either is considered accepted.
+
+
+### Reference images visually inspected (received in this session)
+- Three original Victoria 3 screenshots are present under `reference/` and were each opened, not just inferred from the ZIP/contact sheet.
+- Water: luminous cyan/turquoise in shallow bays, gradually shifting to saturated blue offshore; narrow white/silver wave highlights and a pale foamy shoreline. The surface has fine irregular ripples, not a regular checker/diagonal grid.
+- Coast: natural irregular coves and small islands; pale sand or shallow seabed at the waterline, darker exposed rock/cliffs on steeper headlands, no straight rectangular water boundary.
+- Terrain: rolling and rounded macro-relief with fine rocky/soil texture; layered grass, scrub and sparse vegetation variation; dry tan/ochre land blends into olive green where vegetation is denser. Rocky slopes are local and follow steepness rather than covering all high ground.
+- Lighting/depth: directional sunlight with soft but readable slope shading, ambient fill, subtle distant atmospheric haze. The reference does not use extremely sharp alpine spikes everywhere.
+- Camera: elevated oblique perspective, approximately 40–50° pitch, close enough to read coast coves and terrain texture; camera anchors remain FAR/MID/NEAR at the same fixed Greece region for repeatable comparisons.
+- UI, labels, roads, ports, buildings, farms and other human-made content are excluded from the target. No game assets or textures are copied; only the visual characteristics above guide original CC0/procedural materials.
