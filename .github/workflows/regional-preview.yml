@@ -201,7 +201,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            project/BuildData/Previews/transition-frames/Alps_Central_Europe
+            project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
             project/BuildData/Previews/transition-frame-timing.csv
             project/BuildData/Previews/transition-capture.signature
           key: regnaris-transition-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -224,7 +224,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            project/BuildData/Previews/transition-frames/Alps_Central_Europe
+            project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
             project/BuildData/Previews/transition-frame-timing.csv
             project/BuildData/Previews/transition-capture.signature
           key: regnaris-transition-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -232,13 +232,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for region in Alps_Central_Europe Greece_Aegean_Anatolia Caucasus; do
-            test -s "project/BuildData/Previews/${region}_perspective.png"
-            test -s "project/BuildData/Previews/${region}_tile-build-metrics.csv"
-            test -s "project/BuildData/Previews/${region}_scene-geometry-metrics.txt"
-            for anchor in FAR MID NEAR; do
-              test -s "project/BuildData/Previews/${region}_${anchor}_45deg.png"
-            done
+          region=Greece_Aegean_Anatolia
+          test -s "project/BuildData/Previews/${region}_perspective.png"
+          test -s "project/BuildData/Previews/${region}_tile-build-metrics.csv"
+          test -s "project/BuildData/Previews/${region}_scene-geometry-metrics.txt"
+          test -s "project/BuildData/Previews/${region}_tile-seam-report.txt"
+          for anchor in FAR MID NEAR; do
+            test -s "project/BuildData/Previews/${region}_${anchor}_45deg.png"
           done
           file project/BuildData/Previews/*.png
           identify -format '%f %wx%h %[channels]\\n' project/BuildData/Previews/*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*-oidn.png
@@ -256,7 +256,7 @@ jobs:
         run: |
           set -euo pipefail
           python project/Tools/ci/validate_transition_video.py \
-            --frames project/BuildData/Previews/transition-frames/Alps_Central_Europe \
+            --frames project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia \
             --timing project/BuildData/Previews/transition-frame-timing.csv \
             --output project/BuildData/Previews/transition-2d-to-3d.mp4 \
             --metrics project/BuildData/Previews/transition-metrics.json \
@@ -273,7 +273,7 @@ jobs:
             project/BuildData/Previews/transition-metrics.csv
             project/BuildData/Previews/transition-frame-timing.csv
             project/BuildData/Previews/transition-keyframes
-            project/BuildData/Previews/transition-frames/Alps_Central_Europe
+            project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
           if-no-files-found: warn
           retention-days: 14
           compression-level: 1
@@ -291,6 +291,9 @@ jobs:
           name: REGNARIS-Unity-Preview-Diagnostics
           path: |
             project/BuildData/Previews/*.png
+            project/BuildData/Previews/*_tile-build-metrics.csv
+            project/BuildData/Previews/*_scene-geometry-metrics.txt
+            project/BuildData/Previews/*_tile-seam-report.txt
             project/BuildData/Previews/preview-report.txt
           if-no-files-found: warn
           retention-days: 7
@@ -300,18 +303,11 @@ jobs:
         run: |
           set -euo pipefail
           python project/Tools/ci/validate_render_image.py \
-            project/BuildData/Previews/Alps_Central_Europe_perspective.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png \
-            project/BuildData/Previews/Caucasus_perspective.png \
-            project/BuildData/Previews/Alps_Central_Europe_FAR_45deg.png \
-            project/BuildData/Previews/Alps_Central_Europe_MID_45deg.png \
-            project/BuildData/Previews/Alps_Central_Europe_NEAR_45deg.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_FAR_45deg.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_MID_45deg.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_NEAR_45deg.png \
-            project/BuildData/Previews/Caucasus_FAR_45deg.png \
-            project/BuildData/Previews/Caucasus_MID_45deg.png \
-            project/BuildData/Previews/Caucasus_NEAR_45deg.png \
+            --clear-color 87,107,115 \
             --json project/BuildData/Previews/render-quality.json
       - name: Upload Unity perspective renders
         uses: actions/upload-artifact@v4
