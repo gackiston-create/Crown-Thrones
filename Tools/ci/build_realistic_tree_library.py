@@ -97,8 +97,8 @@ def leaf_cluster(verts,faces,indices,center,scale,mat_idx,kind="broad",count=20,
         d=Vector((rng.uniform(-1,1),rng.uniform(-1,1),rng.uniform(-.25,.9))).normalized()
         base=c+Vector((rng.uniform(-sx,sx),rng.uniform(-sy,sy),rng.uniform(-sz,sz)))
         if kind=="needle":
-            length=rng.uniform(.10,.24)*max(sx,sy,sz)
-            width=length*rng.uniform(.045,.085)
+            length=rng.uniform(.15,.31)*max(sx,sy,sz)
+            width=length*rng.uniform(.055,.10)
         else:
             length=rng.uniform(.11,.20)
             width=length*rng.uniform(.22,.34)
@@ -184,7 +184,7 @@ def make_tree(species, origin, seed):
             length=rng.uniform(2.6,3.4)
             points=[Vector((0,0,crown_z)),direction*.55+Vector((0,0,crown_z+.35)),
                     direction*length*.72+Vector((0,0,crown_z-.30)),
-                    direction*length+Vector((0,0,crown_z-1.15))]
+                    direction*length+Vector((0,0,crown_z-1.75))]
             add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in points],
                      [.075,.055,.025,.008],5)
             # Long pinnate frond leaflets along each arching rachis.
@@ -237,7 +237,7 @@ def make_tree(species, origin, seed):
                         leaf_cluster(foliage_v,foliage_f,foliage_i,tuple(tip),
                                      (.34,.34,.34),rng.randrange(3),kind="broad",count=12,rng=rng)
                 if shape=="weeping":
-                    drop=spread*.62
+                    drop=spread*.78
                     add_tube(trunk_v,trunk_f,trunk_i,[tuple(end),tuple(end+d*.12),tuple(end+d*.18+Vector((0,0,-drop)))],
                              [.035,.022,.006],5)
         # Crown forms: different distributions and cluster scales per species.
@@ -250,7 +250,7 @@ def make_tree(species, origin, seed):
                 for k in range(5):
                     ang=2*math.pi*k/5+j*2.399+rng.uniform(-.12,.12)
                     c=(math.cos(ang)*radius*.34,math.sin(ang)*radius*.34,z+rng.uniform(-.12,.12))
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.70,radius*.70,.60),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",95,rng)
+                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.70,radius*.70,.60),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",220,rng)
         elif shape=="open_conical":
             for j in range(8):
                 t=j/8
@@ -259,7 +259,7 @@ def make_tree(species, origin, seed):
                 for k in range(4):
                     ang=2*math.pi*k/4+j*2.399+rng.uniform(-.12,.12)
                     c=(math.cos(ang)*radius*.38,math.sin(ang)*radius*.38,z+rng.uniform(-.10,.10))
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.62,radius*.62,.38),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",85,rng)
+                    leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.62,radius*.62,.38),rng.choices([0,1,2],[.55,.28,.17])[0],"needle",190,rng)
         else:
             if shape=="column": centers=[(0,0,height*.57),(.10,.05,height*.78),(-.08,-.04,height*.90)]; dims=[(.68,.66,1.35),(.72,.68,1.25),(.58,.55,1.0)]
             elif shape=="umbrella": centers=[(0,0,height*.82),(1.05,.20,height*.80),(-1.0,-.15,height*.80),(.05,1.0,height*.80),(-.05,-1.0,height*.80)]; dims=[(1.35,1.25,.48),(.95,.90,.42),(.95,.90,.42),(.92,.88,.40),(.92,.88,.40)]
