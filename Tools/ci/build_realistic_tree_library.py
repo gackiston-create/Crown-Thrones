@@ -24,6 +24,13 @@ def material(name, color, roughness=0.82, subsurface=0.0):
     p.inputs["Roughness"].default_value = roughness
     if "Subsurface Weight" in p.inputs:
         p.inputs["Subsurface Weight"].default_value = subsurface
+    # Subtle procedural surface variation prevents bark and foliage from reading as flat paint.
+    nodes=m.node_tree.nodes; links=m.node_tree.links
+    noise=nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=24 if "Bark" in name else 7
+    noise.inputs["Detail"].default_value=4.2; noise.inputs["Roughness"].default_value=.72
+    bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.28 if "Bark" in name else .08
+    bump.inputs["Distance"].default_value=.075 if "Bark" in name else .018
+    links.new(noise.outputs["Fac"],bump.inputs["Height"]); links.new(bump.outputs["Normal"],p.inputs["Normal"])
     return m
 
 BARK = {
@@ -203,8 +210,18 @@ def make_tree(species, origin, seed):
                tuple(d*base_r*2.15+Vector((0,0,.20)))],
               [base_r*.42,base_r*.22,.012],7)
     def branch(points,rad):
-        radii=[rad,rad*.66,rad*.34,.006]
-        add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in points],radii,6)
+        # A gentle wandering centreline replaces the rigid straight-stick look.
+        p0,p1=Vector(points[0]),Vector(points[-1])
+        axis=(p1-p0).normalized()
+        side=axis.cross(Vector((0,0,1)))
+        if side.length<.05: side=axis.cross(Vector((0,1,0)))
+        side.normalize()
+        bend=rng.uniform(-.10,.10)*p0.distance(p1)
+        pts=[p0,p0.lerp(p1,.24)+side*bend*.35+Vector((0,0,rng.uniform(-.035,.035))),
+             p0.lerp(p1,.53)+side*bend+Vector((0,0,rng.uniform(-.04,.04))),
+             p0.lerp(p1,.81)+side*bend*.42,p1]
+        radii=[rad,rad*.82,rad*.58,rad*.30,.004]
+        add_tube(trunk_v,trunk_f,trunk_i,[tuple(p) for p in pts],radii,7)
     def leaf_at(p,axis,count=5):
         # Compact natural sprays of individually modelled leaves around twig tips.
         p=Vector(p); axis=Vector(axis).normalized()
@@ -227,7 +244,7 @@ def make_tree(species, origin, seed):
                 add_leaf(foliage_v,foliage_f,foliage_i,base,d,length,width,mi,kind,rng)
     if species=="palm":
         crown_z=height*.88
-        for k in range(17):
+        for k in range(19):
             ang=2*math.pi*k/17+rng.uniform(-.13,.13)
             d=Vector((math.cos(ang),math.sin(ang),0))
             length=rng.uniform(3.0,4.0)
@@ -237,15 +254,15 @@ def make_tree(species, origin, seed):
             p3=p0+d*length+Vector((0,0,-2.05*rng.uniform(.82,1.12)))
             branch([p0,p1,p2,p3],.075)
             # Pinnate fronds: paired tapered leaflets angle backward along the rachis.
-            for j in range(2,25):
-                t=j/26
+            for j in range(2,31):
+                t=j/32
                 c=p1.lerp(p3,t)
                 envelope=math.sin(math.pi*t)**.72
                 for side_sign in (-1,1):
                     lateral=Vector((-d.y,d.x,0))*side_sign
-                    tip=c+lateral*(.16+1.12*envelope)-d*.10+Vector((0,0,-.12))
+                    tip=c+lateral*(.14+1.18*envelope)-d*.24+Vector((0,0,-.22*envelope))
                     add_leaf(foliage_v,foliage_f,foliage_i,c,tip-c,
-                             .50*envelope+.10,.12*envelope+.035,
+                             .42*envelope+.08,.075*envelope+.018,
                              rng.choices([0,1,2],[.58,.28,.14])[0])
     elif species in ("spruce","pine"):
         tiers=10 if species=="spruce" else 8
@@ -270,11 +287,11 @@ def make_tree(species, origin, seed):
                     tip=base+d*rng.uniform(.35,.68)*radius+side*rng.uniform(.12,.34)+Vector((0,0,rng.uniform(-.08,.22)))
                     branch([base,base.lerp(tip,.58),tip],base_r*.09)
                     # Needle bundles radiate in small fans from the twig, not a solid cone.
-                    for nleaf in range(22 if species=="spruce" else 17):
+                    for nleaf in range(42 if species=="spruce" else 34):
                         u2=rng.uniform(.25,1.0)
                         c=base.lerp(tip,u2)
                         nd=(d*rng.uniform(-.5,.5)+side*rng.uniform(-1,1)+Vector((0,0,rng.uniform(-.8,.8)))).normalized()
-                        ln=rng.uniform(.18,.34) if species=="spruce" else rng.uniform(.28,.48)
+                        ln=rng.uniform(.22,.40) if species=="spruce" else rng.uniform(.32,.54)
                         add_leaf(foliage_v,foliage_f,foliage_i,c,nd,ln,ln*.055,
                                  rng.choices([0,1,2],[.62,.25,.13])[0])
     else:
@@ -332,7 +349,7 @@ def make_tree(species, origin, seed):
                         leaf_at(tip,Vector((0,0,-1)),12)
         # Fill the crown with leaf-bearing twig ends, never with opaque ellipsoid blobs.
         # Extra fine shoots are scattered through the crown volume to prevent a skeletal look.
-        for _ in range(1150 if species in ("oak","maple","cherry","birch") else 820):
+        for _ in range(2600 if species in ("oak","maple","cherry","birch") else 1900):
             t=rng.random()
             z=height*(.45+.43*t)
             if species=="poplar": rx,ry=.72,.67
@@ -344,7 +361,7 @@ def make_tree(species, origin, seed):
             ang=rng.uniform(0,2*math.pi)
             p=trunk_center(z)+Vector((math.cos(ang)*rx*radial,math.sin(ang)*ry*radial,0))
             axis=Vector((math.cos(ang),math.sin(ang),rng.uniform(-.35,.8)))
-            leaf_at(p,axis,2 if species not in ("cherry","acacia") else 3)
+            leaf_at(p,axis,rng.randint(5,9) if species not in ("cherry","acacia") else rng.randint(7,11))
     bark=mesh_object("TREE_"+species.upper()+"_TrunkBranches",trunk_v,trunk_f,[BARK[species]],trunk_i)
     foliage=mesh_object("TREE_"+species.upper()+"_Canopy",foliage_v,foliage_f,LEAF[species],foliage_i)
     root=bpy.data.objects.new("TREE_"+species.upper()+"_ROOT",None)
@@ -374,8 +391,8 @@ def setup_scene():
     fo.location=(-10,-3,10); fd.energy=1900; fd.size=12
     from mathutils import Vector
     camd=bpy.data.cameras.new("TreeLibrary_Camera"); cam=bpy.data.objects.new("TreeLibrary_Camera",camd); scene.collection.objects.link(cam)
-    cam.location=(15,-24,18); target=Vector((0,0,4.0)); cam.rotation_euler=(target-Vector(cam.location)).to_track_quat("-Z","Y").to_euler()
-    camd.type="ORTHO"; camd.ortho_scale=25.5; scene.camera=cam
+    cam.location=(2,-29,18); target=Vector((0,0,4.5)); cam.rotation_euler=(target-Vector(cam.location)).to_track_quat("-Z","Y").to_euler()
+    camd.type="ORTHO"; camd.ortho_scale=29.5; scene.camera=cam
     return scene
 
 def main():
