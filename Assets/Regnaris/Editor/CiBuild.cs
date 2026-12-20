@@ -145,6 +145,7 @@ namespace Regnaris.Editor
             SetMaterialReference(bootstrap, "terrainMaterialAsset", terrainMaterial);
             SetMaterialReference(streaming, "waterMaterialAsset", waterMaterial);
             SetMaterialReference(streaming, "bathymetricWaterMaterialAsset", bathymetricWaterMaterial);
+            SetBooleanValue(streaming, "useBathymetricWater", true);
 
             EditorSceneManager.SaveScene(scene, StartupScenePath);
             EnsureBuildSettings();
@@ -192,6 +193,22 @@ namespace Regnaris.Editor
                     "Serialized material field was not found: " + propertyName);
 
             property.objectReferenceValue = material;
+            serializedTarget.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(target);
+        }
+
+        private static void SetBooleanValue(
+            UnityEngine.Object target,
+            string propertyName,
+            bool value)
+        {
+            var serializedTarget = new SerializedObject(target);
+            SerializedProperty property = serializedTarget.FindProperty(propertyName);
+            if (property == null)
+                throw new InvalidOperationException(
+                    "Serialized boolean field was not found: " + propertyName);
+
+            property.boolValue = value;
             serializedTarget.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(target);
         }
