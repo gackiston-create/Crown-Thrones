@@ -384,3 +384,10 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Empty/non-forest tiles no longer allocate vegetation meshes/materials. Resources are created lazily only when forest instances are visible.
 - Added an EditMode test proving forest pixels generate instances while wetland pixels do not.
 - Next: rerun the full regional preview, inspect seam reports and rendered terrain, then visually validate vegetation with real natural-landcover data.
+
+
+### Tree Library iteration log (2026-12-20)
+- Blender headless pipeline now builds, renders, exports and re-imports a ten-species mesh library. Successful run: 50611875079; artifact contains editable .blend, GLB and inspection PNG.
+- Seven visual iterations were rendered and inspected. Iterations improved leaf density, branch hierarchy, conifer foliage volume, palm pinnate leaflets, canopy shading and species color balance.
+- Visual QA remains **not approved**: the current contact sheet is still too stylized/low-poly for the requested realistic standard. Spruce/pine need more natural needle-bearing branch silhouettes; broadleaf crowns need less geometric massing and more organic branching; willow and poplar need more distinctive species-specific architecture. Do not label this library final or integrate it into gameplay until the next visual review passes.
+- User explicitly requested a repeated build-render-inspect-revise loop. Continue iterating on this branch and retain the generated PNG as the review gate; workflow success alone is not visual approval.
