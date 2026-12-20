@@ -10,10 +10,10 @@ Shader "Regnaris/WorldWaterBathymetric"
         _WaterDepthRange ("Water Depth Range (m)", Float) = 4200
         _FoamDepth ("Foam Start Depth (m)", Float) = 24
         _FoamWidth ("Foam Band Width (m)", Float) = 42
-        _WaveScale ("Wave Spatial Scale", Float) = 0.0012
+        _WaveScale ("Wave Spatial Scale", Float) = 0.00022
         _WaveSpeed ("Wave Speed", Float) = 0.22
-        _WaveStrength ("Wave Normal Strength", Float) = 0.12
-        _SpecularStrength ("Sun Glint Strength", Float) = 0.32
+        _WaveStrength ("Wave Normal Strength", Float) = 0.055
+        _SpecularStrength ("Sun Glint Strength", Float) = 0.10
     }
 
     SubShader
@@ -125,7 +125,7 @@ Shader "Regnaris/WorldWaterBathymetric"
                 float3 viewDirection = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
                 float3 lightDirection = SafeNormalize(mainLight.direction);
                 float3 reflected = reflect(-lightDirection, waveNormal);
-                float sunGlint = pow(saturate(dot(reflected, viewDirection)), 64.0) *
+                float sunGlint = pow(saturate(dot(reflected, viewDirection)), 40.0) *
                                  _SpecularStrength;
                 color += mainLight.color * sunGlint;
                 color += (waveA + waveB) * 0.006;
