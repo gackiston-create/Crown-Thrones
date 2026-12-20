@@ -62,7 +62,7 @@ def mesh_object(name, verts, faces, mats, indices=None):
     bpy.context.collection.objects.link(ob)
     if indices:
         for poly,idx in zip(me.polygons,indices): poly.material_index=idx
-    for p in me.polygons: p.use_smooth=True
+    for p in me.polygons: p.use_smooth=("Trunk" in name or "Branches" in name)
     return ob
 
 def add_tube(verts,faces,indices,points,radii,sides=7,mat_index=0):
@@ -91,39 +91,27 @@ def leaf_cluster(verts,faces,indices,center,scale,mat_idx,kind="broad",count=20,
     rng=rng or random
     c=Vector(center)
     sx,sy,sz=scale
-    if kind=="needle":
-        # Long tapered needles distributed radially around a branch spray.
-        for _ in range(count):
-            d=Vector((rng.uniform(-1,1),rng.uniform(-1,1),rng.uniform(-.35,.8))).normalized()
-            length=rng.uniform(.22,.55)*max(sx,sy,sz)
-            width=length*rng.uniform(.035,.075)
-            base=c+Vector((rng.uniform(-sx,sx),rng.uniform(-sy,sy),rng.uniform(-sz,sz)))
-            tip=base+d*length
-            side=d.cross(Vector((0,0,1)))
-            if side.length<.05: side=d.cross(Vector((0,1,0)))
-            side.normalize(); side*=width
-            mid=(base+tip)*.5
-            n=len(verts)
-            verts.extend([tuple(base),tuple(mid+side),tuple(tip),tuple(mid-side),tuple(mid+Vector((0,0,width*.6)))])
-            faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
-            indices.extend([mat_idx]*4)
-    else:
-        # Distinct small leaf blades, not flat cards: a raised central ridge and two shoulders.
-        for _ in range(count):
-            d=Vector((rng.uniform(-1,1),rng.uniform(-1,1),rng.uniform(-.5,1))).normalized()
-            length=rng.uniform(.16,.31)
-            width=length*rng.uniform(.24,.43)
-            base=c+Vector((rng.uniform(-sx,sx),rng.uniform(-sy,sy),rng.uniform(-sz,sz)))
-            tip=base+d*length
-            side=d.cross(Vector((0,0,1)))
-            if side.length<.08: side=d.cross(Vector((0,1,0)))
-            side.normalize(); side*=width
-            mid=base+d*length*.48
-            ridge=mid+Vector((0,0,width*.28))
-            n=len(verts)
-            verts.extend([tuple(base),tuple(mid+side),tuple(tip),tuple(mid-side),tuple(ridge)])
-            faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
-            indices.extend([mat_idx]*4)
+    for _ in range(count):
+        # Leaf bases sit inside the canopy; blades grow outward so they read as foliage,
+        # not as detached confetti.
+        d=Vector((rng.uniform(-1,1),rng.uniform(-1,1),rng.uniform(-.25,.9))).normalized()
+        base=c+Vector((rng.uniform(-sx,sx),rng.uniform(-sy,sy),rng.uniform(-sz,sz)))
+        if kind=="needle":
+            length=rng.uniform(.10,.24)*max(sx,sy,sz)
+            width=length*rng.uniform(.045,.085)
+        else:
+            length=rng.uniform(.11,.20)
+            width=length*rng.uniform(.22,.34)
+        tip=base+d*length
+        side=d.cross(Vector((0,0,1)))
+        if side.length<.08: side=d.cross(Vector((0,1,0)))
+        side.normalize(); side*=width
+        mid=base+d*length*.52
+        ridge=mid+Vector((0,0,width*.22))
+        n=len(verts)
+        verts.extend([tuple(base),tuple(mid+side),tuple(tip),tuple(mid-side),tuple(ridge)])
+        faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
+        indices.extend([mat_idx]*4)
 
 def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=8,rings=5):
     # Low-poly but rounded foliage masses give the canopy depth behind the leaf detail.
@@ -181,7 +169,7 @@ def make_tree(species, origin, seed):
         for k in range(13):
             a=2*math.pi*k/13+rng.uniform(-.08,.08)
             direction=Vector((math.cos(a),math.sin(a),0))
-            length=rng.uniform(2.4,3.2)
+            length=rng.uniform(2.6,3.4)
             points=[Vector((0,0,crown_z)),direction*.55+Vector((0,0,crown_z+.35)),
                     direction*length*.72+Vector((0,0,crown_z-.30)),
                     direction*length+Vector((0,0,crown_z-1.15))]
@@ -195,7 +183,7 @@ def make_tree(species, origin, seed):
                     lateral=Vector((-direction.y,direction.x,0))*side
                     end=center+lateral*(.18+1.05*math.sin(math.pi*t))+Vector((0,0,-.18))
                     leaf_cluster(foliage_v,foliage_f,foliage_i,tuple((center+end)*.5),
-                                 (.10,.12,.12),rng.randrange(3),kind="needle",count=2,rng=rng)
+                                 (.16,.16,.16),rng.randrange(3),kind="needle",count=3,rng=rng)
     else:
         levels=7 if shape in ("conical","open_conical") else 5
         for level in range(levels):
@@ -244,24 +232,24 @@ def make_tree(species, origin, seed):
                     c=(math.cos(a)*radius*.4,math.sin(a)*radius*.4,z)
                     leaf_cluster(foliage_v,foliage_f,foliage_i,c,(radius*.5,radius*.5,.34),rng.randrange(3),"needle",48,rng)
         else:
-            if shape=="column": centers=[(0,0,height*.60)]; dims=[(.95,.90,2.7)]
-            elif shape=="umbrella": centers=[(0,0,height*.83)]; dims=[(2.7,2.5,.85)]
-            elif shape=="weeping": centers=[(0,0,height*.70)]; dims=[(1.9,1.8,1.8)]
+            if shape=="column": centers=[(0,0,height*.57),(.10,.05,height*.78),(-.08,-.04,height*.90)]; dims=[(.68,.66,1.35),(.72,.68,1.25),(.58,.55,1.0)]
+            elif shape=="umbrella": centers=[(0,0,height*.82),(1.05,.20,height*.80),(-1.0,-.15,height*.80),(.05,1.0,height*.80),(-.05,-1.0,height*.80)]; dims=[(1.35,1.25,.48),(.95,.90,.42),(.95,.90,.42),(.92,.88,.40),(.92,.88,.40)]
+            elif shape=="weeping": centers=[(0,0,height*.68),(.42,.10,height*.75),(-.40,-.12,height*.73)]; dims=[(1.10,1.05,1.2),(.85,.82,1.05),(.85,.82,1.05)]
             elif shape=="airy":
                 centers=[(0,0,height*.64),(0.45,.1,height*.77),(-.5,-.1,height*.76)]; dims=[(.9,.9,1.5)]*3
-            elif shape=="dome": centers=[(0,0,height*.73)]; dims=[(1.8,1.65,1.35)]
-            else: centers=[(0,0,height*.70),(.55,.15,height*.76),(-.55,-.12,height*.76)]; dims=[(1.35,1.25,1.15),(1.0,.95,.9),(1.0,.95,.9)]
+            elif shape=="dome": centers=[(0,0,height*.70),(.55,.12,height*.77),(-.55,-.10,height*.76),(.05,.55,height*.73)]; dims=[(1.05,.98,.85),(.86,.82,.78),(.86,.82,.78),(.78,.76,.72)]
+            else: centers=[(0,0,height*.69),(.62,.10,height*.75),(-.58,-.12,height*.75),(.05,.62,height*.72),(-.08,-.60,height*.72)]; dims=[(1.0,.94,.88),(.78,.74,.72),(.78,.74,.72),(.72,.68,.68),(.72,.68,.68)]
             for c,dim in zip(centers,dims):
                 crown_mass(foliage_v,foliage_f,foliage_i,c,dim,rng.randrange(3),rng,10,6)
-                count=190 if species in ("oak","maple","birch","cherry","willow") else 140
+                count=440 if species in ("oak","maple","birch","cherry","willow") else 340
                 for _ in range(count):
                     # Sample leaf locations in a volume, biasing toward the canopy surface.
-                    u=rng.uniform(-1,1); a=rng.uniform(0,2*math.pi); radial=math.sqrt(max(0,1-u*u))
+                    u=rng.uniform(-.82,.82); a=rng.uniform(0,2*math.pi); radial=math.sqrt(max(0,1-u*u))*rng.uniform(.78,1.04)
                     p=(c[0]+dim[0]*radial*math.cos(a),c[1]+dim[1]*radial*math.sin(a),c[2]+dim[2]*u)
                     if species=="cherry" and rng.random()<.78: mi=rng.randrange(2)
                     elif species=="cherry": mi=2
                     else: mi=rng.choices([0,1,2],[.52,.31,.17])[0]
-                    leaf_cluster(foliage_v,foliage_f,foliage_i,p,(.12,.12,.12),mi,"broad",1,rng)
+                    leaf_cluster(foliage_v,foliage_f,foliage_i,p,(.16,.16,.16),mi,"broad",2,rng)
     bark=mesh_object("TREE_"+species.upper()+"_TrunkBranches",trunk_v,trunk_f,[BARK[species]],trunk_i)
     foliage=mesh_object("TREE_"+species.upper()+"_Canopy",foliage_v,foliage_f,LEAF[species],foliage_i)
     root=bpy.data.objects.new("TREE_"+species.upper()+"_ROOT",None)
