@@ -40,6 +40,9 @@ jobs:
       - name: Install geospatial pipeline
         working-directory: project
         run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Run geodata unit tests
+        working-directory: project/Tools/geodata
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Download higher-detail NOAA ETOPO 15-arc-second subset for Europe, Mediterranean and Caucasus
         working-directory: project
         run: |
