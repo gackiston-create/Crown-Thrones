@@ -461,7 +461,7 @@ namespace Regnaris.Editor
                             string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
                             RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
                             mesh = TerrainTileMeshFactory.Build(
-                                data, key, previewFrame, PreviewVerticalExaggeration, true);
+                                data, key, previewFrame, PreviewVerticalExaggeration);
                         }
                         ownedMeshes.Add(mesh);
                         var tileObject = new GameObject("Terrain " + key);

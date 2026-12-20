@@ -3,8 +3,8 @@
 
 The converter validates the RGHT header, raw-DEFLATE payload, CRC32 and manifest
 SHA-256 before building geometry. It exports the three regional zoom-6 center
-tiles used by RegionalPreviewRender. A stride of two keeps the FBX at 513x513
-while retaining the original geographic footprint and metre elevations.
+tiles used by RegionalPreviewRender. The production preview uses stride one to
+retain the full 1025x1025 elevation grid and its original geographic footprint.
 """
 import argparse
 import hashlib
