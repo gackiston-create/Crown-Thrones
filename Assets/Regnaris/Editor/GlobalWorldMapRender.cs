@@ -141,8 +141,11 @@ namespace Regnaris.Editor
                 GameObject ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
                 ocean.name = "REGNARIS Global Ocean Surface";
                 ocean.transform.SetParent(rootObject.transform, false);
-                ocean.transform.localPosition = new Vector3(0f, -2f, 0f);
-                ocean.transform.localScale = new Vector3(halfWorld * 0.0004f, 1f, halfWorld * 0.0004f);
+                // Unity primitive planes are 10 x 10 units. Scale this one to the full 2 x halfWorld
+                // Web Mercator footprint; the previous 0.0004 factor made the ocean only ~80 km
+                // wide, leaving almost the entire global bathymetry painted as green terrain.
+                ocean.transform.localPosition = new Vector3(0f, 0f, 0f);
+                ocean.transform.localScale = new Vector3(halfWorld * 0.2f, 1f, halfWorld * 0.2f);
                 ocean.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
                 Collider oceanCollider = ocean.GetComponent<Collider>();
                 if (oceanCollider != null) UnityEngine.Object.DestroyImmediate(oceanCollider);
