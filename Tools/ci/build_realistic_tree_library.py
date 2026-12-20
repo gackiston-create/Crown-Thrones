@@ -23,6 +23,7 @@ def material(name, color, roughness=0.82, subsurface=0.0):
     p = m.node_tree.nodes.get("Principled BSDF")
     p.inputs["Base Color"].default_value = (*color, 1.0)
     p.inputs["Roughness"].default_value = roughness
+    m.use_backface_culling = False
     if "Subsurface Weight" in p.inputs:
         p.inputs["Subsurface Weight"].default_value = max(subsurface,.12 if any(k in name.lower() for k in ("foliage","needles","fronds")) else subsurface)
     if "Sheen Weight" in p.inputs and any(k in name.lower() for k in ("foliage","needles","fronds")):
@@ -195,30 +196,17 @@ def add_leaf(verts,faces,indices,base,direction,length,width,mat_idx,kind="oval"
     elif kind=="lanceolate": profile=[.12,.58,.82,.72,.38,.16]
     elif kind=="compound": profile=[.12,.48,.62,.48,.08]
     else: profile=[.12,.62,.96,.88,.58,.22]
-    verts_top=[]; verts_bottom=[]
-    sections=len(profile)
-    for i,wf in enumerate(profile):
-        t=(i+1)/(sections+1)
-        center=b.lerp(tip,t)+normal*(math.sin(math.pi*t)*width*.20)
-        wf*=rng.uniform(.88,1.12)
-        half=width*wf
-        left=center-side*half
-        right=center+side*half
-        ridge=center+normal*(width*.20*math.sin(math.pi*t))
-        verts_top.extend([tuple(left),tuple(ridge),tuple(right)])
-        verts_bottom.extend([tuple(left-normal*.009),tuple(ridge-normal*.009),tuple(right-normal*.009)])
+    # A compact, cambered leaf card: five vertices instead of a dense closed shell.
+    # This preserves a readable midrib silhouette while dramatically reducing GLB size.
+    mid=b.lerp(tip,.52)
+    left=mid-side*width
+    right=mid+side*width
+    ridge=mid+normal*(width*.24)
     start=len(verts)
-    verts.extend(verts_top+verts_bottom)
-    for i in range(sections-1):
-        q=start+i*3; nq=q+3; back=start+sections*3
-        faces.extend([(q,nq,nq+1,q+1),(q+1,nq+1,nq+2,q+2),
-                      (back+q-start,back+q-start+1,back+nq-start+1,back+nq-start),
-                      (back+q-start+1,back+q-start+2,back+nq-start+2,back+nq-start+1)])
-        indices.extend([mat_idx]*4)
-    faces.extend([(start,start+1,start+sections*3+1,start+sections*3),
-                  (start+(sections-1)*3+2,start+(sections-1)*3+1,
-                   start+(sections-1)*3+1+sections*3,start+(sections-1)*3+2+sections*3)])
-    indices.extend([mat_idx,mat_idx])
+    verts.extend([tuple(b),tuple(left),tuple(tip),tuple(right),tuple(ridge)])
+    faces.extend([(start,start+1,start+4),(start+1,start+2,start+4),
+                  (start+2,start+3,start+4),(start+3,start,start+4)])
+    indices.extend([mat_idx]*4)
 
 
 def make_tree(species, origin, seed):
@@ -470,11 +458,7 @@ def main():
         x=(i%5-2)*4.7; y=(i//5-.5)*13.2
         root=make_tree(s,(x,y,0),SEED+i*101)
         positions.append(root)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=1.45, depth=.16, location=(x,y,-.14))
-        plinth=bpy.context.object; plinth.name="DISPLAY_BASE_"+s.upper()
-        plinth.data.materials.append(GROUND)
-        bevel=plinth.modifiers.new("Soft plinth edge","BEVEL"); bevel.width=.08; bevel.segments=3
-        plinth.modifiers.new("Weighted corner normals","WEIGHTED_NORMAL")
+        # No artificial display plinth: roots meet the ground naturally.
     # Render a real inspection image for the quality loop.
     scene.render.filepath=os.path.join(OUT,"regnaris_ten_realistic_tree_species.png")
     bpy.ops.render.render(write_still=True)
