@@ -171,28 +171,43 @@ def crown_mass(verts,faces,indices,center,scale,mat_idx,rng,segments=16,rings=9)
 def add_leaf(verts,faces,indices,base,direction,length,width,mat_idx,kind="oval",rng=None):
     rng=rng or random
     d=Vector(direction).normalized()
-    side=d.cross(Vector((0,0,1)))
-    if side.length<.05: side=d.cross(Vector((0,1,0)))
-    side.normalize()
-    # Slightly curved, pointed leaf with a raised midrib and species-specific outline.
+    ref=Vector((0,0,1))
+    if abs(d.dot(ref))>.90: ref=Vector((0,1,0))
+    side=d.cross(ref).normalized()
+    side.rotate(__import__("mathutils").Quaternion(d, rng.uniform(-.45,.45)))
+    normal=d.cross(side).normalized()
     b=Vector(base); tip=b+d*length
-    mid=b+d*length*.53
-    if kind=="lobed":
-        left=mid-side*width*.72; right=mid+side*width*.72
-        shoulder1=b.lerp(tip,.30)+side*width*.52
-        shoulder2=b.lerp(tip,.30)-side*width*.52
-        verts.extend([tuple(b),tuple(shoulder1),tuple(left),tuple(tip),tuple(right),tuple(shoulder2),
-                      tuple(mid+Vector((0,0,width*.16)))])
-        n=len(verts)-7
-        faces.extend([(n,n+1,n+6),(n+1,n+2,n+6),(n+2,n+3,n+6),
-                      (n+3,n+4,n+6),(n+4,n+5,n+6),(n+5,n,n+6)])
-        indices.extend([mat_idx]*6)
-    else:
-        verts.extend([tuple(b),tuple(mid-side*width),tuple(tip),tuple(mid+side*width),
-                      tuple(mid+Vector((0,0,width*.20)))])
-        n=len(verts)-5
-        faces.extend([(n,n+1,n+4),(n+1,n+2,n+4),(n+2,n+3,n+4),(n+3,n,n+4)])
+    # Leaf outline profiles distinguish broad, palmate, lobed and narrow species.
+    if kind=="oak_lobed": profile=[.18,.72,.48,.88,.52,.78,.28]
+    elif kind=="maple_palmate": profile=[.12,.66,.30,.82,.26,.70,.10]
+    elif kind=="lanceolate": profile=[.12,.58,.82,.72,.38,.16]
+    elif kind=="compound": profile=[.12,.48,.62,.48,.08]
+    else: profile=[.12,.62,.96,.88,.58,.22]
+    verts_top=[]; verts_bottom=[]
+    sections=len(profile)
+    for i,wf in enumerate(profile):
+        t=(i+1)/(sections+1)
+        center=b.lerp(tip,t)+normal*(math.sin(math.pi*t)*width*.20)
+        wf*=rng.uniform(.88,1.12)
+        half=width*wf
+        left=center-side*half
+        right=center+side*half
+        ridge=center+normal*(width*.20*math.sin(math.pi*t))
+        verts_top.extend([tuple(left),tuple(ridge),tuple(right)])
+        verts_bottom.extend([tuple(left-normal*.009),tuple(ridge-normal*.009),tuple(right-normal*.009)])
+    start=len(verts)
+    verts.extend(verts_top+verts_bottom)
+    for i in range(sections-1):
+        q=start+i*3; nq=q+3; back=start+sections*3
+        faces.extend([(q,nq,nq+1,q+1),(q+1,nq+1,nq+2,q+2),
+                      (back+q-start,back+q-start+1,back+nq-start+1,back+nq-start),
+                      (back+q-start+1,back+q-start+2,back+nq-start+2,back+nq-start+1)])
         indices.extend([mat_idx]*4)
+    faces.extend([(start,start+1,start+sections*3+1,start+sections*3),
+                  (start+(sections-1)*3+2,start+(sections-1)*3+1,
+                   start+(sections-1)*3+1+sections*3,start+(sections-1)*3+2+sections*3)])
+    indices.extend([mat_idx,mat_idx])
+
 
 def make_tree(species, origin, seed):
     rng=random.Random(seed)
@@ -242,7 +257,7 @@ def make_tree(species, origin, seed):
             base=p+Vector((rng.uniform(-.055,.055),rng.uniform(-.055,.055),rng.uniform(-.045,.045)))
             length={"oak":.31,"birch":.23,"cherry":.22,"acacia":.23,"maple":.30,
                     "poplar":.26,"willow":.25}.get(species,.22)*rng.uniform(.72,1.28)
-            width=length*({"birch":.34,"willow":.25,"poplar":.32,"acacia":.28}.get(species,.48))
+            width=length*({"birch":.31,"willow":.20,"poplar":.24,"acacia":.18}.get(species,.38))
             if species=="cherry" and rng.random()<.78:
                 # Small five-petal blossom clusters, not pink spherical blobs.
                 for petal in range(5):
@@ -251,7 +266,8 @@ def make_tree(species, origin, seed):
                     add_leaf(foliage_v,foliage_f,foliage_i,base,pd,.075,.032,
                              rng.choices([0,1],[.7,.3])[0],"oval",rng)
             else:
-                kind="lobed" if species in ("maple","oak") else "oval"
+                kind={"oak":"oak_lobed","maple":"maple_palmate","willow":"lanceolate",
+                      "poplar":"lanceolate","birch":"oval","acacia":"compound"}.get(species,"oval")
                 mi=rng.choices([0,1,2],[.58,.27,.15])[0]
                 add_leaf(foliage_v,foliage_f,foliage_i,base,d,length,width,mi,kind,rng)
     if species=="palm":
@@ -364,7 +380,7 @@ def make_tree(species, origin, seed):
         # Extra fine shoots are scattered through the crown volume to prevent a skeletal look.
         # Crown envelopes are species-specific: broad oak/maple domes, airy birch,
         # upright poplar, umbrella acacia, and cascading willow.
-        for _ in range(4200 if species in ("oak","maple","cherry","birch","acacia","willow") else 3200):
+        for _ in range(3500 if species in ("oak","maple","cherry","birch","acacia","willow") else 2700):
             t=rng.random()
             if species=="acacia":
                 z=height*(.76+.15*rng.random()); rx,ry=2.95,2.55
@@ -395,7 +411,7 @@ def make_tree(species, origin, seed):
             p=trunk_center(z)+Vector((math.cos(ang)*rx*radial,math.sin(ang)*ry*radial,0))
             axis=Vector((math.cos(ang)*rng.uniform(.35,1),math.sin(ang)*rng.uniform(.35,1),rng.uniform(-.45,1.0)))
             if species=="willow": axis.z-=rng.uniform(.35,1.0)
-            leaf_at(p,axis,rng.randint(7,12) if species not in ("cherry","acacia") else rng.randint(8,14))
+            leaf_at(p,axis,rng.randint(5,9) if species not in ("cherry","acacia") else rng.randint(6,10))
     bark=mesh_object("TREE_"+species.upper()+"_TrunkBranches",trunk_v,trunk_f,[BARK[species]],trunk_i)
     foliage=mesh_object("TREE_"+species.upper()+"_Canopy",foliage_v,foliage_f,LEAF[species],foliage_i)
     root=bpy.data.objects.new("TREE_"+species.upper()+"_ROOT",None)
