@@ -208,6 +208,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
+      - name: Restore interrupted transition PNG checkpoints for this exact commit
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            project/BuildData/Previews/transition-frames/Alps_Central_Europe
+            project/BuildData/Previews/transition-frame-timing.csv
+            project/BuildData/Previews/transition-capture.signature
+          key: regnaris-transition-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            regnaris-transition-${{ github.sha }}-
       - name: Render regional Unity screenshots
         uses: game-ci/unity-builder@v6.0.1
         env:
@@ -220,6 +230,15 @@ jobs:
           targetPlatform: StandaloneLinux64
           buildMethod: Regnaris.Editor.RegionalPreviewRender.Render
           versioning: None
+      - name: Save interrupted transition PNG checkpoints
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            project/BuildData/Previews/transition-frames/Alps_Central_Europe
+            project/BuildData/Previews/transition-frame-timing.csv
+            project/BuildData/Previews/transition-capture.signature
+          key: regnaris-transition-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify perspective images
         shell: bash
         run: |
