@@ -492,3 +492,8 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The run's diagnostic artifact initially contained only the three anchor PNGs; the per-tile CSV and scene memory report were written on the runner but were not included in the artifact. The next workflow revision now uploads the CSV, scene metrics and seam report, and logs per-tile/scene measurements directly.
 - The transition artifact contained the raw 61 PNG frames and timing CSV, but the video/metrics/keyframes were not yet produced because the job was cancelled before the analysis step. Stage 1 remains **NOT MET** until the coastal Greece capture supplies mesh time/memory/GC metrics and a validated MP4 transition.
 - To avoid repeating three full Unity regions for every A/B run, the fixed camera anchor is now the coastal Greece/Aegean region (38.2°N, 23.0°E). The Unity capture is limited to this one 3×3 tile scene; the three-region Blender geometry preflight remains unchanged. This gives a repeatable coast/terrain/water comparison with lower run time.
+
+
+### Mission Lap 001 coastal capture attempt: stalled (not counted)
+- Workflow [50665543701](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50665543701) successfully generated and validated the coastal regional RGHT dataset. Its Unity render step remained in progress with no run `updated_at` change after 18:52:09Z for more than 15 minutes. A fresh tagged push uses the existing per-branch concurrency group to cancel the stalled attempt and recover its logs/artifacts for diagnosis.
+- This attempt is not counted as a completed lap. The next retry must be based on the exact stopping point in the Unity log, not blindly repeat the same run.
