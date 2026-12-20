@@ -99,6 +99,7 @@ namespace Regnaris.Terrain
         [SerializeField] private Transform tileRoot;
         [SerializeField] private Material terrainMaterial;
         [SerializeField] private Material waterMaterialAsset;
+        [SerializeField] private bool useBathymetricWater;
 
         [Header("Streaming")]
         [SerializeField, Range(1, 8)] private int tileRadius = 1;
@@ -248,27 +249,39 @@ namespace Regnaris.Terrain
 
         private void CreateWorldWaterSurface()
         {
-            if (tileRoot == null || waterSurface != null)
+            if (tileRoot == null || waterSurface != null || ownedWaterMaterial != null)
                 return;
 
-            if (waterMaterialAsset != null)
+            Material sourceMaterial = useBathymetricWater
+                ? Resources.Load<Material>("REGNARIS_BathymetricWater")
+                : waterMaterialAsset;
+            if (sourceMaterial != null)
             {
-                ownedWaterMaterial = new Material(waterMaterialAsset)
+                ownedWaterMaterial = new Material(sourceMaterial)
                 {
-                    name = "REGNARIS World Water Material"
+                    name = useBathymetricWater
+                        ? "REGNARIS Bathymetric Water Material"
+                        : "REGNARIS World Water Material"
                 };
             }
             else
             {
-                Shader shader = Shader.Find("Regnaris/WorldWater");
+                string shaderName = useBathymetricWater
+                    ? "Regnaris/WorldWaterBathymetric" : "Regnaris/WorldWater";
+                Shader shader = Shader.Find(shaderName);
                 if (shader == null)
                     return;
 
                 ownedWaterMaterial = new Material(shader)
                 {
-                    name = "REGNARIS World Water Material"
+                    name = useBathymetricWater
+                        ? "REGNARIS Bathymetric Water Material"
+                        : "REGNARIS World Water Material"
                 };
             }
+
+            if (useBathymetricWater)
+                return;
 
             waterSurface = GameObject.CreatePrimitive(PrimitiveType.Plane);
             waterSurface.name = "REGNARIS World Water Surface";
@@ -983,6 +996,21 @@ namespace Regnaris.Terrain
 
             TerrainTileView view = tileObject.AddComponent<TerrainTileView>();
             view.SetMesh(mesh, terrainMaterial);
+            if (useBathymetricWater && ownedWaterMaterial != null)
+            {
+                var waterObject = new GameObject("Bathymetric Water " + key);
+                waterObject.transform.SetParent(tileObject.transform, false);
+                waterObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                MeshRenderer waterRenderer = waterObject.AddComponent<MeshRenderer>();
+                waterRenderer.sharedMaterial = ownedWaterMaterial;
+                waterRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                waterRenderer.receiveShadows = false;
+                waterRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                waterRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                var waterBlock = new MaterialPropertyBlock();
+                waterBlock.SetFloat("_VerticalScale", verticalScale);
+                waterRenderer.SetPropertyBlock(waterBlock);
+            }
             stagedTiles.Add(key, tileObject);
         }
 
