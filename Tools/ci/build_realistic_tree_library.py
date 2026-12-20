@@ -23,7 +23,7 @@ def material(name, color, roughness=0.82, subsurface=0.0):
     p.inputs["Base Color"].default_value = (*color, 1.0)
     p.inputs["Roughness"].default_value = roughness
     if "Subsurface Weight" in p.inputs:
-        p.inputs["Subsurface Weight"].default_value = subsurface
+        p.inputs["Subsurface Weight"].default_value = max(subsurface,.065 if any(k in name.lower() for k in ("foliage","needles","fronds")) else subsurface)
     # Subtle procedural surface variation prevents bark and foliage from reading as flat paint.
     nodes=m.node_tree.nodes; links=m.node_tree.links
     noise=nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=24 if "Bark" in name else 7
@@ -249,26 +249,26 @@ def make_tree(species, origin, seed):
                 add_leaf(foliage_v,foliage_f,foliage_i,base,d,length,width,mi,kind,rng)
     if species=="palm":
         crown_z=height*.88
-        for k in range(19):
+        for k in range(12):
             ang=2*math.pi*k/17+rng.uniform(-.13,.13)
             d=Vector((math.cos(ang),math.sin(ang),0))
-            length=rng.uniform(3.0,4.0)
+            length=rng.uniform(3.5,4.5)
             p0=trunk_center(crown_z)
-            p1=p0+d*.75+Vector((0,0,.48))
-            p2=p0+d*length*.72+Vector((0,0,-.55))
-            p3=p0+d*length+Vector((0,0,-2.05*rng.uniform(.82,1.12)))
+            p1=p0+d*.82+Vector((0,0,.52))
+            p2=p0+d*length*.70+Vector((0,0,-.42))
+            p3=p0+d*length+Vector((0,0,-1.75*rng.uniform(.82,1.12)))
             branch([p0,p1,p2,p3],.075)
             # Pinnate fronds: paired tapered leaflets angle backward along the rachis.
-            for j in range(2,31):
-                t=j/32
+            for j in range(3,22):
+                t=j/23
                 c=p1.lerp(p3,t)
                 envelope=math.sin(math.pi*t)**.72
                 for side_sign in (-1,1):
                     lateral=Vector((-d.y,d.x,0))*side_sign
-                    tip=c+lateral*(.14+1.18*envelope)-d*.24+Vector((0,0,-.22*envelope))
+                    tip=c+lateral*(.18+.92*envelope)+d*(.22+.24*envelope)+Vector((0,0,-.32*envelope))
                     leaflet_length=(tip-c).length
                     add_leaf(foliage_v,foliage_f,foliage_i,c,tip-c,
-                             leaflet_length,.040*envelope+.012,
+                             leaflet_length,.030*envelope+.010,
                              rng.choices([0,1,2],[.58,.28,.14])[0])
     elif species in ("spruce","pine"):
         tiers=10 if species=="spruce" else 8
