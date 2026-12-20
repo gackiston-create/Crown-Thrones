@@ -5,6 +5,7 @@ Outputs a native .blend scene, a GLB library, and a rendered contact sheet.
 All geometry is real mesh geometry; no billboard or image planes are used.
 """
 import bpy
+import bmesh
 import math
 import os
 import random
@@ -23,7 +24,11 @@ def material(name, color, roughness=0.82, subsurface=0.0):
     p.inputs["Base Color"].default_value = (*color, 1.0)
     p.inputs["Roughness"].default_value = roughness
     if "Subsurface Weight" in p.inputs:
-        p.inputs["Subsurface Weight"].default_value = max(subsurface,.065 if any(k in name.lower() for k in ("foliage","needles","fronds")) else subsurface)
+        p.inputs["Subsurface Weight"].default_value = max(subsurface,.12 if any(k in name.lower() for k in ("foliage","needles","fronds")) else subsurface)
+    if "Sheen Weight" in p.inputs and any(k in name.lower() for k in ("foliage","needles","fronds")):
+        p.inputs["Sheen Weight"].default_value = .22
+    if "Coat Weight" in p.inputs and "Bark" in name:
+        p.inputs["Coat Weight"].default_value = .12
     # Subtle procedural surface variation prevents bark and foliage from reading as flat paint.
     nodes=m.node_tree.nodes; links=m.node_tree.links
     noise=nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=24 if "Bark" in name else 7
@@ -74,9 +79,15 @@ GROUND = material("Display plinth | warm natural soil",(.20,.18,.13))
 def mesh_object(name, verts, faces, mats, indices=None):
     me=bpy.data.meshes.new(name+"_Mesh")
     me.from_pydata(verts,[],faces)
+    me.validate(verbose=True, clean_customdata=True)
+    bm=bmesh.new(); bm.from_mesh(me)
+    if bm.faces:
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.0001)
+        bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=0.00001)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(me); bm.free(); me.update()
     me.materials.clear()
     for m in mats: me.materials.append(m)
-    me.update()
     ob=bpy.data.objects.new(name,me)
     bpy.context.collection.objects.link(ob)
     if indices:
@@ -86,6 +97,7 @@ def mesh_object(name, verts, faces, mats, indices=None):
 
 def add_tube(verts,faces,indices,points,radii,sides=7,mat_index=0):
     pts=[Vector(p) for p in points]
+    tube_start=len(verts)
     for j,p in enumerate(pts):
         tangent=(pts[min(j+1,len(pts)-1)]-pts[max(j-1,0)]).normalized()
         ref=Vector((0,0,1))
@@ -102,7 +114,7 @@ def add_tube(verts,faces,indices,points,radii,sides=7,mat_index=0):
             for k in range(sides):
                 faces.append((prev+k,prev+(k+1)%sides,start+(k+1)%sides,start+k))
                 indices.append(mat_index)
-    faces.append(tuple(range(sides-1,-1,-1))); indices.append(mat_index)
+    faces.append(tuple(range(tube_start+sides-1,tube_start-1,-1))); indices.append(mat_index)
     end=len(verts)-sides
     faces.append(tuple(end+k for k in range(sides))); indices.append(mat_index)
 
@@ -368,19 +380,19 @@ def make_tree(species, origin, seed):
                         elif species=="birch":
                             twig_tip.z-=rng.uniform(.08,.38)
                         branch([twig_base,twig_base.lerp(twig_tip,.55),twig_tip],base_r*.035)
-                        leaf_at(twig_tip,d+Vector((0,0,.2)),rng.randint(5,9))
+                        leaf_at(twig_tip,d+Vector((0,0,.2)),rng.randint(7,11))
                 # Species-specific terminal growth.
                 if species=="willow":
                     for w in range(3):
                         p=end.lerp(start,.12*w)+d*.10
                         tip=p+d*rng.uniform(.10,.30)+Vector((0,0,-rng.uniform(1.0,2.25)))
                         branch([p,p.lerp(tip,.45),tip],base_r*.045)
-                        leaf_at(tip,Vector((0,0,-1)),12)
+                        leaf_at(tip,Vector((0,0,-1)),16)
         # Fill the crown with leaf-bearing twig ends, never with opaque ellipsoid blobs.
         # Extra fine shoots are scattered through the crown volume to prevent a skeletal look.
         # Crown envelopes are species-specific: broad oak/maple domes, airy birch,
         # upright poplar, umbrella acacia, and cascading willow.
-        for _ in range(3500 if species in ("oak","maple","cherry","birch","acacia","willow") else 2700):
+        for _ in range(4550 if species in ("oak","maple","cherry","birch","acacia","willow") else 3500):
             t=rng.random()
             if species=="acacia":
                 z=height*(.76+.15*rng.random()); rx,ry=2.95,2.55
@@ -411,7 +423,7 @@ def make_tree(species, origin, seed):
             p=trunk_center(z)+Vector((math.cos(ang)*rx*radial,math.sin(ang)*ry*radial,0))
             axis=Vector((math.cos(ang)*rng.uniform(.35,1),math.sin(ang)*rng.uniform(.35,1),rng.uniform(-.45,1.0)))
             if species=="willow": axis.z-=rng.uniform(.35,1.0)
-            leaf_at(p,axis,rng.randint(5,9) if species not in ("cherry","acacia") else rng.randint(6,10))
+            leaf_at(p,axis,rng.randint(7,12) if species not in ("cherry","acacia") else rng.randint(8,12))
     bark=mesh_object("TREE_"+species.upper()+"_TrunkBranches",trunk_v,trunk_f,[BARK[species]],trunk_i)
     foliage=mesh_object("TREE_"+species.upper()+"_Canopy",foliage_v,foliage_f,LEAF[species],foliage_i)
     root=bpy.data.objects.new("TREE_"+species.upper()+"_ROOT",None)
@@ -432,17 +444,22 @@ def setup_scene():
     scene.render.resolution_x=1800; scene.render.resolution_y=1120; scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGB"
     scene.render.film_transparent=False
-    scene.world.color=(.055,.065,.075)
+    scene.world.use_nodes=True
+    world_bg=scene.world.node_tree.nodes.get("Background")
+    world_bg.inputs["Color"].default_value=(.19,.22,.25,1)
+    world_bg.inputs["Strength"].default_value=.34
     scene.view_settings.view_transform="AgX"
-    # soft studio lighting, broad key and cool fill
-    ld=bpy.data.lights.new("Softbox_Key","AREA"); lo=bpy.data.objects.new("Softbox_Key",ld); scene.collection.objects.link(lo)
-    lo.location=(8,-12,18); ld.energy=4200; ld.shape="DISK"; ld.size=10
-    fd=bpy.data.lights.new("Softbox_Fill","AREA"); fo=bpy.data.objects.new("Softbox_Fill",fd); scene.collection.objects.link(fo)
-    fo.location=(-10,-3,10); fd.energy=1900; fd.size=12
+    scene.view_settings.look="AgX - Medium High Contrast"
+    ld=bpy.data.lights.new("Warm_Botanical_Key","AREA"); lo=bpy.data.objects.new("Warm_Botanical_Key",ld); scene.collection.objects.link(lo)
+    lo.location=(7,-11,17); ld.energy=5200; ld.color=(1.0,.82,.63); ld.shape="DISK"; ld.size=8
+    fd=bpy.data.lights.new("Cool_Canopy_Fill","AREA"); fo=bpy.data.objects.new("Cool_Canopy_Fill",fd); scene.collection.objects.link(fo)
+    fo.location=(-9,-2,11); fd.energy=2600; fd.color=(.68,.82,1.0); fd.size=10
+    rd=bpy.data.lights.new("Leaf_Rim_Light","AREA"); ro=bpy.data.objects.new("Leaf_Rim_Light",rd); scene.collection.objects.link(ro)
+    ro.location=(1,8,14); rd.energy=3600; rd.color=(1.0,.91,.72); rd.size=7
     from mathutils import Vector
     camd=bpy.data.cameras.new("TreeLibrary_Camera"); cam=bpy.data.objects.new("TreeLibrary_Camera",camd); scene.collection.objects.link(cam)
     cam.location=(1,-30,30); target=Vector((0,0,4.5)); cam.rotation_euler=(target-Vector(cam.location)).to_track_quat("-Z","Y").to_euler()
-    camd.type="ORTHO"; camd.ortho_scale=35.0; scene.camera=cam
+    camd.type="ORTHO"; camd.ortho_scale=37.5; scene.camera=cam
     return scene
 
 def main():
@@ -480,6 +497,8 @@ def main():
     meshes=[o for o in bpy.context.scene.objects if o.type=="MESH"]
     assert len(meshes)>=20, "Tree library has too few mesh parts"
     assert sum(len(o.data.vertices) for o in meshes)>12000, "Tree geometry is unexpectedly simple"
+    for obj in meshes:
+        assert len(obj.data.polygons)>0, "Empty mesh after GLB round-trip: "+obj.name
     assert os.path.getsize(glb)>100000, "GLB unexpectedly small"
     print("REGNARIS_TREE_LIBRARY=PASS")
     print("REGNARIS_TREE_SPECIES="+",".join(species))
