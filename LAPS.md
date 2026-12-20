@@ -9,6 +9,20 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 - Lap numbering is sequential only. The previous A/B/C quota counters are obsolete and are not targets.
 - GitHub Actions quota is not treated as a blocker for this public repository; avoid wasteful runs, but do not stop useful work because of the old counters.
 
+
+## Provisional mobile rendering budget (must be measured on devices later)
+
+| Profile | Total scene triangles | Resident mesh memory | Resident terrain textures | Total map-resident budget | Frame target |
+|---|---:|---:|---:|---:|---|
+| Low | ≤300,000 | ≤32 MB | ≤64 MB | ≤128 MB | 30 FPS minimum |
+| Balanced | ≤800,000 | ≤64 MB | ≤128 MB | ≤192 MB | 60 FPS |
+| High | ≤1,500,000 | ≤96 MB | ≤160 MB | ≤256 MB | 60 FPS; 120 FPS optional on premium devices |
+
+- Tile-build target: ≤50 ms worker time per patch, ≤2 ms main-thread commit; never block a frame for a full tile. Stage/commit at most two new patches per frame and pool mesh resources.
+- These are provisional engineering budgets, not measured device capabilities. Final validation requires at least one low-end Android phone and one mid/high-end Android phone. If a candidate exceeds a budget, reduce patch count/resolution or revert it.
+- A 129×129 patch is 32,768 triangles and about 0.88 MiB of final position/normal/UV/index buffers. Twenty-four such patches are about 786,432 triangles and 21.1 MiB. This is the working patch target, not a decision to use 129×129 over an entire z6 tile: z6 tiles span 626 km, so the final architecture must subdivide parent RGHT tiles into smaller virtual patches to retain the source's ~600 m sample spacing near the camera.
+- A 257×257 patch is 131,072 triangles and about 3.69 MiB. Nine patches are about 1.18M triangles and 33.2 MiB, a possible High-profile far/mid option; 24 patches exceed the triangle budget.
+
 ## Stage status for the 2026-12-20 mission
 
 1. **Baseline measurement:** partially complete. A nine-tile Greece scene has measured vertices, triangles, mesh memory and per-tile schedule/complete times. The complete transition MP4, verified GC allocation and all-zoom resident counts are still pending.
