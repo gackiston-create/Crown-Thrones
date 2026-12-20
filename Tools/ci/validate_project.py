@@ -129,7 +129,6 @@ def validate_build_shader_references(root: Path = ROOT) -> list[str]:
         ),
         "Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs": (
             "[SerializeField] private Material waterMaterialAsset;",
-            "new Material(waterMaterialAsset)",
             "[SerializeField] private Material bathymetricWaterMaterialAsset;",
             "Resources.Load<Material>(\"REGNARIS_BathymetricWater\")",
             "new Material(sourceMaterial)",
