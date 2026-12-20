@@ -7,6 +7,7 @@ using Regnaris.Streaming;
 using Regnaris.Terrain;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 
 namespace Regnaris.Editor
@@ -37,6 +38,16 @@ namespace Regnaris.Editor
             // URP-only terrain shader produces no visible pixels.
             RegnarisProjectSetup.ConfigureUrpForMobile();
             CiBuild.GenerateStartupScene();
+            Debug.Log("REGNARIS render environment: colorSpace=" + PlayerSettings.colorSpace +
+                ", pipeline=" + (GraphicsSettings.currentRenderPipeline != null ? GraphicsSettings.currentRenderPipeline.GetType().FullName : "BuiltIn") +
+                ", fog=" + RenderSettings.fog +
+                ", ambientMode=" + RenderSettings.ambientMode +
+                ", antiAliasing=" + QualitySettings.antiAliasing +
+                ", shadowDistance=" + QualitySettings.shadowDistance +
+                ", graphicsDevice=" + SystemInfo.graphicsDeviceType + "/" + SystemInfo.graphicsDeviceName +
+                ", systemMemoryMB=" + SystemInfo.systemMemorySize +
+                ", graphicsMemoryMB=" + SystemInfo.graphicsMemorySize +
+                ", processorCount=" + SystemInfo.processorCount);
 
             if (GraphicsSettings.currentRenderPipeline == null)
                 throw new InvalidOperationException("URP was not activated; refusing to render with the Built-in pipeline.");
@@ -99,6 +110,8 @@ namespace Regnaris.Editor
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
                 "Renderer: Unity Burst RGHT meshes for every tile + runtime shared-edge normal smoothing; Blender FBX imported and checked separately + HybridProjectionCamera (perspective blend 1.0)\n" +
                 "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (single Mercator correction + local mountain-relief enhancement)\n" +
+                "Fixed camera anchors: FAR/MID/NEAR, pitch 45, yaw 32, half-heights 0.62/0.30/0.12 tile widths\n" +
+                "Color space: " + PlayerSettings.colorSpace + "; fog=" + RenderSettings.fog + "; ambient=" + RenderSettings.ambientMode + "\n" +
                 "Graphics device: " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + "\n" +
                 "Rendered regions: " + completed + "\n");
             AssetDatabase.Refresh();
@@ -450,6 +463,48 @@ namespace Regnaris.Editor
                    maximumHorizontalDelta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m";
         }
 
+        private static void CaptureFixedCameraAnchor(
+            Camera camera,
+            HybridProjectionCamera hybrid,
+            RenderTexture target,
+            string outputRoot,
+            string regionName,
+            string anchorName,
+            float orthographicHalfHeight)
+        {
+            // Fixed 45-degree camera anchors are shared by every subsequent A/B run.
+            hybrid.Configure(Vector3.zero, 1f, 22000000f, orthographicHalfHeight);
+            hybrid.CameraPitch = 45f;
+            hybrid.CameraYaw = 32f;
+            camera.targetTexture = target;
+            if (GraphicsSettings.currentRenderPipeline != null)
+            {
+                var request = new RenderPipeline.StandardRequest { destination = target };
+                if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                    throw new InvalidOperationException("URP does not support fixed-anchor screenshot requests.");
+                RenderPipeline.SubmitRenderRequest(camera, request);
+            }
+            else
+            {
+                camera.Render();
+            }
+
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var image = new Texture2D(ImageWidth, ImageHeight, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, ImageWidth, ImageHeight), 0, 0);
+            image.Apply(false, false);
+            File.WriteAllBytes(
+                Path.Combine(outputRoot, regionName + "_" + anchorName + "_45deg.png"),
+                image.EncodeToPNG());
+            Debug.Log("REGNARIS fixed camera anchor: region=" + regionName +
+                ", anchor=" + anchorName + ", pitch=45, yaw=32, halfHeight=" +
+                orthographicHalfHeight.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
+                ", cameraPosition=" + camera.transform.position);
+            RenderTexture.active = previous;
+            UnityEngine.Object.DestroyImmediate(image);
+        }
+
         private static void RenderRegion(
             string name,
             double latitude,
@@ -498,6 +553,9 @@ namespace Regnaris.Editor
             var tileOrigins = new Dictionary<TileKey, Vector3>();
             try
             {
+                File.WriteAllText(
+                    Path.Combine(outputRoot, name + "_tile-build-metrics.csv"),
+                    "zoom,x,y,source_resolution,vertices,triangles,schedule_ms,complete_ms,mesh_runtime_bytes,managed_allocated_bytes,gc_heap_delta_bytes,source_height_bytes" + Environment.NewLine);
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     int y = center.Y + dy;
@@ -521,8 +579,31 @@ namespace Regnaris.Editor
                             (float)(bounds.South - projectedCenter.Northing));
                         string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
                         RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
-                        Mesh mesh = TerrainTileMeshFactory.Build(
+                        long gcBefore = GC.GetTotalMemory(false);
+                        long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+                        var scheduleWatch = System.Diagnostics.Stopwatch.StartNew();
+                        HeightTileMeshBuildRequest buildRequest = TerrainTileMeshFactory.Schedule(
                             data, key, previewFrame, PreviewVerticalExaggeration);
+                        scheduleWatch.Stop();
+                        var completeWatch = System.Diagnostics.Stopwatch.StartNew();
+                        Mesh mesh;
+                        using (buildRequest)
+                            mesh = buildRequest.Complete();
+                        completeWatch.Stop();
+                        long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+                        long gcAfter = GC.GetTotalMemory(false);
+                        long meshBytes = Profiler.GetRuntimeMemorySizeLong(mesh);
+                        long triangleCount = mesh.subMeshCount > 0
+                            ? (long)(mesh.GetIndexCount(0) / 3u)
+                            : 0L;
+                        File.AppendAllText(
+                            Path.Combine(outputRoot, name + "_tile-build-metrics.csv"),
+                            key.Z + "," + key.X + "," + key.Y + "," +
+                            data.Width + "," + mesh.vertexCount + "," + triangleCount + "," +
+                            scheduleWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                            completeWatch.Elapsed.TotalMilliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                            meshBytes + "," + allocatedBytes + "," + (gcAfter - gcBefore) + "," +
+                            (long)data.Samples.Length * sizeof(float) + Environment.NewLine);
 
                         if (key.X == center.X && key.Y == center.Y)
                         {
@@ -591,6 +672,29 @@ namespace Regnaris.Editor
                     if (collider != null) UnityEngine.Object.DestroyImmediate(collider);
                 }
 
+                long sceneVertices = 0;
+                long sceneTriangles = 0;
+                long sceneMeshBytes = 0;
+                foreach (Mesh measuredMesh in tileMeshes.Values)
+                {
+                    if (measuredMesh == null) continue;
+                    sceneVertices += measuredMesh.vertexCount;
+                    if (measuredMesh.subMeshCount > 0)
+                        sceneTriangles += measuredMesh.GetIndexCount(0) / 3u;
+                    sceneMeshBytes += Profiler.GetRuntimeMemorySizeLong(measuredMesh);
+                }
+                File.WriteAllText(
+                    Path.Combine(outputRoot, name + "_scene-geometry-metrics.txt"),
+                    "tiles=" + tileMeshes.Count + Environment.NewLine +
+                    "vertices=" + sceneVertices + Environment.NewLine +
+                    "triangles=" + sceneTriangles + Environment.NewLine +
+                    "mesh_runtime_bytes=" + sceneMeshBytes + Environment.NewLine +
+                    "color_space=" + PlayerSettings.colorSpace + Environment.NewLine +
+                    "fog=" + RenderSettings.fog + Environment.NewLine +
+                    "ambient_mode=" + RenderSettings.ambientMode + Environment.NewLine +
+                    "anti_aliasing=" + QualitySettings.antiAliasing + Environment.NewLine +
+                    "shadow_distance=" + QualitySettings.shadowDistance + Environment.NewLine);
+
                 var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
                 {
                     antiAliasing = 4,
@@ -598,6 +702,12 @@ namespace Regnaris.Editor
                 };
                 target.Create();
                 camera.targetTexture = target;
+                CaptureFixedCameraAnchor(camera, hybrid, target, outputRoot, name,
+                    "FAR", tileSize * 0.62f);
+                CaptureFixedCameraAnchor(camera, hybrid, target, outputRoot, name,
+                    "MID", tileSize * 0.30f);
+                CaptureFixedCameraAnchor(camera, hybrid, target, outputRoot, name,
+                    "NEAR", tileSize * 0.12f);
                 if (captureTransition)
                     RenderTransitionSequence(camera, hybrid, outputRoot, name);
                 if (GraphicsSettings.currentRenderPipeline != null)
