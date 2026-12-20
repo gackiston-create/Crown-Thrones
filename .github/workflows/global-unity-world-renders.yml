@@ -1,4 +1,5 @@
 name: REGNARIS Global Unity World Map Renders
+# Global capture requires verified natural masks, real CC0 PBR maps, full-size ocean, and 1025px terrain tiles.
 on:
   push:
     branches: ["agent/**"]
