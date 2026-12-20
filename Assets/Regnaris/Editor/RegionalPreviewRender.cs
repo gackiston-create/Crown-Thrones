@@ -126,6 +126,9 @@ namespace Regnaris.Editor
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
                 "Renderer: Unity Burst RGHT meshes for every tile + runtime shared-edge normal smoothing; Blender FBX imported and checked separately + HybridProjectionCamera (perspective blend 1.0)\n" +
                 "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (single Mercator correction + local mountain-relief enhancement)\n" +
+                "Water: " + (PreviewUseBathymetricWater
+                    ? "same-mesh RGHT bathymetry, no plane/Scene Depth"
+                    : "legacy plane/Scene Depth") + "\n" +
                 "Fixed camera anchors: FAR/MID/NEAR, pitch 45, yaw 32, half-heights 0.62/0.30/0.12 tile widths\n" +
                 "Color space: " + PlayerSettings.colorSpace + "; fog=" + RenderSettings.fog + "; ambient=" + RenderSettings.ambientMode + "\n" +
                 "Graphics device: " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + "\n" +
