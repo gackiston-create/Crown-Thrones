@@ -232,7 +232,7 @@ namespace Regnaris.Editor
 
                 string archive = Path.Combine(root, "BuildData", "REGNARIS_Global_Unity_Map_Renders.zip");
                 if (File.Exists(archive)) File.Delete(archive);
-                ZipFile.CreateFromDirectory(outputRoot, archive, CompressionLevel.Optimal, false);
+                ZipFile.CreateFromDirectory(outputRoot, archive, System.IO.Compression.CompressionLevel.Optimal, false);
                 using (ZipArchive zip = ZipFile.OpenRead(archive))
                 {
                     int pngCount = 0;
