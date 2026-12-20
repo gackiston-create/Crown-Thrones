@@ -137,13 +137,24 @@ def render_real_terrain(obj, output_root, samples):
     destination = os.path.join(output_root, "blender-rght-" + region + ".png")
     scene.render.filepath = destination
     bpy.context.view_layer.objects.active = obj
-    bpy.ops.render.render(write_still=True)
-    if not os.path.isfile(destination) or os.path.getsize(destination) < 4096:
-        raise RuntimeError("Real NOAA Blender preview missing or too small: " + destination)
 
-    bpy.data.objects.remove(camera, do_unlink=True)
-    bpy.data.objects.remove(sun, do_unlink=True)
-    scene.camera = None
+    # The three exported regional tiles intentionally share the same local
+    # origin because Unity positions each tile from its own geographic key.
+    # Isolate the requested object so coincident local meshes cannot stack in
+    # Blender's independent material-reference renders.
+    render_visibility = {item: item.hide_render for item in BUILT_OBJECTS.values()}
+    try:
+        for item in BUILT_OBJECTS.values():
+            item.hide_render = item is not obj
+        bpy.ops.render.render(write_still=True)
+        if not os.path.isfile(destination) or os.path.getsize(destination) < 4096:
+            raise RuntimeError("Real NOAA Blender preview missing or too small: " + destination)
+    finally:
+        for item, was_hidden in render_visibility.items():
+            item.hide_render = was_hidden
+        bpy.data.objects.remove(camera, do_unlink=True)
+        bpy.data.objects.remove(sun, do_unlink=True)
+        scene.camera = None
     print("REGNARIS_BLENDER_REAL_TERRAIN_RENDER=PASS " + destination)
     return destination
 
