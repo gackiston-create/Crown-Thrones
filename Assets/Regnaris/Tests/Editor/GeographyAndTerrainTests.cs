@@ -331,6 +331,28 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void TerrainReliefEnhancer_DoesNotSharpenAMonotonicSlopeWithoutASummit()
+        {
+            const int resolution = 9;
+            var slope = new float[resolution * resolution];
+            for (int z = 0; z < resolution; z++)
+            for (int x = 0; x < resolution; x++)
+                slope[z * resolution + x] = x * 110f + z * 35f;
+
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(slope, resolution, resolution);
+            CollectionAssert.AreEqual(slope, enhanced);
+        }
+
+        [Test]
+        public void NaturalVegetationMask_RecognizesForestButNotWetlandOrShrubland()
+        {
+            Assert.IsTrue(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(43, 91, 48, 255)));
+            Assert.IsTrue(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(47, 105, 83, 255)));
+            Assert.IsFalse(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(83, 129, 111, 255)));
+            Assert.IsFalse(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(116, 128, 62, 255)));
+        }
+
+        [Test]
         public void TerrainReliefEnhancer_PreservesNoDataAndDoesNotEnhanceAcrossIt()
         {
             const int resolution = 9;

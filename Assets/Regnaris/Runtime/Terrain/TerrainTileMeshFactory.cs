@@ -98,21 +98,26 @@ namespace Regnaris.Terrain
                         !Finite(w) || !Finite(e) || !Finite(sw) || !Finite(s) || !Finite(se))
                         continue;
 
-                    float mean = (4f * c + 2f * (n + s + e + w) + nw + ne + sw + se) / 16f;
                     float min = Mathf.Min(c, Mathf.Min(nw, Mathf.Min(n, Mathf.Min(ne, Mathf.Min(w,
                         Mathf.Min(e, Mathf.Min(sw, Mathf.Min(s, se))))))));
                     float max = Mathf.Max(c, Mathf.Max(nw, Mathf.Max(n, Mathf.Max(ne, Mathf.Max(w,
                         Mathf.Max(e, Mathf.Max(sw, Mathf.Max(s, se))))))));
+                    bool isSummit = c >= max - 8f;
+                    bool isBasin = c <= min + 8f;
+                    if (!isSummit && !isBasin)
+                        continue;
+
+                    float mean = (4f * c + 2f * (n + s + e + w) + nw + ne + sw + se) / 16f;
                     float steepest = Mathf.Max(Mathf.Abs(c - n), Mathf.Abs(c - s),
                         Mathf.Abs(c - e), Mathf.Abs(c - w));
                     float residual = c - mean;
-                    float rugged = Smooth(140f, 360f, max - min) * Smooth(25f, 120f, steepest);
-                    float prominence = Smooth(8f, 45f, Mathf.Abs(residual));
+                    float rugged = Smooth(220f, 520f, max - min) * Smooth(40f, 150f, steepest);
+                    float prominence = Smooth(20f, 80f, Mathf.Abs(residual));
                     float edge = Mathf.Clamp01(Mathf.Min(
                         Mathf.Min(row * 0.5f, (height - 1 - row) * 0.5f),
                         Mathf.Min(column * 0.5f, (width - 1 - column) * 0.5f)));
-                    enhanced[index] = c + Mathf.Clamp(residual * 0.55f * rugged * prominence,
-                        -120f, 120f) * edge;
+                    enhanced[index] = c + Mathf.Clamp(residual * 0.32f * rugged * prominence,
+                        -70f, 70f) * edge;
                 }
             }
             return enhanced;

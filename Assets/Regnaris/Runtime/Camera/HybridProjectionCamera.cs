@@ -20,7 +20,7 @@ namespace Regnaris.CameraSystem
         [SerializeField, Range(0f, 1f)] private float perspectiveFullZoom = 0.98f;
         [SerializeField, Range(0, 24)] private int maximumTileZoom = 11;
         [SerializeField, Range(45f, 90f)] private float orthographicPitch = 90f;
-        [SerializeField, Range(0f, 89f)] private float cameraPitch = 32f;
+        [SerializeField, Range(0f, 89f)] private float cameraPitch = 55f;
         [SerializeField] private float cameraYaw;
         [SerializeField, Min(0.01f)] private float minimumNearClip = 0.1f;
         [SerializeField, Min(100f)] private float maximumFarClip = 50000000f;
@@ -53,6 +53,16 @@ namespace Regnaris.CameraSystem
         {
             get => terrainReliefCeiling;
             set => terrainReliefCeiling = Mathf.Max(0f, value);
+        }
+
+        public float CameraPitch
+        {
+            get => cameraPitch;
+            set
+            {
+                cameraPitch = Mathf.Clamp(value, 0f, 89f);
+                ApplyProjection();
+            }
         }
 
         public float CurrentAspect => ResolveAspect();

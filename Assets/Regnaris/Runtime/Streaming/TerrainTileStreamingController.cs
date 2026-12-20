@@ -106,7 +106,7 @@ namespace Regnaris.Terrain
         [SerializeField, Range(1, 8)] private int maxConcurrentFileReads = 4;
         [SerializeField, Range(9, 256)] private int maxResidentTiles = 96;
         [SerializeField, Range(16, 512)] private int jobBatchSize = 128;
-        [SerializeField] private float verticalScale = 1f;
+        [SerializeField] private float verticalScale = 4f;
         [SerializeField] private HybridProjectionCamera hybridCamera;
         [SerializeField, Range(0, 30)] private int initialDataZoom = 0;
         [SerializeField, Range(-85, 85)] private float initialLatitude;
@@ -151,6 +151,16 @@ namespace Regnaris.Terrain
         public int PendingMeshCount => buildRequests.Count;
         public int ActiveZoom => activeZoom;
         public int EffectiveZoom => effectiveZoom;
+
+        public float VerticalScale
+        {
+            get => verticalScale;
+            set
+            {
+                verticalScale = Mathf.Clamp(value, 0.1f, 8f);
+                UpdateCameraReliefCeiling();
+            }
+        }
 
         private async void Start()
         {
@@ -1042,35 +1052,58 @@ namespace Regnaris.Terrain
             if (residentTiles.Count == 0 || manifestResolution < 2)
                 return;
 
-            int intervals = manifestResolution - 1;
-            long worldSampleCount = (1L << effectiveZoom) * intervals;
-            var normalArrays = new Dictionary<TileKey, Vector3[]>();
-            var normalSums = new Dictionary<SharedTerrainVertexKey, Vector3>();
-            var references = new Dictionary<SharedTerrainVertexKey, List<SharedTerrainVertexReference>>();
-
+            var meshes = new Dictionary<TileKey, Mesh>();
             foreach (KeyValuePair<TileKey, GameObject> pair in residentTiles)
             {
                 if (pair.Value == null)
                     continue;
 
                 TerrainTileView view = pair.Value.GetComponent<TerrainTileView>();
-                Mesh mesh = view != null ? view.SharedMesh : null;
+                if (view != null && view.SharedMesh != null)
+                    meshes[pair.Key] = view.SharedMesh;
+            }
+
+            SmoothTileMeshEdgesForPreview(meshes, effectiveZoom, manifestResolution);
+        }
+
+        /// <summary>
+        /// Applies the same shared-edge normal averaging used by streamed runtime
+        /// tiles to an already-built tile mesh set. Editor previews call this so
+        /// they represent the runtime shading path rather than a mixed FBX/Burst seam.
+        /// </summary>
+        public static void SmoothTileMeshEdgesForPreview(
+            IReadOnlyDictionary<TileKey, Mesh> tileMeshes,
+            int zoom,
+            int resolution)
+        {
+            if (tileMeshes == null || tileMeshes.Count == 0 || resolution < 2)
+                return;
+
+            int intervals = resolution - 1;
+            long worldSampleCount = (1L << Mathf.Clamp(zoom, 0, 30)) * intervals;
+            var normalArrays = new Dictionary<TileKey, Vector3[]>();
+            var normalSums = new Dictionary<SharedTerrainVertexKey, Vector3>();
+            var references = new Dictionary<SharedTerrainVertexKey, List<SharedTerrainVertexReference>>();
+
+            foreach (KeyValuePair<TileKey, Mesh> pair in tileMeshes)
+            {
+                Mesh mesh = pair.Value;
                 if (mesh == null)
                     continue;
 
                 Vector3[] normals = mesh.normals;
-                if (normals == null || normals.Length != manifestResolution * manifestResolution)
+                if (normals == null || normals.Length != resolution * resolution)
                     continue;
 
                 normalArrays[pair.Key] = normals;
 
-                for (int row = 0; row < manifestResolution; row++)
+                for (int row = 0; row < resolution; row++)
                 {
                     AddSharedTerrainNormal(
-                        pair.Key, row, 0, row * manifestResolution,
+                        pair.Key, row, 0, row * resolution,
                         intervals, worldSampleCount, normals, normalSums, references);
                     AddSharedTerrainNormal(
-                        pair.Key, row, intervals, (row * manifestResolution) + intervals,
+                        pair.Key, row, intervals, (row * resolution) + intervals,
                         intervals, worldSampleCount, normals, normalSums, references);
                 }
 
@@ -1081,7 +1114,7 @@ namespace Regnaris.Terrain
                         intervals, worldSampleCount, normals, normalSums, references);
                     AddSharedTerrainNormal(
                         pair.Key, intervals, column,
-                        (intervals * manifestResolution) + column,
+                        (intervals * resolution) + column,
                         intervals, worldSampleCount, normals, normalSums, references);
                 }
             }
@@ -1101,14 +1134,8 @@ namespace Regnaris.Terrain
 
             foreach (KeyValuePair<TileKey, Vector3[]> pair in normalArrays)
             {
-                if (residentTiles.TryGetValue(pair.Key, out GameObject tileObject) &&
-                    tileObject != null)
-                {
-                    TerrainTileView view = tileObject.GetComponent<TerrainTileView>();
-                    Mesh mesh = view != null ? view.SharedMesh : null;
-                    if (mesh != null)
-                        mesh.normals = pair.Value;
-                }
+                if (tileMeshes.TryGetValue(pair.Key, out Mesh mesh) && mesh != null)
+                    mesh.normals = pair.Value;
             }
         }
 

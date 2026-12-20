@@ -26,6 +26,11 @@ class TerrainReliefTests(unittest.TestCase):
         self.assertEqual(500.0, enhanced[0])
         self.assertEqual(0.0, enhanced[-1])
 
+    def test_monotonic_slope_without_a_summit_is_not_sharpened(self):
+        size = 9
+        slope = [x * 110.0 + z * 35.0 for z in range(size) for x in range(size)]
+        self.assertEqual(slope, enhance_height_samples(slope, size, size))
+
     def test_nodata_is_preserved_and_blocks_local_enhancement(self):
         size = 9
         samples = [0.0] * (size * size)

@@ -359,3 +359,13 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Raise preview geometry from 513x513 to full 1025x1025 source sampling and vertical exaggeration from 3x to 4x. Improve direct lighting, directional shadows, PBR normal response, and natural-forest canopy breakup driven by the verified natural-cover mask.
 - Add automated tests for hill preservation, peak sharpening, NoData and tile-edge behavior, plus render-image checks for blank, flat, noisy and banded output.
 - This pass is not counted as a completed visual-quality lap until fresh Unity renders are visually inspected. The regional-preview workflow still does not package the natural-cover mask, so forest canopy shading is implemented for runtime tiles with valid masks but is not yet visually certified in these preview images. No individual 3D tree instancing is claimed in this pass.
+
+
+### Graphics/vegetation pass 010: runtime-equivalent terrain, summit-only relief and instanced forests (2026-12-20; verification pending)
+- Unity run #50606554848 produced full-resolution previews and clean finite mesh bounds, but the visual-quality gate rejected high-frequency speckle. The renders still showed a dark horizon band and visible seams.
+- Root-cause review found the regional preview mixed a Blender FBX center tile with Unity Burst neighbor tiles, while the actual streamer uses Burst meshes for every tile and averages shared-edge normals. The preview is being aligned to the all-Burst runtime path, with Blender FBX retained as an independent import/extent check.
+- The runtime streamer was still at verticalScale=1 while the preview used 4x. Align the real runtime with a configurable 4x default and the same oblique camera pitch.
+- Replace generic 3x3 high-pass sharpening with a summit/basin gate: only local extrema in genuinely rugged, steep terrain are accentuated. Monotonic slopes and rounded hills must remain unchanged.
+- Reduce excessive micro-normal/texture strength, brighten the terrain palette, and raise the preview camera pitch to remove the black sky band.
+- Add low-poly instanced tree clusters driven by the real forest/mangrove mask. Keep CPU-readable masks, exclude wetlands/shrubland from tree placement, and cap per-tile instances for mobile performance.
+- Next verification: seam-height report, Unity render inspection, speckle gate, forest-mask classification tests, and runtime compile.

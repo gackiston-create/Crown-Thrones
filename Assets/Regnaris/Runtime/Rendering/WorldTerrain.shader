@@ -2,14 +2,14 @@ Shader "Regnaris/WorldTerrain"
 {
     Properties
     {
-        _LowColor ("Low Elevation", Color) = (0.24, 0.32, 0.21, 1)
-        _HighColor ("High Elevation", Color) = (0.49, 0.47, 0.34, 1)
-        _RockColor ("Exposed Rock", Color) = (0.47, 0.43, 0.36, 1)
+        _LowColor ("Low Elevation", Color) = (0.30, 0.42, 0.25, 1)
+        _HighColor ("High Elevation", Color) = (0.58, 0.56, 0.40, 1)
+        _RockColor ("Exposed Rock", Color) = (0.56, 0.54, 0.49, 1)
         _HeightScale ("Height Blend Scale", Float) = 0.00018
-        _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.74
-        _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.93
+        _RockSlopeStart ("Rock Slope Start", Range(0, 1)) = 0.80
+        _RockSlopeEnd ("Rock Slope End", Range(0, 1)) = 0.95
         _DetailScale ("Surface Detail Scale", Float) = 0.00016
-        _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.14
+        _DetailStrength ("Surface Detail Strength", Range(0, 0.2)) = 0.08
         _NaturalMask ("Natural Land Cover", 2D) = "black" {}
         _NaturalMaskEnabled ("Natural Land Cover Enabled", Float) = 0
         _NaturalMaskStrength ("Natural Land Cover Blend", Range(0, 1)) = 0.74
@@ -19,9 +19,9 @@ Shader "Regnaris/WorldTerrain"
         _GroundRoughness ("CC0 Ground Roughness", 2D) = "gray" {}
         _RockNormal ("CC0 Rock Normal", 2D) = "bump" {}
         _GroundNormal ("CC0 Ground Normal", 2D) = "bump" {}
-        _PbrNormalStrength ("PBR Normal Strength", Range(0, 1)) = 0.42
+        _PbrNormalStrength ("PBR Normal Strength", Range(0, 1)) = 0.26
         _PbrTextureScale ("PBR World Texture Scale", Float) = 0.0005
-        _PbrTextureStrength ("PBR Texture Strength", Range(0, 1)) = 0.56
+        _PbrTextureStrength ("PBR Texture Strength", Range(0, 1)) = 0.42
     }
 
     SubShader
@@ -234,8 +234,8 @@ Shader "Regnaris/WorldTerrain"
                                 smoothness * pbrBlend * 0.16h;
 
                 half4 naturalMask = SAMPLE_TEXTURE2D(_NaturalMask, sampler_NaturalMask, input.uv);
-                half forestSignal = saturate((naturalMask.g - naturalMask.r * 1.5h) * 8.0h);
-                forestSignal *= 1.0h - step(naturalMask.g + 0.02h, naturalMask.b);
+                half forestSignal = saturate((naturalMask.g - naturalMask.r * 3.0h) * 40.0h);
+                forestSignal *= 1.0h - step(naturalMask.g * 0.90h, naturalMask.b);
 
                 float canopyA = ValueNoise(float3(stablePositionWS.xz * 0.0018, 17.3));
                 float canopyB = ValueNoise(float3(stablePositionWS.xz * 0.0047, 73.1));

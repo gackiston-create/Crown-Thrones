@@ -97,7 +97,7 @@ namespace Regnaris.Editor
                 Path.Combine(outputRoot, "preview-report.txt"),
                 "Source: NOAA ETOPO 2022 15 Arc-Second, EGM2008, CC0 1.0\n" +
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
-                "Renderer: Blender RGHT-to-FBX center mesh + Unity Burst RGHT neighbouring meshes + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Renderer: Unity Burst RGHT meshes for every tile + runtime shared-edge normal smoothing; Blender FBX imported and checked separately + HybridProjectionCamera (perspective blend 1.0)\n" +
                 "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (single Mercator correction + local mountain-relief enhancement)\n" +
                 "Graphics device: " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + "\n" +
                 "Rendered regions: " + completed + "\n");
@@ -382,6 +382,74 @@ namespace Regnaris.Editor
                 ", startProjectionBlend=0, endProjectionBlend=1, output=" + sequenceRoot);
         }
 
+        private static string BuildTileSeamReport(
+            Dictionary<TileKey, Mesh> meshes,
+            Dictionary<TileKey, Vector3> origins,
+            int resolution)
+        {
+            float maximumHeightDelta = 0f;
+            float maximumHorizontalDelta = 0f;
+            int comparedSamples = 0;
+
+            foreach (KeyValuePair<TileKey, Mesh> pair in meshes)
+            {
+                TileKey key = pair.Key;
+                Mesh meshA = pair.Value;
+                if (meshA == null || !origins.TryGetValue(key, out Vector3 originA))
+                    continue;
+
+                Vector3[] verticesA = meshA.vertices;
+                if (verticesA.Length != resolution * resolution)
+                    continue;
+
+                TileKey eastKey = new TileKey(key.Zoom, key.X + 1, key.Y);
+                if (meshes.TryGetValue(eastKey, out Mesh eastMesh) &&
+                    eastMesh != null && origins.TryGetValue(eastKey, out Vector3 eastOrigin))
+                {
+                    Vector3[] eastVertices = eastMesh.vertices;
+                    if (eastVertices.Length == verticesA.Length)
+                    {
+                        for (int row = 0; row < resolution; row++)
+                        {
+                            Vector3 a = originA + verticesA[row * resolution + resolution - 1];
+                            Vector3 b = eastOrigin + eastVertices[row * resolution];
+                            maximumHeightDelta = Mathf.Max(maximumHeightDelta, Mathf.Abs(a.y - b.y));
+                            maximumHorizontalDelta = Mathf.Max(maximumHorizontalDelta,
+                                Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z)));
+                            comparedSamples++;
+                        }
+                    }
+                }
+
+                TileKey southKey = new TileKey(key.Zoom, key.X, key.Y + 1);
+                if (meshes.TryGetValue(southKey, out Mesh southMesh) &&
+                    southMesh != null && origins.TryGetValue(southKey, out Vector3 southOrigin))
+                {
+                    Vector3[] southVertices = southMesh.vertices;
+                    if (southVertices.Length == verticesA.Length)
+                    {
+                        int southEdgeA = 0;
+                        int northEdgeB = (resolution - 1) * resolution;
+                        for (int column = 0; column < resolution; column++)
+                        {
+                            Vector3 a = originA + verticesA[southEdgeA + column];
+                            Vector3 b = southOrigin + southVertices[northEdgeB + column];
+                            maximumHeightDelta = Mathf.Max(maximumHeightDelta, Mathf.Abs(a.y - b.y));
+                            maximumHorizontalDelta = Mathf.Max(maximumHorizontalDelta,
+                                Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z)));
+                            comparedSamples++;
+                        }
+                    }
+                }
+            }
+
+            return "Shared edge samples: " + comparedSamples +
+                   "\nMaximum height mismatch: " +
+                   maximumHeightDelta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m" +
+                   "\nMaximum horizontal mismatch: " +
+                   maximumHorizontalDelta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m";
+        }
+
         private static void RenderRegion(
             string name,
             double latitude,
@@ -406,25 +474,28 @@ namespace Regnaris.Editor
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.055f, 0.075f, 0.105f, 1f);
+            camera.backgroundColor = new Color(0.34f, 0.42f, 0.45f, 1f);
             camera.fieldOfView = 48f;
             camera.aspect = (float)ImageWidth / ImageHeight;
             HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
             hybrid.TerrainReliefCeiling = 9000f * PreviewVerticalExaggeration * 2f;
             hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.30f);
+            hybrid.CameraPitch = 55f;
 
             var lightObject = new GameObject("REGNARIS Preview Key Light");
             Light keyLight = lightObject.AddComponent<Light>();
             keyLight.type = LightType.Directional;
-            keyLight.intensity = 1.15f;
+            keyLight.intensity = 1.20f;
             keyLight.shadows = LightShadows.Soft;
-            keyLight.shadowStrength = 0.78f;
+            keyLight.shadowStrength = 0.72f;
             keyLight.shadowResolution = LightShadowResolution.High;
             lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
-            RenderSettings.ambientLight = new Color(0.38f, 0.40f, 0.36f);
+            RenderSettings.ambientLight = new Color(0.48f, 0.50f, 0.45f);
 
             var meshObjects = new List<GameObject>();
             var ownedMeshes = new List<Mesh>();
+            var tileMeshes = new Dictionary<TileKey, Mesh>();
+            var tileOrigins = new Dictionary<TileKey, Vector3>();
             try
             {
                 for (int dy = -1; dy <= 1; dy++)
@@ -448,22 +519,34 @@ namespace Regnaris.Editor
                             (float)(bounds.West - projectedCenter.Easting),
                             0f,
                             (float)(bounds.South - projectedCenter.Northing));
+                        string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
+                        RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
+                        Mesh mesh = TerrainTileMeshFactory.Build(
+                            data, key, previewFrame, PreviewVerticalExaggeration);
 
-                        Mesh mesh;
                         if (key.X == center.X && key.Y == center.Y)
                         {
-                            // The center tile is exported by Blender from this exact
-                            // verified RGHT tile and imported as a native Unity FBX mesh.
-                            mesh = LoadBlenderTerrainMesh(name, (float)bounds.Width);
+                            // Import the Blender FBX as an independent parity check,
+                            // but render the same Burst mesh path used by every runtime tile.
+                            Mesh blenderReference = LoadBlenderTerrainMesh(name, (float)bounds.Width);
+                            try
+                            {
+                                float minDelta = Mathf.Abs(blenderReference.bounds.min.y - mesh.bounds.min.y);
+                                float maxDelta = Mathf.Abs(blenderReference.bounds.max.y - mesh.bounds.max.y);
+                                if (minDelta > 2f || maxDelta > 2f)
+                                    Debug.LogWarning(
+                                        "REGNARIS Blender/Burst vertical extent differs for " + name +
+                                        ": minDelta=" + minDelta + "m, maxDelta=" + maxDelta + "m.");
+                            }
+                            finally
+                            {
+                                UnityEngine.Object.DestroyImmediate(blenderReference);
+                            }
                         }
-                        else
-                        {
-                            string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
-                            RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
-                            mesh = TerrainTileMeshFactory.Build(
-                                data, key, previewFrame, PreviewVerticalExaggeration);
-                        }
+
                         ownedMeshes.Add(mesh);
+                        tileMeshes.Add(key, mesh);
+                        tileOrigins.Add(key, localOrigin);
                         var tileObject = new GameObject("Terrain " + key);
                         tileObject.transform.SetParent(root.transform, false);
                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -476,6 +559,24 @@ namespace Regnaris.Editor
                 if (meshObjects.Count < 4)
                     throw new InvalidDataException(
                         "Only " + meshObjects.Count + " neighbouring tiles were available for " + name + ".");
+
+                int previewResolution = 0;
+                foreach (Mesh tileMesh in tileMeshes.Values)
+                {
+                    if (tileMesh != null)
+                    {
+                        previewResolution = Mathf.RoundToInt(Mathf.Sqrt(tileMesh.vertexCount));
+                        break;
+                    }
+                }
+                if (previewResolution < 2)
+                    throw new InvalidDataException("Could not determine the regional terrain mesh resolution.");
+
+                string seamReport = BuildTileSeamReport(tileMeshes, tileOrigins, previewResolution);
+                File.WriteAllText(Path.Combine(outputRoot, name + "_tile-seam-report.txt"), seamReport);
+                Debug.Log("REGNARIS tile seam report " + name + ": " + seamReport);
+                TerrainTileStreamingController.SmoothTileMeshEdgesForPreview(
+                    tileMeshes, PreviewZoom, previewResolution);
 
                 if (waterMaterial != null)
                 {
