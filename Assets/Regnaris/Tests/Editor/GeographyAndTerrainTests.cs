@@ -302,6 +302,64 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void TerrainMeshResampler_PreservesGridCornersAndAllFourEdges()
+        {
+            const int sourceResolution = 5;
+            var source = new float[sourceResolution * sourceResolution];
+            for (int y = 0; y < sourceResolution; y++)
+            for (int x = 0; x < sourceResolution; x++)
+                source[y * sourceResolution + x] = y * 100f + x * 10f;
+
+            float[] sampled = TerrainTileMeshFactory.ResampleGrid(source, 5, 3);
+            Assert.AreEqual(9, sampled.Length);
+            Assert.AreEqual(source[0], sampled[0], 1e-5f);
+            Assert.AreEqual(source[4], sampled[2], 1e-5f);
+            Assert.AreEqual(source[20], sampled[6], 1e-5f);
+            Assert.AreEqual(source[24], sampled[8], 1e-5f);
+            Assert.AreEqual(source[2], sampled[1], 1e-5f);
+            Assert.AreEqual(source[22], sampled[7], 1e-5f);
+            Assert.AreEqual(source[10], sampled[3], 1e-5f);
+            Assert.AreEqual(source[14], sampled[5], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainMeshResampler_UsesDeterministicBilinearSampling()
+        {
+            var source = new float[16];
+            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+                source[y * 4 + x] = x + y * 10f;
+
+            float[] first = TerrainTileMeshFactory.ResampleGrid(source, 4, 3);
+            float[] second = TerrainTileMeshFactory.ResampleGrid(source, 4, 3);
+            CollectionAssert.AreEqual(first, second);
+            Assert.AreEqual(16.5f, first[4], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainMeshResampler_PropagatesNoDataInsteadOfInventingHeights()
+        {
+            var source = new float[16];
+            for (int i = 0; i < source.Length; i++)
+                source[i] = i;
+            source[1 * 4 + 1] = float.NaN;
+
+            float[] sampled = TerrainTileMeshFactory.ResampleGrid(source, 4, 3);
+            Assert.IsTrue(float.IsNaN(sampled[4]));
+            Assert.IsFalse(float.IsNaN(sampled[0]));
+            Assert.IsFalse(float.IsNaN(sampled[8]));
+        }
+
+        [Test]
+        public void TerrainMeshResampler_RejectsUpsamplingAndInvalidDimensions()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                TerrainTileMeshFactory.ResampleGrid(new float[9], 3, 4));
+            Assert.Throws<ArgumentException>(() =>
+                TerrainTileMeshFactory.ResampleGrid(new float[8], 3, 2));
+        }
+
+        [Test]
         public void TerrainReliefEnhancer_LeavesGentleRollingHillsRounded()
         {
             const int resolution = 9;
