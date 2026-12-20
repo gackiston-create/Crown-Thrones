@@ -3,11 +3,11 @@
 Branch: `agent/regional-preview-self-trigger`
 Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, rendering and delivery.
 
-## Counters
+## Counters (reset for the 2026-12-20 visual-quality mission)
 
-- Package A (photorealistic graphics + true 3D geometry): **8 / 100**
-- Package B (bug-fixing): **8 / ~10**
-- Package C (render generation and delivery reliability): **10 / ~10**
+- New mission laps completed: **0 / 60**
+- Lap numbering is sequential only. The previous A/B/C quota counters are obsolete and are not targets.
+- GitHub Actions quota is not treated as a blocker for this public repository; avoid wasteful runs, but do not stop useful work because of the old counters.
 
 ## Baseline (not counted as a lap)
 
@@ -403,3 +403,35 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The current preview has all ten species visible, but the result remains stylized/low-poly: oak/cherry/maple/birch canopies are still too uniform, spruce/pine needle structure is spiky, willow and acacia silhouettes need more natural branching, and palm fronds are still too graphic. The bark response is improved but trunk silhouettes and surface detail remain simple.
 - **Visual QA: NOT APPROVED.** Do not integrate into gameplay or label the library final. Continue with a more fundamental botanical architecture/material redesign, not merely more density. The latest artifact is an inspection candidate only.
 - Latest source commit before this log: `9eb65dc9e79f8a70513ea38f93b981578fe279dfa7b78df1734e9329e8442062`; branch remains `agent/regional-preview-self-trigger`.
+
+
+## New mission: Victoria 3 visual target (started 2026-12-20)
+
+### Reference image inspection
+- User supplied `Renders.zip` with three screenshots (1920x1080 WebP, 1600x900 JPEG, 1920x1080 PNG). All three were extracted and visually inspected in the current work environment.
+- Visual target: oblique close-to-medium terrain view, roughly 45-degree camera pitch; turquoise shallow water grading to deeper blue; bright pale seabed/surf at shore; irregular rocky coastal cliffs and small coves; smooth rounded terrain forms with layered grass/soil/rock textures; fine surface breakup from materials, normals and lighting rather than dense polygon noise; snow on high summits where geographically appropriate; soft distant atmospheric haze and directional valley shading.
+- Ignore UI panels, icons, labels, roads, ports, cities, farms and all other human-made structures. No game assets or textures are to be copied.
+- Three repeatable camera anchors to standardize next renders: FAR = 45-degree pitch, broad regional landmass with coast; MID = 45-degree pitch, coast + rolling hills + inland relief; NEAR = 45-degree pitch, coastal cliff/cove + surface detail. Exact world coordinates, yaw, distance/FOV and framing must be defined in the capture script and recorded with the first baseline render before comparisons.
+- Reference images are present in the session workspace under `/mnt/data/reference/`; **repository tracking of the binary reference images is not yet verified**. Do not claim they are committed until the branch tree confirms it.
+
+### Stage status (new mission; do not inherit old completion claims)
+| Stage | Status | Exit evidence |
+|---|---|---|
+| 1. Baseline measurements | NOT MET | Need same-commit Unity renders at FAR/MID/NEAR, transition video, total scene triangles/vertices per zoom, tile build time, GC, mesh/texture memory, Color Space, raycast and render settings. Existing old screenshots/video are not equivalent to the required fixed anchors. |
+| 2. Geometry and mobile budgets | NOT STARTED | No measured per-zoom scene budgets or accepted A/B structural candidate yet. |
+| 3. Tile seams and Mercator | NOT STARTED | Need quantitative edge-height/normal/color discontinuity metrics and visual confirmation at all anchors. |
+| 4. Dark/NoData regions | NOT STARTED | Cause must be classified per region from source samples, normals and render evidence. |
+| 5. Water | NOT STARTED | Need shore continuity, depth gradient, seabed/foam, and FFT-based moire checks. |
+| 6. Lighting and materials | NOT STARTED | Need measured histogram plus visual checks for soft AO/shadows, fog, slope-based rock, blended surfaces and detail. |
+| 7. Streaming and 2D-to-3D transition | NOT STARTED | Need clean 61-frame video, optical-flow/SSIM/timing evidence and explanation of the 1.4s bulge. |
+| 8. Fine detail / vegetation | NOT STARTED | Conditional on measured mobile budgets; may be explicitly rejected if over budget. |
+| 9. Full regression review | NOT STARTED | Must be last two stages and cover all prior changes. |
+| 10. Final render/video repeatability | NOT STARTED | Must pass two consecutive stable final runs; APK test if license workflow works. |
+
+### First inspection facts
+- The remote branch at mission start was `agent/regional-preview-self-trigger`, head `2e29bf5b4ce76d5e17fa6c3c114aa745ce53333812c1119adde50de75cb919a0`. Work is being isolated on `agent/victoria-visual-quality`; do not modify `main`.
+- Existing LAPS documents extensive prior experiments, but the latest recorded Unity visuals were not accepted: visible tile boundaries/overlap, terrain-water gaps, dark upper band, and a transition that only partially recovered terrain framing. These are historical observations, not proof of the current branch output.
+- Existing regional workflow captures three named geographic areas, but its camera anchors are not yet documented as FAR/MID/NEAR. It must be inspected and likely extended rather than assuming it already satisfies the new baseline.
+- Existing global Unity workflow run [50636883454](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50636883454) was active at inspection. Natural-mask generation had reached global tile generation after all source-download steps completed. Its result is not yet known and is not counted as a mission lap.
+- A local working-tree `git status` is unavailable in this session because there is no persistent local checkout; remote branch/tree and commit state are the authoritative status. Do not claim local status was clean.
+- No mission lap has been counted yet.
