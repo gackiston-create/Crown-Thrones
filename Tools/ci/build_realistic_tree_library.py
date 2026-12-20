@@ -28,9 +28,14 @@ def material(name, color, roughness=0.82, subsurface=0.0):
     nodes=m.node_tree.nodes; links=m.node_tree.links
     noise=nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=24 if "Bark" in name else 7
     noise.inputs["Detail"].default_value=4.2; noise.inputs["Roughness"].default_value=.72
-    bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.28 if "Bark" in name else .08
-    bump.inputs["Distance"].default_value=.075 if "Bark" in name else .018
+    bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.32 if "Bark" in name else .08
+    bump.inputs["Distance"].default_value=.09 if "Bark" in name else .018
     links.new(noise.outputs["Fac"],bump.inputs["Height"]); links.new(bump.outputs["Normal"],p.inputs["Normal"])
+    if "Bark" in name:
+        ramp=nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(*tuple(c*.48 for c in color),1)
+        ramp.color_ramp.elements[1].position=.78; ramp.color_ramp.elements[1].color=(*tuple(min(1,v*1.48) for v in color),1)
+        links.new(noise.outputs["Fac"],ramp.inputs["Fac"]); links.new(ramp.outputs["Color"],p.inputs["Base Color"])
     return m
 
 BARK = {
@@ -228,9 +233,9 @@ def make_tree(species, origin, seed):
         for q in range(count):
             d=(axis+Vector((rng.uniform(-.85,.85),rng.uniform(-.85,.85),rng.uniform(-.25,.9)))).normalized()
             base=p+Vector((rng.uniform(-.055,.055),rng.uniform(-.055,.055),rng.uniform(-.045,.045)))
-            length={"oak":.19,"birch":.15,"cherry":.16,"acacia":.105,"maple":.18,
-                    "poplar":.17,"willow":.13}.get(species,.16)*rng.uniform(.72,1.22)
-            width=length*({"birch":.25,"willow":.17,"poplar":.24,"acacia":.12}.get(species,.43))
+            length={"oak":.19,"birch":.17,"cherry":.16,"acacia":.16,"maple":.18,
+                    "poplar":.21,"willow":.19}.get(species,.16)*rng.uniform(.72,1.22)
+            width=length*({"birch":.28,"willow":.25,"poplar":.29,"acacia":.25}.get(species,.43))
             if species=="cherry" and rng.random()<.78:
                 # Small five-petal blossom clusters, not pink spherical blobs.
                 for petal in range(5):
@@ -350,9 +355,9 @@ def make_tree(species, origin, seed):
                         leaf_at(tip,Vector((0,0,-1)),12)
         # Fill the crown with leaf-bearing twig ends, never with opaque ellipsoid blobs.
         # Extra fine shoots are scattered through the crown volume to prevent a skeletal look.
-        for _ in range(2600 if species in ("oak","maple","cherry","birch") else 1900):
+        for _ in range(3000 if species in ("oak","maple","cherry","birch","acacia","willow") else 2400):
             t=rng.random()
-            z=height*(.45+.43*t)
+            z=height*(.79+.08*rng.random()) if species=="acacia" else height*(.45+.43*t)
             if species=="poplar": rx,ry=.72,.67
             elif species=="acacia": rx,ry=2.65,2.35
             elif species=="willow": rx,ry=1.85,1.65
