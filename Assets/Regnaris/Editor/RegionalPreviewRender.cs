@@ -376,6 +376,10 @@ namespace Regnaris.Editor
                     // Persist after each frame. On a retained workspace, the next
                     // invocation resumes from valid PNGs instead of rerendering them.
                     File.WriteAllText(timingPath, timing.ToString());
+                    if (index % 5 == 0 || index == frameCount - 1)
+                        Debug.Log("REGNARIS_TRANSITION_PROGRESS " + index + "/" +
+                            (frameCount - 1) + " rendered; " + newlyRenderedFrames +
+                            " new, " + resumedFrames + " resumed.");
                 }
             }
             finally
