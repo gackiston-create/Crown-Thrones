@@ -36,9 +36,9 @@ class PolygonHierarchyRasterizationTests(unittest.TestCase):
             layers = []
             geometries = [
                 [polygon(-20, -20, 20, 20)],
-                [polygon(-5, -5, 5, 5)],
-                [polygon(-1, -1, 1, 1)],
-                [polygon(-0.2, -0.2, 0.2, 0.2)],
+                [polygon(-10, -10, 10, 10)],
+                [polygon(-3, -3, 3, 3)],
+                [polygon(-1.2, -1.2, 1.2, 1.2)],
             ]
             for level in range(1, 5):
                 path = root / f"L{level}.gpkg"
@@ -47,9 +47,9 @@ class PolygonHierarchyRasterizationTests(unittest.TestCase):
 
             mask = rasterize_tile(layers, 0, 0, 0, 257)
             self.assertEqual(int(mask[128, 128]), 0)  # L4 pond: water
-            self.assertEqual(int(mask[128, 132]), 1)  # L3 island: land
-            self.assertEqual(int(mask[128, 134]), 0)  # L2 lake: water
-            self.assertEqual(int(mask[128, 145]), 1)  # L1 land: land
+            self.assertEqual(int(mask[128, 130]), 1)  # L3 island: land
+            self.assertEqual(int(mask[128, 135]), 0)  # L2 lake: water
+            self.assertEqual(int(mask[128, 142]), 1)  # L1 land: land
             self.assertEqual(int(mask[0, 0]), 0)      # open ocean: water
 
     def test_empty_polygon_layers_produce_ocean_mask(self) -> None:
