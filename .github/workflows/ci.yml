@@ -399,12 +399,13 @@ jobs:
 
   android-development-build:
     name: Android Development APK
-    needs: [license-check, world-terrain-data, natural-river-data, unity-editmode]
+    needs: [license-check, world-terrain-data, natural-river-data, polygon-land-water-data, unity-editmode]
     if: >-
       always() &&
       needs.license-check.result == 'success' &&
       needs.world-terrain-data.result == 'success' &&
       needs.natural-river-data.result == 'success' &&
+      needs.polygon-land-water-data.result == 'success' &&
       (needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped') &&
       needs.license-check.outputs.personal_ready == 'true' &&
       ((github.event_name == 'workflow_dispatch' && inputs.build_android) ||
@@ -440,6 +441,11 @@ jobs:
         with:
           name: REGNARIS-natural-world-data
           path: Assets/StreamingAssets/NaturalLandCover
+      - name: Download generated polygon land-water data
+        uses: actions/download-artifact@v8
+        with:
+          name: REGNARIS-land-water-data
+          path: Assets/StreamingAssets/LandWater
       - name: Check Unity Personal login secrets
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
