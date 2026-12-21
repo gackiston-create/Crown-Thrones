@@ -91,6 +91,24 @@ namespace Regnaris.Terrain
             propertyBlock.SetTexture(LandWaterMaskId, texture);
             propertyBlock.SetFloat(LandWaterMaskEnabledId, texture != null ? 1f : 0f);
             meshRenderer.SetPropertyBlock(propertyBlock);
+
+            // The bathymetric water mesh is a sibling renderer using the same
+            // tile UVs. Apply the same polygon topology so below-sea-level land
+            // is not rendered as ocean merely because its DEM height is negative.
+            Transform waterTransform = transform.Find("Bathymetric Water");
+            if (waterTransform != null)
+            {
+                MeshRenderer waterRenderer = waterTransform.GetComponent<MeshRenderer>();
+                if (waterRenderer != null)
+                {
+                    var waterBlock = new MaterialPropertyBlock();
+                    waterRenderer.GetPropertyBlock(waterBlock);
+                    waterBlock.SetTexture(LandWaterMaskId, texture);
+                    waterBlock.SetFloat(
+                        LandWaterMaskEnabledId, texture != null ? 1f : 0f);
+                    waterRenderer.SetPropertyBlock(waterBlock);
+                }
+            }
         }
 
         private void RefreshVegetation()
