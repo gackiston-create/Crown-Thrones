@@ -6,6 +6,8 @@ Shader "Regnaris/WorldWaterBathymetric"
         _DeepColor ("Deep Water", Color) = (0.012, 0.10, 0.25, 1)
         _FoamColor ("Coastal Foam", Color) = (0.86, 0.94, 0.90, 1)
         _HeightMap ("Per-tile Bathymetric Height", 2D) = "black" {}
+        _LandWaterMask ("Polygon Land Water", 2D) = "black" {}
+        _LandWaterMaskEnabled ("Polygon Land Water Enabled", Float) = 0
         _VerticalScale ("Terrain Vertical Scale", Float) = 4
         _WaterSurfaceOffset ("Water Surface Offset", Float) = 0.5
         _WaterDepthRange ("Water Depth Range (m)", Float) = 4200
@@ -49,6 +51,7 @@ Shader "Regnaris/WorldWaterBathymetric"
                 float4 _DeepColor;
                 float4 _FoamColor;
                 float _VerticalScale;
+                float _LandWaterMaskEnabled;
                 float _WaterSurfaceOffset;
                 float _WaterDepthRange;
                 float _FoamDepth;
@@ -61,6 +64,8 @@ Shader "Regnaris/WorldWaterBathymetric"
 
             TEXTURE2D(_HeightMap);
             SAMPLER(sampler_HeightMap);
+            TEXTURE2D(_LandWaterMask);
+            SAMPLER(sampler_LandWaterMask);
 
             struct Attributes
             {
@@ -101,6 +106,11 @@ Shader "Regnaris/WorldWaterBathymetric"
                 // screen-space depth comparison or finite water plane is used.
                 float heightMetres = SAMPLE_TEXTURE2D(_HeightMap, sampler_HeightMap, input.uv).r;
                 clip(-heightMetres);
+
+                // Polygon topology overrides elevation-only coastline inference.
+                float polygonLand = SAMPLE_TEXTURE2D(
+                    _LandWaterMask, sampler_LandWaterMask, input.uv).r;
+                clip(0.5 - (saturate(polygonLand) * saturate(_LandWaterMaskEnabled)));
 
                 float depthMetres = max(-heightMetres, 0.0);
                 float depth01 = saturate(depthMetres / max(_WaterDepthRange, 1.0));
