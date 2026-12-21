@@ -742,3 +742,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - این فاز به کد Runtime، صحنه‌ها، Assets یا داده/فرمت RGHT دست نزده است؛ فایل‌های باینری، خروجی‌های تولیدشده و رندرها commit نشده‌اند.
 - وضعیت اجرای این شاخه باید از runهای جدید doctor و Blender geometry smoke تأیید شود؛ workflowهای global به‌دلیل زمان و هزینهٔ تولید دادهٔ جهانی marker-gated باقی می‌مانند.
 - این فاز جزو Mission Lap 010 نیست؛ پس از تأیید زیرساخت، کار اصلی متریال زمین دقیقاً از A/B ثبت‌شده در Mission Lap 010 ادامه پیدا می‌کند.
+
+
+### Mission Lap 010: PBR world-frequency A/B (candidate, pending render)
+- Previous candidate changed three settings together and only modestly improved the land surface: PBR scale 0.0010, blend 0.62, normal 0.34. Baseline-to-candidate mean absolute image difference was 3.25/255 at MID and 5.18/255 at NEAR; visual improvement is visible but still too subtle.
+- This A/B isolates exactly one variable: PBR world texture scale 0.0010 -> 0.0015 (script override and shader default). Blend strength remains 0.62, normal strength remains 0.34; water, lighting, camera, geometry and RGHT data are unchanged.
+- Acceptance: stronger visible ground/rock texture at MID/NEAR without aliasing, obvious tiling, speckle, or loss of texture at FAR. If the fade/aliasing gate worsens or the material becomes noisy, reject and return to 0.0010.
