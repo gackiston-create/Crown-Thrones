@@ -74,7 +74,7 @@ namespace Regnaris.Editor
             if (groundRoughness != null) material.SetTexture("_GroundRoughness", groundRoughness);
             if (rockNormal != null) material.SetTexture("_RockNormal", rockNormal);
             if (groundNormal != null) material.SetTexture("_GroundNormal", groundNormal);
-            material.SetFloat("_PbrTextureScale", 0.0010f);
+            material.SetFloat("_PbrTextureScale", 0.0015f);
             int normalMapCount = (rockNormal != null ? 1 : 0) + (groundNormal != null ? 1 : 0);
             material.SetFloat("_PbrNormalStrength", normalMapCount == 2 ? 0.34f : normalMapCount == 1 ? 0.22f : 0.0f);
             material.SetFloat("_PbrTextureStrength",
