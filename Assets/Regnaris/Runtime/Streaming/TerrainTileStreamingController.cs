@@ -1015,6 +1015,9 @@ namespace Regnaris.Terrain
                 waterRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
                 var waterBlock = new MaterialPropertyBlock();
                 waterBlock.SetFloat("_VerticalScale", verticalScale);
+                Texture2D bathymetry = BathymetricWaterHeightTexture.Create(mesh, verticalScale);
+                waterObject.AddComponent<BathymetricWaterHeightTextureOwner>().Set(bathymetry);
+                waterBlock.SetTexture("_HeightMap", bathymetry);
                 waterRenderer.SetPropertyBlock(waterBlock);
             }
             stagedTiles.Add(key, tileObject);
