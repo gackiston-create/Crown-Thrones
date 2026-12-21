@@ -39,6 +39,7 @@ REQUIRED_FILES = (
     "Tools/geodata/generate_land_water_tiles.py",
     "Tools/geodata/validate_land_water_manifest.py",
     "Tools/geodata/tests/test_land_water_manifest.py",
+    "Tools/geodata/tests/test_land_water_generation.py",
 )
 
 
