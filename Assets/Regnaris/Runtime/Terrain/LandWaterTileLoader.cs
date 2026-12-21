@@ -55,6 +55,7 @@ namespace Regnaris.Terrain
         private readonly HashSet<TileKey> loading = new HashSet<TileKey>();
         private bool subscribed;
         private bool manifestLoaded;
+        private int manifestResolution;
         private bool disposed;
 
         public bool IsManifestLoaded => manifestLoaded;
@@ -125,6 +126,7 @@ namespace Regnaris.Terrain
             ValidateManifest(manifest);
 
             records.Clear();
+            manifestResolution = manifest.tileResolution;
             var declaredZooms = new HashSet<int>(manifest.availableZooms);
             var populatedZooms = new HashSet<int>();
             foreach (LandWaterManifestTile record in manifest.tiles)
@@ -194,7 +196,7 @@ namespace Regnaris.Terrain
                     anisoLevel = 0
                 };
                 if (!texture.LoadImage(bytes, false) ||
-                    texture.width < 17 || texture.height != texture.width)
+                    texture.width != manifestResolution || texture.height != manifestResolution)
                     throw new InvalidDataException("Polygon mask PNG dimensions are invalid: " + key);
 
                 if (activeViews.TryGetValue(key, out TerrainTileView current) &&
