@@ -19,9 +19,9 @@ Shader "Regnaris/WorldTerrain"
         _GroundRoughness ("CC0 Ground Roughness", 2D) = "gray" {}
         _RockNormal ("CC0 Rock Normal", 2D) = "bump" {}
         _GroundNormal ("CC0 Ground Normal", 2D) = "bump" {}
-        _PbrNormalStrength ("PBR Normal Strength", Range(0, 1)) = 0.26
-        _PbrTextureScale ("PBR World Texture Scale", Float) = 0.0005
-        _PbrTextureStrength ("PBR Texture Strength", Range(0, 1)) = 0.42
+        _PbrNormalStrength ("PBR Normal Strength", Range(0, 1)) = 0.34
+        _PbrTextureScale ("PBR World Texture Scale", Float) = 0.001
+        _PbrTextureStrength ("PBR Texture Strength", Range(0, 1)) = 0.62
     }
 
     SubShader
