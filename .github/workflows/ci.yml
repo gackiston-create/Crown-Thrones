@@ -163,7 +163,7 @@ jobs:
             --max-tiles 3000
       - name: Restore HydroRIVERS source archive and geodatabase cache
         id: hydrorivers-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             BuildData/Source/HydroRIVERS_v10.gdb.zip
@@ -171,7 +171,7 @@ jobs:
           key: hydrorivers-gdb-v1-${{ runner.os }}
       - name: Restore global forest-management source cache
         id: forest-management-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
@@ -179,13 +179,13 @@ jobs:
         run: python Tools/geodata/download_forest_management.py --output BuildData/ForestManagement
       - name: Save global forest-management source cache
         if: steps.forest-management-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
       - name: Restore GLWD v2 source archive and main-class raster cache
         id: glwd-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             BuildData/GLWD/*.zip
@@ -199,7 +199,7 @@ jobs:
         run: python Tools/geodata/download_human_modification.py --output BuildData/HumanModification
       - name: Save GLWD v2 source cache
         if: steps.glwd-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             BuildData/GLWD/*.zip
@@ -209,7 +209,7 @@ jobs:
         run: python Tools/geodata/download_hydrorivers_gdb.py --output BuildData/Source
       - name: Save HydroRIVERS source cache
         if: steps.hydrorivers-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             BuildData/Source/HydroRIVERS_v10.gdb.zip
