@@ -19,6 +19,7 @@ REQUIRED_FILES = (
     "Assets/Regnaris/Runtime/Terrain/HeightTileMeshBuilder.cs",
     "Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs",
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs",
+    "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs",
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader",
     "Tools/geodata/generate_natural_tiles.py",
@@ -43,6 +44,14 @@ REQUIRED_FILES = (
 def validate_natural_runtime(root: Path = ROOT) -> list[str]:
     """Check that the natural mask loader is connected to tile streaming and shader."""
     required_tokens = {
+        "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs": (
+            "TileActivated",
+            "TileDeactivated",
+            "ComputeSha256",
+            "SetLandWaterMask",
+            "TextureFormat.RGBA32",
+            "TrimCache",
+        ),
         "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs": (
             "TileActivated",
             "TileDeactivated",
@@ -68,11 +77,17 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
         "Assets/Regnaris/Runtime/Terrain/TerrainTileView.cs": (
             "MaterialPropertyBlock",
             "SetNaturalMask",
+            "SetLandWaterMask",
+            "_LandWaterMaskEnabled",
+            "LandWaterMaskId",
             "_NaturalMaskEnabled",
             "ownedNaturalMask",
         ),
         "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader": (
             "TEXTURE2D(_NaturalMask)",
+            "TEXTURE2D(_LandWaterMask)",
+            "_LandWaterMaskEnabled",
+            "polygonWaterBlend",
             "SAMPLE_TEXTURE2D(_NaturalMask",
             "_NaturalMaskEnabled",
             "_NaturalMaskStrength",
@@ -86,6 +101,8 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
         ),
         "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
             "AddComponent<NaturalLandCoverTileLoader>",
+            "AddComponent<LandWaterTileLoader>",
+            "landWater.Configure(streaming)",
             "naturalLandCover.Configure(streaming)",
         ),
         "Assets/Regnaris/Runtime/Performance/WorldRuntimeProfile.cs": (
