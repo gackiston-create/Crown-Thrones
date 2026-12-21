@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: regnaris-environment-doctor-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   doctor:
     runs-on: ubuntu-24.04
