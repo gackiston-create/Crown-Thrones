@@ -20,6 +20,7 @@ REQUIRED_FILES = (
     "Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs",
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs",
     "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs",
+    "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader",
     "Tools/geodata/generate_natural_tiles.py",
@@ -265,7 +266,7 @@ def validate_android_test_gate(root: Path = ROOT) -> list[str]:
 
     workflow = workflow_path.read_text(encoding="utf-8")
     required = (
-        "needs: [license-check, world-terrain-data, natural-river-data, unity-editmode]",
+        "needs: [license-check, world-terrain-data, natural-river-data, polygon-land-water-data, unity-editmode]",
         "always()",
         "needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped'",
         "needs.natural-river-data.result == 'success'",
