@@ -407,3 +407,16 @@ jobs:
           path: Builds/Android/REGNARIS-development.apk
           if-no-files-found: error
           retention-days: 30
+
+  cancel-stalled-license-smoke:
+    name: Cancel stalled license smoke run on request
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[cancel-license-smoke]')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Cancel stalled Unity license smoke run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh run cancel 50774027847 --repo "${GITHUB_REPOSITORY}" --confirm
