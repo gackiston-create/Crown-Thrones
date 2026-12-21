@@ -2,7 +2,7 @@
 """Rasterize authoritative GSHHG polygon hierarchy into global XYZ land/water masks.
 
 Mask values: 0=ocean/lake, 1=land. Polygon hierarchy is applied in order
-L1 land, L2 lake, L3 island-in-lake, L4 pond. Elevation remains sourced from
+L1 land, L2 lake, L3 island-in-lake, L4 pond, L5 Antarctica ice-front. Elevation remains sourced from
 the ETOPO DTM; this dataset defines topology, not height.
 """
 
@@ -47,7 +47,7 @@ def prepare_indexed_layers(source: Path, work: Path) -> list[Path]:
         raise ValueError("GSHHG source manifest does not confirm natural-only layers")
 
     indexed: list[Path] = []
-    for level in range(1, 5):
+    for level in range(1, 6):
         shapefile = source / f"GSHHS_f_L{level}.shp"
         if not shapefile.is_file():
             raise FileNotFoundError(f"missing GSHHG polygon layer: {shapefile}")
@@ -103,7 +103,7 @@ def rasterize_tile(
                     "EPSG:4326", "EPSG:3857", geometry,
                     antimeridian_cutting=True, precision=-1,
                 )
-                shapes.append((projected, 1 if level in (1, 3) else 0))
+                shapes.append((projected, 1 if level in (1, 3, 5) else 0))
 
     if not shapes:
         return np.zeros((resolution, resolution), dtype=np.uint8)
@@ -168,7 +168,8 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
         "tileResolution": resolution,
         "availableZooms": list(range(zoom_min, zoom_max + 1)),
         "polygonSource": "GSHHG 2.3.7 full resolution",
-        "polygonLevels": ["L1", "L2", "L3", "L4"],
+        "polygonLevels": ["L1", "L2", "L3", "L4", "L5"],
+        "antarcticaBoundary": "L5 ice-front; L6 grounding line intentionally not selected",
         "sourceManifest": "gshhg-source-manifest.json",
         "tiles": records,
     }
