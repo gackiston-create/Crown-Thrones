@@ -318,6 +318,9 @@ jobs:
             project/BuildData/Previews/Greece_Aegean_Anatolia_FAR_45deg.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_MID_45deg.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_NEAR_45deg.png \
+            project/BuildData/Previews/reference_camera_near.png \
+            project/BuildData/Previews/reference_camera_medium.png \
+            project/BuildData/Previews/reference_camera_far.png \
             --clear-color 87,107,115 \
             --json project/BuildData/Previews/render-quality.json
       - name: Upload Unity perspective renders
