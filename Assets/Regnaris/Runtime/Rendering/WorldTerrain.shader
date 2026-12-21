@@ -13,6 +13,9 @@ Shader "Regnaris/WorldTerrain"
         _NaturalMask ("Natural Land Cover", 2D) = "black" {}
         _NaturalMaskEnabled ("Natural Land Cover Enabled", Float) = 0
         _NaturalMaskStrength ("Natural Land Cover Blend", Range(0, 1)) = 0.74
+        _LandWaterMask ("Polygon Land Water", 2D) = "black" {}
+        _LandWaterMaskEnabled ("Polygon Land Water Enabled", Float) = 0
+        _OceanFloorColor ("Ocean Floor", Color) = (0.055, 0.19, 0.24, 1)
         _RockAlbedo ("CC0 Rock Albedo", 2D) = "white" {}
         _RockRoughness ("CC0 Rock Roughness", 2D) = "gray" {}
         _GroundAlbedo ("CC0 Ground Albedo", 2D) = "white" {}
@@ -48,6 +51,7 @@ Shader "Regnaris/WorldTerrain"
                 half4 _LowColor;
                 half4 _HighColor;
                 half4 _RockColor;
+                half4 _OceanFloorColor;
                 float _HeightScale;
                 float _RockSlopeStart;
                 float _RockSlopeEnd;
@@ -55,12 +59,15 @@ Shader "Regnaris/WorldTerrain"
                 float _DetailStrength;
                 float _NaturalMaskEnabled;
                 float _NaturalMaskStrength;
+                float _LandWaterMaskEnabled;
                 float _PbrTextureScale;
                 float _PbrTextureStrength;
                 float _PbrNormalStrength;
             CBUFFER_END
 
             TEXTURE2D(_NaturalMask);
+            TEXTURE2D(_LandWaterMask);
+            SAMPLER(sampler_LandWaterMask);
             SAMPLER(sampler_NaturalMask);
             TEXTURE2D(_RockAlbedo); SAMPLER(sampler_RockAlbedo);
             TEXTURE2D(_RockRoughness); SAMPLER(sampler_RockRoughness);
@@ -150,6 +157,15 @@ Shader "Regnaris/WorldTerrain"
                     normalWS.y);
 
                 half3 terrainColor = lerp(lowToHigh, _RockColor.rgb, rockBySlope * 0.82h);
+
+                // The polygon hierarchy, not interpolated elevation sign, is the
+                // authoritative land/water classification at the coastline.
+                float polygonLand = SAMPLE_TEXTURE2D(
+                    _LandWaterMask, sampler_LandWaterMask, input.uv).r;
+                half polygonWaterBlend = (1.0h - saturate(polygonLand)) *
+                    saturate(_LandWaterMaskEnabled);
+                terrainColor = lerp(
+                    terrainColor, _OceanFloorColor.rgb, polygonWaterBlend);
 
                 float3 stablePositionWS = input.positionWS + float3(
                     _RegnarisWorldOrigin.x, 0.0, _RegnarisWorldOrigin.y);
