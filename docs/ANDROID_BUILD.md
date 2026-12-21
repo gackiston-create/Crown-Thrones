@@ -43,3 +43,9 @@ This is an alternative cloud-build route. It still needs a Unity Dashboard proje
 
 Important: the production terrain and natural-world data are stored as GitHub Actions artifacts, not in the repository. UBA does not automatically receive those artifacts. Do not use this route for a playable-world build until the verified data bundles are published to a stable download location and a UBA pre-build step downloads them into `Assets/StreamingAssets`.
 
+
+## Android Gradle plugin resolution
+
+The lightweight CI build uses `Assets/Plugins/Android/settingsTemplate.gradle`. It keeps Google's, Maven Central's, and the Gradle Plugin Portal repositories, and maps the Android application/library plugin IDs directly to the published `com.android.tools.build:gradle` module. This avoids a plugin-marker resolution failure observed with Unity 6000.7.0f1 / Gradle 9.3.1 on the hosted runner.
+
+`Regnaris.Editor.CiBuild.PrepareForUnityBuildAutomation` enables this custom settings template for the Android build. The template retains Unity's required `launcher`, `unityLibrary`, and `**INCLUDES**` entries.
