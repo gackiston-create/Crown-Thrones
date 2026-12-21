@@ -23,6 +23,7 @@ REQUIRED_FILES = (
     "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader",
+    "Assets/Regnaris/Runtime/Rendering/WorldWaterBathymetric.shader",
     "Tools/geodata/generate_natural_tiles.py",
     "Tools/geodata/download_worldcover_tiles.py",
     "Tools/geodata/download_hydrorivers.py",
@@ -82,6 +83,7 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "SetLandWaterMask",
             "_LandWaterMaskEnabled",
             "LandWaterMaskId",
+            'transform.Find("Bathymetric Water")',
             "_NaturalMaskEnabled",
             "ownedNaturalMask",
         ),
@@ -96,6 +98,12 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "naturalMask.a * _NaturalMaskEnabled * _NaturalMaskStrength",
             "_RegnarisWorldOrigin",
             "stablePositionWS",
+        ),
+        "Assets/Regnaris/Runtime/Rendering/WorldWaterBathymetric.shader": (
+            "TEXTURE2D(_LandWaterMask)",
+            "_LandWaterMaskEnabled",
+            "polygonLand",
+            "clip(0.5 -",
         ),
         "Assets/Regnaris/Runtime/Rendering/WorldWater.shader": (
             "_RegnarisWorldOrigin",
