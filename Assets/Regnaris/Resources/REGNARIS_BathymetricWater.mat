@@ -34,7 +34,7 @@ Material:
     - _WaveScale: 0.00022
     - _WaveSpeed: 0.08
     - _WaveStrength: 0.018
-    - _SpecularStrength: 0.012
+    - _SpecularStrength: 0
     m_Colors:
     - _ShallowColor: {r: 0.12, g: 0.66, b: 0.69, a: 1}
     - _DeepColor: {r: 0.012, g: 0.10, b: 0.25, a: 1}
