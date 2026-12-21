@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -34,6 +33,7 @@ def sha256_file(path: Path) -> str:
 def acquire(output: Path, overwrite: bool = False) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     archive = output / ARCHIVE_NAME
+    selected_url = URLS[0]
     if not archive.exists() or overwrite:
         temporary = archive.with_suffix(archive.suffix + ".part")
         errors: list[str] = []
@@ -58,6 +58,7 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
                         if required not in names:
                             raise RuntimeError(f"archive is missing {required}")
                 temporary.replace(archive)
+                selected_url = url
                 break
             except Exception as exc:
                 errors.append(f"{url}: {exc}")
@@ -84,7 +85,7 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
         "resolution": "full",
         "source": "Global Self-consistent, Hierarchical, High-resolution Geography Database",
         "sourceUrl": "https://www.soest.hawaii.edu/pwessel/gshhg/",
-        "archiveUrl": URLS[0],
+        "archiveUrl": selected_url,
         "archiveSha256": digest,
         "coordinateReferenceSystem": "EPSG:4326",
         "levels": {
