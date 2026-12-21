@@ -9,6 +9,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -80,12 +81,46 @@ def select_record_file(record: dict[str, object]) -> dict[str, object]:
 
 
 def get_record_file() -> dict[str, object]:
-    request = urllib.request.Request(
-        API_URL,
-        headers={"User-Agent": "REGNARIS-geodata/1.0"},
-    )
-    with urllib.request.urlopen(request, timeout=90) as response:
-        record = json.loads(response.read().decode("utf-8"))
+    """Read Zenodo metadata with bounded retries for transient gateway failures."""
+    last_error: Exception | None = None
+    record: dict[str, object] | None = None
+
+    for attempt in range(1, 6):
+        request = urllib.request.Request(
+            API_URL,
+            headers={"User-Agent": "REGNARIS-geodata/1.0", "Accept": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                record = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code not in (408, 425, 429, 500, 502, 503, 504):
+                raise
+            print(
+                f"Zenodo metadata HTTP {exc.code}; retry {attempt}/5.",
+                file=sys.stderr,
+                flush=True,
+            )
+        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
+            last_error = exc
+            print(
+                f"Zenodo metadata request failed; retry {attempt}/5: {exc}",
+                file=sys.stderr,
+                flush=True,
+            )
+
+        if attempt < 5:
+            delay = min(40, 5 * (2 ** (attempt - 1)))
+            print(f"Retrying Zenodo metadata in {delay}s.", flush=True)
+            time.sleep(delay)
+
+    if record is None:
+        raise RuntimeError(
+            f"Could not read Zenodo record metadata after 5 attempts: {last_error}"
+        ) from last_error
+
     return select_record_file(record)
 
 

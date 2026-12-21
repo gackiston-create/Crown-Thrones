@@ -482,3 +482,11 @@ The camera CSV records the resulting positions and half-heights. Keep the transi
 - Added runtime Color Space, quality level, lightmap/probe presence, fog and ambient-mode reporting. These values are pending Unity execution; they are not yet known.
 - Added the visual target text under `reference/`. Original reference image binaries remain unavailable for remote commit through this session's text-only GitHub file API, as explained above.
 - Next required action for this round: commit and run `regional-preview.yml` with the `[graphics]` condition, inspect every image and the transition artifact, read logs/metrics, then record measured results here. Do not increment A/B/C counters until the full lap definition is satisfied.
+
+
+### Global-data pipeline root-cause fix (2026-12-21)
+- Inspected the failing global Unity run `50737775211` logs. The failure occurred in `get_record_file()` while requesting Zenodo record metadata (`https://zenodo.org/api/records/20396072`), which returned HTTP 504. The TIFF download had not started; therefore the existing 8-attempt resumable file-download loop did not handle this failure.
+- Added a bounded retry policy to the metadata request: up to five attempts, timeout 120 seconds, retry only transient HTTP statuses (408, 425, 429, 500, 502, 503, 504) and transient URL/time-out/JSON errors, with capped exponential backoff. Permanent HTTP errors still fail immediately.
+- Added a unit test simulating HTTP 504 followed by a valid Zenodo record response. This change is not yet executed in CI.
+- This removes the observed single-request failure mode, but it does not guarantee Zenodo availability or prove the 2.1 GB raster download completes. A later global run must validate the source fetch, checksum, and natural-mask production before the global Unity job can start.
+- This is a pipeline reliability fix, not a visual-quality lap; ordinal counters remain unchanged.

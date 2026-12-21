@@ -17,6 +17,7 @@ from download_forest_management import (  # noqa: E402
     CLASS_POLICY,
     download_file,
     get_download_url,
+    get_record_file,
     hash_file,
     select_record_file,
 )
@@ -43,6 +44,39 @@ class FakeResponse:
 
 
 class ForestManagementDownloadTests(unittest.TestCase):
+    def test_zenodo_metadata_retries_transient_gateway_error(self) -> None:
+        record = {
+            "files": [
+                {
+                    "key": "global_forest_management_2020_100m_v1.tif",
+                    "size": 1234,
+                    "checksum": "md5:abc",
+                    "links": {"content": "https://example.test/forest.tif"},
+                }
+            ]
+        }
+        gateway_error = __import__("urllib.error", fromlist=["HTTPError"]).HTTPError(
+            "https://zenodo.org/api/records/20396072",
+            504,
+            "Gateway Time-out",
+            {},
+            None,
+        )
+        response = FakeResponse(
+            200,
+            {"Content-Type": "application/json"},
+            __import__("json").dumps(record).encode("utf-8"),
+        )
+        with patch(
+            "download_forest_management.urllib.request.urlopen",
+            side_effect=[gateway_error, response],
+        ) as open_url, patch("download_forest_management.time.sleep") as sleep:
+            selected = get_record_file()
+
+        self.assertEqual(selected["size"], 1234)
+        self.assertEqual(open_url.call_count, 2)
+        sleep.assert_called_once_with(5)
+
     def test_download_url_uses_zenodo_content_endpoint(self) -> None:
         self.assertEqual(
             get_download_url({"links": {"self": "https://example.test/metadata"}}),
