@@ -55,3 +55,14 @@
 - Workflowهای license-smoke/APK و regional-preview به‌صورت marker-gated هستند و در این فاز روی main اجرا نشده‌اند؛ این دو مورد در گزارش نهایی به‌عنوان تأییدنشده باقی می‌مانند. Workflowهای global و Blender مخصوص شاخهٔ victoria نیز در شاخهٔ جداگانه‌اند.
 - PR شمارهٔ 1 فقط شامل ابزارها، Workflowها و مستندات است؛ هیچ کد runtime نقشه، Assets یا دادهٔ RGHT تغییر نکرده است. ادغام فقط پس از بررسی وضعیت نهایی PR انجام می‌شود.
 - نتیجه: doctor و CI اصلی تأیید شده‌اند؛ تأیید APK و preview منطقه‌ای هنوز انجام نشده است.
+
+
+### تکمیل اجرای Workflowهای اصلی و بررسی APK (2026-12-21)
+- PR شمارهٔ 1 با commit `7f59ff0a4c5bd7ab0ccc849e1458f998052cef1028f8c61c5dcd411fb4567c52` در main ادغام شد.
+- CI اصلی و doctor روی commit ادغام‌شده موفق شدند: CI run `50774027711`، doctor run `50774027826`.
+- regional preview روی main نیز کامل موفق شد: run `50774027690`؛ هر دو job تولید RGHT منطقه‌ای و رندر Unity، اعتبارسنجی تصاویر و آپلود خروجی‌ها PASS شدند.
+- PR شمارهٔ 2 زیرساخت مشترک را بدون تغییر کد نقشه به شاخهٔ `agent/victoria-visual-quality` رساند و ادغام شد: commit `7dfe6ce7e74043ac24826deb56a0a0f5ae380b96cec158d61b24cb41806af9d7`. Doctor روی شاخهٔ نقشه PASS شد (run `50775008297`) و Blender Geometry Smoke نیز PASS شد (run `50775008941`).
+- Global Natural Map و Global Unity World workflows به‌صورت شرطی Skip شدند؛ این‌ها تولید جهانی چندساعته و marker مخصوص خود را می‌خواهند و در این فاز عمداً فعال نشدند.
+- اولین اجرای License Smoke APK run `50774027847` secrets لازم را پیدا کرد و Unity Android/IL2CPP build را تا مرحلهٔ Gradle رساند. به‌دلیل بیش از 15 دقیقه نبودِ تغییر در وضعیت مرحلهٔ سطح‌بالا، run لغو شد؛ لاگ بعد از لغو نشان داد build هنوز در حال پیشرفت بوده و به Gradle رسیده بود، پس این لغو به معنی خطای build نیست.
+- اجرای دوم License Smoke با marker `[license-smoke]` دوباره آغاز می‌شود تا APK کامل شود. نتیجهٔ APK هنوز PASS محسوب نمی‌شود.
+- helper موقت لغو run پس از استفاده حذف شد؛ در مخزن باقی نمی‌ماند.
