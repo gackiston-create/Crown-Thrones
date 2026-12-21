@@ -232,7 +232,7 @@ The natural-world build creates a provenance manifest for the 1991-2020 global K
 
 ## Global polygon land-water topology
 
-The authoritative land/ocean and inland-water boundaries are derived from GSHHG 2.3.7 full-resolution closed polygons. The acquisition step extracts only the natural shoreline hierarchy (L1-L4); political borders and other human-made layers are excluded.
+The authoritative land/ocean and inland-water boundaries are derived from GSHHG 2.3.7 full-resolution closed polygons. The acquisition step extracts only the natural shoreline hierarchy (L1-L5; L5 selects the Antarctic ice-front and L6 is deliberately excluded as an alternative grounding line); political borders and other human-made layers are excluded.
 
 Run the complete polygon pipeline:
 
@@ -247,6 +247,6 @@ python Tools/geodata/validate_land_water_manifest.py \
   --verify-files --require-global-coverage
 ```
 
-The generated one-channel PNG masks use 0 for water and 1 for land. The L1-L4 polygon hierarchy is rasterized in order so lakes, islands-in-lakes, and ponds preserve their nesting. ETOPO remains the elevation/bathymetry source; polygons determine land/water topology. The Unity runtime streams the matching mask with each active terrain tile and uses it for the coastline classification shader input.
+The generated one-channel PNG masks use 0 for water and 1 for land. The L1-L5 polygon hierarchy is rasterized in order so lakes, islands-in-lakes, ponds, and the selected Antarctic ice-front preserve their intended classification. L6 grounding-line polygons are not mixed with L5. ETOPO remains the elevation/bathymetry source; polygons determine land/water topology. The Unity runtime streams the matching mask with each active terrain tile and uses it for the coastline classification shader input.
 
 GSHHG is distributed under the GNU Lesser General Public License. Its source archive SHA-256, attribution, source URL, and layer hierarchy are preserved in gshhg-source-manifest.json. Review license and attribution requirements before redistributing modified source polygons.
