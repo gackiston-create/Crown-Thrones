@@ -8,7 +8,7 @@ if [[ "$MODE" != "--check" ]]; then
   SUDO=(); [[ "$(id -u)" -eq 0 ]] || SUDO=(sudo)
   command -v apt-get >/dev/null || { echo "Ubuntu/Debian required" >&2; exit 3; }
   "${SUDO[@]}" apt-get update -qq
-  "${SUDO[@]}" apt-get install -y --no-install-recommends blender ffmpeg imagemagick nodejs npm libopengl0 libgl1 libegl1 libegl-mesa0 python3-numpy
+  "${SUDO[@]}" apt-get install -y --no-install-recommends blender=4.0.2+dfsg-1ubuntu8 ffmpeg=7:6.1.1-3ubuntu5 imagemagick=8:6.9.12.98+dfsg1-5.2build2 nodejs=18.19.1+dfsg-6ubuntu5 npm=9.2.0~ds1-2 libopengl0 libgl1 libegl1 libegl-mesa0
   python3 -m pip install --upgrade pip
   python3 -m pip install -r Tools/geodata/requirements.txt
   python3 -m pip install -r Tools/requirements/graphics.txt --extra-index-url https://download.pytorch.org/whl/cpu
