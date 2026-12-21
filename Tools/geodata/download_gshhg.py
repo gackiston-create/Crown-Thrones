@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Acquire the GSHHG v2.3.7 polygon hierarchy used for natural land/water topology.
 
-Only L1-L4 closed shoreline polygons are extracted. Political borders and
+Only L1-L5 natural shoreline polygons are extracted; L5 selects the Antarctic ice-front boundary. Political borders and
 human-made features are never imported into REGNARIS.
 """
 
@@ -68,7 +68,7 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
     digest = sha256_file(archive)
     with zipfile.ZipFile(archive) as bundle:
         names = set(bundle.namelist())
-        for level in range(1, 5):
+        for level in range(1, 6):
             stem = f"{PREFIX}{level}"
             for extension in (".shp", ".shx", ".dbf", ".prj"):
                 member = stem + extension
