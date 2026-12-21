@@ -66,7 +66,7 @@ def validate(manifest_path: Path, verify_files: bool = False,
     if not zooms_valid:
         errors.append("availableZooms must contain unique integer zooms in [0, 12]")
 
-    if manifest["polygonLevels"] != ["L1", "L2", "L3", "L4"]:
+    if manifest["polygonLevels"] != ["L1", "L2", "L3", "L4", "L5"]:
         errors.append("polygonLevels must preserve the GSHHG L1-L4 hierarchy")
 
     source_name = manifest["sourceManifest"]
