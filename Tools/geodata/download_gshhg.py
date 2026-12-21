@@ -34,6 +34,13 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     archive = output / ARCHIVE_NAME
     selected_url = URLS[0]
+    existing_manifest = output / "gshhg-source-manifest.json"
+    if archive.exists() and not overwrite and existing_manifest.is_file():
+        try:
+            previous = json.loads(existing_manifest.read_text(encoding="utf-8"))
+            selected_url = previous.get("archiveUrl", URLS[0])
+        except (OSError, json.JSONDecodeError, AttributeError):
+            selected_url = URLS[0]
     if not archive.exists() or overwrite:
         temporary = archive.with_suffix(archive.suffix + ".part")
         errors: list[str] = []
