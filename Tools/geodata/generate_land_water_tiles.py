@@ -91,10 +91,9 @@ def rasterize_tile(
         pixel, 0.0, left - pixel * 0.5,
         0.0, -pixel, top + pixel * 0.5,
     )
-    mask = np.zeros((resolution, resolution), dtype=np.uint8)
+    shapes = []
 
     for level, gpkg in enumerate(indexed_layers, start=1):
-        geometries = []
         with fiona.open(gpkg, layer=f"L{level}") as layer:
             for feature in layer.filter(bbox=(west, south, east, north)):
                 geometry = feature.get("geometry")
@@ -104,16 +103,18 @@ def rasterize_tile(
                     "EPSG:4326", "EPSG:3857", geometry,
                     antimeridian_cutting=True, precision=-1,
                 )
-                geometries.append((projected, 1 if level in (1, 3) else 0))
-        if geometries:
-            mask = rasterize(
-                geometries,
-                out=mask,
-                transform=transform,
-                all_touched=False,
-                dtype=np.uint8,
-            )
-    return mask
+                shapes.append((projected, 1 if level in (1, 3) else 0))
+
+    if not shapes:
+        return np.zeros((resolution, resolution), dtype=np.uint8)
+    return rasterize(
+        shapes,
+        out_shape=(resolution, resolution),
+        fill=0,
+        transform=transform,
+        all_touched=False,
+        dtype=np.uint8,
+    )
 
 
 def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
