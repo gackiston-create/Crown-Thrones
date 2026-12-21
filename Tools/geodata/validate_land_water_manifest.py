@@ -132,9 +132,15 @@ def validate(manifest_path: Path, verify_files: bool = False,
             value = record.get(field)
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 errors.append(f"{prefix}.{field} must be a non-negative integer")
-        if isinstance(resolution, int) and not isinstance(resolution, bool):
-            if record.get("landPixels", -1) + record.get("waterPixels", -1) != resolution * resolution:
-                errors.append(f"{prefix} pixel counts do not equal tileResolution squared")
+        land_pixels = record.get("landPixels")
+        water_pixels = record.get("waterPixels")
+        if (
+            isinstance(resolution, int) and not isinstance(resolution, bool)
+            and isinstance(land_pixels, int) and not isinstance(land_pixels, bool)
+            and isinstance(water_pixels, int) and not isinstance(water_pixels, bool)
+            and land_pixels + water_pixels != resolution * resolution
+        ):
+            errors.append(f"{prefix} pixel counts do not equal tileResolution squared")
 
         if verify_files and not errors:
             tile_path = manifest_path.parent / relative
