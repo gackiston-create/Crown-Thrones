@@ -28,13 +28,13 @@ Material:
     m_Floats:
     - _VerticalScale: 4
     - _WaterSurfaceOffset: 0.5
-    - _WaterDepthRange: 4200
-    - _FoamDepth: 24
-    - _FoamWidth: 42
-    - _WaveScale: 0.00008
-    - _WaveSpeed: 0.22
-    - _WaveStrength: 0.035
-    - _SpecularStrength: 0.06
+    - _WaterDepthRange: 2600
+    - _FoamDepth: 30
+    - _FoamWidth: 260
+    - _WaveScale: 0
+    - _WaveSpeed: 0
+    - _WaveStrength: 0
+    - _SpecularStrength: 0
     m_Colors:
     - _ShallowColor: {r: 0.12, g: 0.66, b: 0.69, a: 1}
     - _DeepColor: {r: 0.012, g: 0.10, b: 0.25, a: 1}
