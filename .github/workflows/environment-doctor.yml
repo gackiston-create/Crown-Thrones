@@ -1,0 +1,21 @@
+name: REGNARIS Development Environment Doctor
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  doctor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/regnaris-toolchain
+      - name: Run complete environment doctor
+        run: bash Tools/doctor.sh
