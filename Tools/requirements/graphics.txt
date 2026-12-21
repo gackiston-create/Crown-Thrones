@@ -1,0 +1,11 @@
+# Graphics validation toolchain. Versions match the successful 2026-12-21 runner.
+numpy==2.2.6
+Pillow==11.1.0
+opencv-python-headless==4.11.0.86
+scikit-image==0.25.2
+trimesh==5.2.5
+pymeshlab==2025.7.post1
+pyoidn==2.5.1.0
+lpips==0.1.4
+torch==2.6.0
+torchvision==0.21.0

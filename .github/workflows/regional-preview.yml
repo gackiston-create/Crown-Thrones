@@ -33,9 +33,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install geospatial pipeline
-        working-directory: project
-        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
       - name: Download NOAA ETOPO subset for Europe, Mediterranean and Caucasus
         working-directory: project
         run: |
@@ -97,6 +96,12 @@ jobs:
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
       - name: Render regional Unity screenshots
         uses: game-ci/unity-builder@v6.0.1
         env:
