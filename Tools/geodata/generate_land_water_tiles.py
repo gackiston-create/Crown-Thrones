@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -144,7 +145,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
                     relative = Path("tiles") / str(zoom) / str(x) / f"{y}.png"
                     destination = output / relative
                     destination.parent.mkdir(parents=True, exist_ok=True)
-                    Image.fromarray(mask, mode="L").save(destination, format="PNG", optimize=True)
+                    Image.fromarray(mask).save(destination, format="PNG", optimize=True)
                     records.append({
                         "z": zoom, "x": x, "y": y,
                         "path": relative.as_posix(),
@@ -155,6 +156,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
                     if len(records) % 128 == 0:
                         print(f"GSHHG masks: {len(records)}/{expected_count}", flush=True)
 
+    shutil.copy2(source / "gshhg-source-manifest.json", output / "gshhg-source-manifest.json")
     manifest = {
         "schemaVersion": 1,
         "datasetId": "regnaris-gshhg-land-water-v1",
@@ -166,7 +168,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
         "availableZooms": list(range(zoom_min, zoom_max + 1)),
         "polygonSource": "GSHHG 2.3.7 full resolution",
         "polygonLevels": ["L1", "L2", "L3", "L4"],
-        "sourceManifest": str(source / "gshhg-source-manifest.json"),
+        "sourceManifest": "gshhg-source-manifest.json",
         "tiles": records,
     }
     manifest_path = output / "land-water.json"
