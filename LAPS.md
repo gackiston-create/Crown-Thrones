@@ -748,3 +748,5 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Previous candidate changed three settings together and only modestly improved the land surface: PBR scale 0.0010, blend 0.62, normal 0.34. Baseline-to-candidate mean absolute image difference was 3.25/255 at MID and 5.18/255 at NEAR; visual improvement is visible but still too subtle.
 - This A/B isolates exactly one variable: PBR world texture scale 0.0010 -> 0.0015 (script override and shader default). Blend strength remains 0.62, normal strength remains 0.34; water, lighting, camera, geometry and RGHT data are unchanged.
 - Acceptance: stronger visible ground/rock texture at MID/NEAR without aliasing, obvious tiling, speckle, or loss of texture at FAR. If the fade/aliasing gate worsens or the material becomes noisy, reject and return to 0.0010.
+
+- First preview attempt was cancelled when the follow-up LAPS documentation commit superseded its in-progress install. Re-triggering the exact same code A/B from the latest branch head; no material setting changed after the candidate commit.
