@@ -419,4 +419,4 @@ jobs:
       - name: Cancel stalled Unity license smoke run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh run cancel 50774027847 --repo "${GITHUB_REPOSITORY}" --confirm
+        run: gh run cancel 50774027847 --repo "${GITHUB_REPOSITORY}" --force
