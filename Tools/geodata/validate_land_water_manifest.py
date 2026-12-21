@@ -81,12 +81,25 @@ def validate(manifest_path: Path, verify_files: bool = False,
                 source = json.loads(
                     manifest_path.parent.joinpath(*source_path.parts).read_text(encoding="utf-8")
                 )
-                if source.get("datasetId") != "gshhg-2.3.7-full-land-water-polygons":
-                    errors.append("source provenance is not the expected GSHHG dataset")
-                if source.get("humanMadeLayersImported") is not False:
-                    errors.append("source provenance does not enforce natural-only layers")
-                if source.get("license") != "GNU Lesser General Public License (LGPL)":
-                    errors.append("GSHHG license attribution is missing or incorrect")
+                if not isinstance(source, dict):
+                    errors.append("GSHHG source provenance root must be an object")
+                else:
+                    if source.get("datasetId") != "gshhg-2.3.7-full-land-water-polygons":
+                        errors.append("source provenance is not the expected GSHHG dataset")
+                    if source.get("humanMadeLayersImported") is not False:
+                        errors.append("source provenance does not enforce natural-only layers")
+                    if source.get("license") != "GNU Lesser General Public License (LGPL)":
+                        errors.append("GSHHG license attribution is missing or incorrect")
+                    digest = source.get("archiveSha256")
+                    if not isinstance(digest, str) or len(digest) != 64 or any(
+                        character not in "0123456789abcdefABCDEF" for character in digest
+                    ):
+                        errors.append("GSHHG source archive SHA-256 is missing or invalid")
+                    levels = source.get("levels")
+                    if not isinstance(levels, dict) or "Antarctica ice-front" not in str(levels.get("5", "")):
+                        errors.append("GSHHG Antarctic ice-front provenance is missing")
+                    if not isinstance(levels, dict) or "not selected" not in str(levels.get("6", "")):
+                        errors.append("GSHHG alternative Antarctic grounding-line status is missing")
             except (OSError, json.JSONDecodeError, AttributeError) as exc:
                 errors.append(f"cannot verify GSHHG source provenance: {exc}")
 
