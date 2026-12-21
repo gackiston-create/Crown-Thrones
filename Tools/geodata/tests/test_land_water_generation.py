@@ -30,7 +30,7 @@ class PolygonHierarchyRasterizationTests(unittest.TestCase):
             for geometry in geometries:
                 layer.write({"geometry": geometry, "properties": {}})
 
-    def test_l1_to_l4_hierarchy_preserves_islands_and_lakes(self) -> None:
+    def test_l1_to_l5_hierarchy_preserves_islands_lakes_and_antarctica(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             layers = []
@@ -69,7 +69,7 @@ class PolygonHierarchyRasterizationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             layers = []
-            for level in range(1, 5):
+            for level in range(1, 6):
                 path = root / f"L{level}.gpkg"
                 self.make_layer(path, level, [])
                 layers.append(path)
