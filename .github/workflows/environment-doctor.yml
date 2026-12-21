@@ -1,0 +1,31 @@
+name: REGNARIS Development Environment Doctor
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: regnaris-environment-doctor-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  doctor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Download source archive (works with Git SHA-256 repositories)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/regnaris-toolchain
+      - name: Run complete environment doctor
+        run: bash Tools/doctor.sh
