@@ -362,12 +362,12 @@ jobs:
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
       - name: Download generated global terrain data
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-world-terrain-data
           path: Assets/StreamingAssets/WorldData
       - name: Download generated natural river data
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-natural-world-data
           path: Assets/StreamingAssets/NaturalLandCover

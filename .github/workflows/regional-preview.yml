@@ -92,7 +92,7 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Download regional terrain artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
