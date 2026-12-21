@@ -31,9 +31,6 @@ jobs:
     name: Python and project validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref && format('refs/heads/{0}', github.event.pull_request.head.ref) || github.event.ref }}
       - name: Download source archive
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
