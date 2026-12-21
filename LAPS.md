@@ -5,9 +5,11 @@ Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, render
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **8 / 100**
-- Package B (bug-fixing): **8 / ~10**
-- Package C (render generation and delivery reliability): **10 / ~10**
+- Historical Package A lap index: **8** (ordinal only; no 100-lap quota).
+- Historical Package B round index: **8** (ordinal only; no quota).
+- Historical Package C round index: **10** (ordinal only; no quota).
+- New mission counter: **0 / 60** rounds since the 2026-12-21 mission prompt.
+- The previous A=8/100, B=8/~10 and C=10/~10 quota limits are retired. Keep these values only as historical sequence numbers; no quota remains.
 
 ## Baseline (not counted as a lap)
 
@@ -391,3 +393,58 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Seven visual iterations were rendered and inspected. Iterations improved leaf density, branch hierarchy, conifer foliage volume, palm pinnate leaflets, canopy shading and species color balance.
 - Visual QA remains **not approved**: the current contact sheet is still too stylized/low-poly for the requested realistic standard. Spruce/pine need more natural needle-bearing branch silhouettes; broadleaf crowns need less geometric massing and more organic branching; willow and poplar need more distinctive species-specific architecture. Do not label this library final or integrate it into gameplay until the next visual review passes.
 - User explicitly requested a repeated build-render-inspect-revise loop. Continue iterating on this branch and retain the generated PNG as the review gate; workflow success alone is not visual approval.
+
+
+---
+
+# Mobile visual-quality mission (started 2026-12-21)
+
+## Reference image review
+
+The user supplied `Renders.zip` containing three images. All three files were extracted and visually opened in this session (1600x900 JPG, 1920x1080 PNG, 1920x1080 WEBP). The visual target is the natural terrain/water only; interface panels, labels, icons, roads, farms, ports, settlements and other human-made objects are excluded.
+
+Observed visual specification:
+- **Water:** shallow coastal water is luminous turquoise/cyan, gradually darkening into deeper blue. Fine surface sparkle and small wave detail; highlights are restrained, not repeated broad stripes.
+- **Shoreline:** irregular natural geometry, a narrow pale sand/foam transition, shallow-water tint follows actual seabed depth. No rectangular water-plane edge.
+- **Terrain materials:** broad natural regions blend softly between green vegetation, dry ochre soil, exposed rock and occasional snow. Avoid noisy mottling or hard procedural patches.
+- **Relief and shadows:** rounded large-scale landforms with real elevation silhouette; steep cliffs and coastal rock faces read clearly. Valleys are darker, ridges/caps receive soft directional light. Fine detail comes from texture/normal response rather than dense polygon noise.
+- **Atmosphere:** soft distance haze, restrained contrast falloff; no black horizon band.
+- **Camera:** oblique aerial view, approximately 45 degrees in the references, with a medium/near view that exposes coast cliffs and valley depth. Keep three deterministic camera presets (far, medium, near) for every A/B capture; preserve identical positions, orientation, FOV and output dimensions between comparisons.
+- **Reference assets:** originals were inspected from the conversation upload. The connected GitHub file-write interface only accepts text for normal file writes; binary image upload could not be completed through that interface in this session. Therefore the original binary images are **not yet copied into `reference/`**. This is a delivery limitation, not a missing-reference case. The visual specification above is based on the three images actually inspected.
+
+## Stage exit status
+
+| Stage | Exit criterion | Status at mission start |
+|---|---|---|
+| 1. Baseline | Three fixed far/medium/near Unity renders, transition video, triangle/memory/build-time/GC/colour-space/raycast measurements recorded | NOT MET; prior regional screenshots and one transition exist, but they are not the required three distance presets and the runtime metrics are absent |
+| 2. Geometry budget | All zoom levels under measured mobile triangle and memory budgets; A/B appearance not worse | NOT MET; baseline scene counts and mobile budgets are not measured |
+| 3. Tile seams / Mercator | Numeric edge-gradient metric; no visible seams in all three presets | NOT MET; LAPS records visible tile boundaries; duplicate Mercator correction was found in an earlier runtime patch path, but its removal is not yet verified by a clean fresh render |
+| 4. Dark/NoData regions | Every dark region attributed to NoData, flat source data or normal/lighting defect and resolved/documented | NOT MET; no pixel-to-source diagnostic evidence yet |
+| 5. Water | No rectangular edge or FFT-detected moiré; bathymetric gradient and shore foam visually pass | NOT MET; earlier depth experiments did not establish photorealistic coast water |
+| 6. Lighting/materials | Soft occlusion/shadows, distance fog, smooth material blending, slope rock, stable histogram, high-zoom normal detail | NOT MET; some PBR/shadow work exists but no approved reference-matched result |
+| 7. Streaming/transition | No tile pop, jitter or broken frames; 1.4 s bump explained or fixed | NOT MET; previous 61-frame capture exists, but the ledger reports unresolved seams and no proof of the specified bump fix |
+| 8. Fine detail/vegetation | Only integrate if mobile budget allows; otherwise explicitly reject with measured reason | NOT MET; separate tree library is explicitly not approved and is not yet budget-certified |
+| 9. Final regression review | No unresolved runtime/workflow failures or visual artifacts in all presets/video | NOT MET |
+| 10. Final stable delivery | Two consecutive clean render runs, valid downloadable outputs, APK test if license workflow permits | NOT MET |
+
+## Provisional mobile budgets (must be validated on physical Android hardware)
+
+These are engineering guardrails, not measured device results. Use the weakest supported Android device once identified; CI software-renderer FPS is not valid device performance evidence.
+
+- Active terrain triangles: **<= 250,000** for the conservative mobile target; allow up to **500,000** only for a high-tier profile with demonstrated visual need.
+- Terrain mesh resident memory: **<= 48 MiB** for the active view, excluding Unity/runtime overhead.
+- Terrain texture residency: **<= 192 MiB** for the active view; use streaming/mips rather than loading all source levels.
+- Per-tile generation: **<= 50 ms total CPU work**, with no more than **4 ms main-thread mesh upload/commit in one frame**; build no more than a small bounded number of tiles per frame.
+- Frame target: **60 FPS** default, **30 FPS** fallback on the weakest supported device; 120 FPS is an optional high-refresh target, never a baseline requirement.
+- GC allocation during steady-state camera movement: **0 B/frame target**; temporary allocations during tile creation must be bounded and reported.
+- Texture and mesh budgets are provisional until actual Unity profiler/device measurements. Do not claim compliance from CI software rendering.
+
+## Measurement contract
+
+For every baseline and subsequent render, report active tile count, vertex count, triangle count, estimated CPU/GPU mesh bytes, texture bytes, per-tile decode/build/upload timings, GC allocated bytes, and Unity colour space. Record unavailable metrics as **NOT MEASURED** with the reason. Raycast/height-query correctness and timing must be tested separately from rendering. Capture the exact Unity/URP version and render-pipeline settings used.
+
+## Mission round tracking
+
+- New rounds completed: **0 / 60**.
+- No old quota is active. Increase the ordinal only for a meaningful measurement/change/verification cycle.
+- Stage order may change based on measured root cause, but stages 9 and 10 remain final.
