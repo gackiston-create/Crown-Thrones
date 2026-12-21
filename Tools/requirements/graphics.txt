@@ -1,6 +1,6 @@
 # Graphics validation toolchain. Versions match the successful 2026-12-21 runner.
 numpy==2.2.6
-Pillow==11.1.0
+Pillow==13.0.0
 opencv-python-headless==4.11.0.86
 scikit-image==0.25.2
 trimesh==5.2.5
