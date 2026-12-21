@@ -675,6 +675,9 @@ namespace Regnaris.Editor
                             waterRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
                             var waterBlock = new MaterialPropertyBlock();
                             waterBlock.SetFloat("_VerticalScale", PreviewVerticalExaggeration);
+                            Texture2D bathymetry = BathymetricWaterHeightTexture.Create(mesh, PreviewVerticalExaggeration);
+                            waterObject.AddComponent<BathymetricWaterHeightTextureOwner>().Set(bathymetry);
+                            waterBlock.SetTexture("_HeightMap", bathymetry);
                             waterRenderer.SetPropertyBlock(waterBlock);
                         }
                         meshObjects.Add(tileObject);
