@@ -66,3 +66,10 @@
 - اولین اجرای License Smoke APK run `50774027847` secrets لازم را پیدا کرد و Unity Android/IL2CPP build را تا مرحلهٔ Gradle رساند. به‌دلیل بیش از 15 دقیقه نبودِ تغییر در وضعیت مرحلهٔ سطح‌بالا، run لغو شد؛ لاگ بعد از لغو نشان داد build هنوز در حال پیشرفت بوده و به Gradle رسیده بود، پس این لغو به معنی خطای build نیست.
 - اجرای دوم License Smoke با marker `[license-smoke]` دوباره آغاز می‌شود تا APK کامل شود. نتیجهٔ APK هنوز PASS محسوب نمی‌شود.
 - helper موقت لغو run پس از استفاده حذف شد؛ در مخزن باقی نمی‌ماند.
+
+
+### Android APK Gradle failure diagnosis and correction (2026-12-21)
+- Unity Personal login succeeded and the Android/IL2CPP native build reached Gradle. Failure was specifically the Gradle plugin-marker lookup for `com.android.application:9.1.1`; Unity used Gradle 9.3.1 and its generated build failed before packaging. This was not a Unity credential or C# compile failure.
+- Added `Assets/Plugins/Android/settingsTemplate.gradle` and its Unity .meta files. The template maps `com.android.application` and `com.android.library` directly to `com.android.tools.build:gradle:<version>`, preserving Google's Maven repository and Unity's required module placeholders.
+- `CiBuild.PrepareForUnityBuildAutomation` enables this custom settings template through PlayerSettings for Android builds. No ProjectSettings or Packages file was modified.
+- APK workflow is retriggered with `[license-smoke]`; successful APK output is still pending until the new run verifies and uploads it.
