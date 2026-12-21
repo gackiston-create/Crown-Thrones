@@ -33,7 +33,11 @@ REQUIRED_FIELDS = {
 }
 
 
-def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
+def validate(
+    manifest_path: Path,
+    verify_files: bool = False,
+    require_global_coverage: bool = False,
+) -> list[str]:
     errors: list[str] = []
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -159,6 +163,22 @@ def validate(manifest_path: Path, verify_files: bool = False) -> list[str]:
     if zooms_are_valid and set(zooms) != tile_zooms:
         errors.append("availableZooms must match the zoom levels present in tiles")
 
+    if require_global_coverage:
+        if not zooms_are_valid or not zooms:
+            errors.append("global coverage requires at least one valid available zoom")
+        else:
+            counts: dict[int, int] = {}
+            for zoom, _x, _y in seen:
+                counts[zoom] = counts.get(zoom, 0) + 1
+            for zoom in sorted(zooms):
+                expected = 1 << (2 * zoom)
+                actual = counts.get(zoom, 0)
+                if actual != expected:
+                    errors.append(
+                        f"zoom {zoom} is not globally complete: "
+                        f"found {actual} of {expected} XYZ tiles"
+                    )
+
     if errors or not verify_files:
         return errors
 
@@ -241,9 +261,18 @@ def main() -> int:
         action="store_true",
         help="Verify every tile SHA-256, RGHT header, DEFLATE payload, and CRC32.",
     )
+    parser.add_argument(
+        "--require-global-coverage",
+        action="store_true",
+        help="Require every XYZ tile at every declared zoom level (complete world coverage).",
+    )
     args = parser.parse_args()
 
-    errors = validate(args.manifest, verify_files=args.verify_files)
+    errors = validate(
+        args.manifest,
+        verify_files=args.verify_files,
+        require_global_coverage=args.require_global_coverage,
+    )
     if errors:
         print(f"Manifest validation failed: {args.manifest}")
         for error in errors:
@@ -253,6 +282,8 @@ def main() -> int:
     print(f"Manifest validation passed: {args.manifest}")
     if args.verify_files:
         print("All RGHT tile files passed SHA-256, header, DEFLATE, and CRC32 checks.")
+    if args.require_global_coverage:
+        print("Every declared zoom level has complete global XYZ tile coverage.")
     return 0
 
 
