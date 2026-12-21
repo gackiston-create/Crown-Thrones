@@ -22,6 +22,11 @@ on:
         required: true
         type: boolean
         default: false
+      build_land_water_data:
+        description: Download and build global polygon land-water masks
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: regnaris-ci-${{ github.ref }}
@@ -249,6 +254,61 @@ jobs:
         with:
           name: REGNARIS-natural-world-data
           path: BuildData/NaturalLandCover
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+
+  polygon-land-water-data:
+    name: Build global polygon land-water topology
+    needs: validate
+    concurrency:
+      group: regnaris-land-water-${{ github.ref }}
+      cancel-in-progress: false
+    timeout-minutes: 360
+    if: (github.event_name == 'workflow_dispatch' && (inputs.build_land_water_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[coastline]')))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./.github/actions/regnaris-toolchain
+      - name: Download GSHHG full-resolution polygon hierarchy
+        run: python Tools/geodata/download_gshhg.py --output BuildData/GSHHG
+      - name: Generate complete global land-water polygon tiles
+        run: |
+          python Tools/geodata/generate_land_water_tiles.py \
+            --source BuildData/GSHHG \
+            --output BuildData/LandWater \
+            --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
+      - name: Validate every polygon tile and global coverage
+        run: python Tools/geodata/validate_land_water_manifest.py BuildData/LandWater/land-water.json --verify-files --require-global-coverage
+      - name: Enforce polygon mask data budget
+        run: |
+          set -euo pipefail
+          size=$(du -sb BuildData/LandWater | cut -f1)
+          echo "Global polygon mask size: ${size} bytes"
+          test "${size}" -le 500000000 || {
+            echo "::error::Polygon mask dataset exceeds the 500 MB budget."
+            exit 1
+          }
+      - name: Upload global polygon land-water data
+        uses: actions/upload-artifact@v7
+        with:
+          name: REGNARIS-land-water-data
+          path: BuildData/LandWater
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
