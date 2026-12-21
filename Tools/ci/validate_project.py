@@ -33,6 +33,10 @@ REQUIRED_FILES = (
     "docs/NATURAL_LANDCOVER_SPEC.md",
     "Assets/Regnaris/Editor/CiBuild.cs",
     "Tools/geodata/validate_manifest.py",
+    "Tools/geodata/download_gshhg.py",
+    "Tools/geodata/generate_land_water_tiles.py",
+    "Tools/geodata/validate_land_water_manifest.py",
+    "Tools/geodata/tests/test_land_water_manifest.py",
 )
 
 
@@ -190,7 +194,7 @@ def validate_workflow_runner_stability(root: Path = ROOT) -> list[str]:
             "all GitHub Actions jobs must use the pinned ubuntu-24.04 runner"
         )
 
-    for job_name in ("world-terrain-data", "natural-river-data"):
+    for job_name in ("world-terrain-data", "natural-river-data", "polygon-land-water-data"):
         marker = f"  {job_name}:"
         start = workflow_text.find(marker)
         if start < 0:
