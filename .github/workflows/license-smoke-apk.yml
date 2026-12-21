@@ -71,7 +71,7 @@ jobs:
           echo "Lightweight APK created successfully: ${size} bytes"
 
       - name: Upload lightweight APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-license-smoke-APK
           path: Builds/Android/REGNARIS-development.apk

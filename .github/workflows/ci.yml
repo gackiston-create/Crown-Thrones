@@ -121,7 +121,7 @@ jobs:
             exit 1
           }
       - name: Upload global terrain data
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-world-terrain-data
           path: BuildData/WorldData
@@ -245,7 +245,7 @@ jobs:
             exit 1
           }
       - name: Upload global natural world data
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-natural-world-data
           path: BuildData/NaturalLandCover
@@ -401,7 +401,7 @@ jobs:
             exit 1
           }
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-development-APK
           path: Builds/Android/REGNARIS-development.apk

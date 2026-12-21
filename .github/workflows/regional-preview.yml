@@ -63,7 +63,7 @@ jobs:
             ../BuildData/WorldData/world-terrain.json --verify-files
           test -s ../BuildData/WorldData/world-terrain.json
       - name: Upload regional terrain input
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-regional-terrain-source
           path: BuildData/WorldData
@@ -124,7 +124,7 @@ jobs:
           file project/BuildData/Previews/*.png
           ls -lh project/BuildData/Previews
       - name: Upload Unity perspective renders
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Unity-Perspective-Previews
           path: project/BuildData/Previews
