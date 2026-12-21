@@ -12,7 +12,6 @@ import argparse
 from contextlib import ExitStack, nullcontext
 import hashlib
 import json
-import math
 import shutil
 import sys
 import tempfile
@@ -21,7 +20,6 @@ from pathlib import Path
 import numpy as np
 
 from regnaris_geodata.mercator import (
-    mercator_bounds_to_tile_range,
     tile_bounds,
     tile_bounds_mercator,
 )
@@ -107,7 +105,7 @@ def rasterize_tile(
                     continue
                 projected = transform_geom(
                     "EPSG:4326", "EPSG:3857", geometry,
-                    antimeridian_cutting=True, precision=-1,
+                    precision=-1,
                 )
                 shapes.append((projected, 1 if level in (1, 3, 5) else 0))
 
