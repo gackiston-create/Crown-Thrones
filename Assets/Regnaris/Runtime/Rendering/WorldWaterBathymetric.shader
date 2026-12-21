@@ -5,6 +5,7 @@ Shader "Regnaris/WorldWaterBathymetric"
         _ShallowColor ("Shallow Water", Color) = (0.12, 0.66, 0.69, 1)
         _DeepColor ("Deep Water", Color) = (0.012, 0.10, 0.25, 1)
         _FoamColor ("Coastal Foam", Color) = (0.86, 0.94, 0.90, 1)
+        _HeightMap ("Per-tile Bathymetric Height", 2D) = "black" {}
         _VerticalScale ("Terrain Vertical Scale", Float) = 4
         _WaterSurfaceOffset ("Water Surface Offset", Float) = 0.5
         _WaterDepthRange ("Water Depth Range (m)", Float) = 4200
@@ -58,6 +59,9 @@ Shader "Regnaris/WorldWaterBathymetric"
                 float _SpecularStrength;
             CBUFFER_END
 
+            TEXTURE2D(_HeightMap);
+            SAMPLER(sampler_HeightMap);
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -69,15 +73,15 @@ Shader "Regnaris/WorldWaterBathymetric"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
-                float heightMetres : TEXCOORD1;
-                float fogFactor : TEXCOORD2;
+                float fogFactor : TEXCOORD1;
+                float2 uv : TEXCOORD2;
             };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 float verticalScale = max(_VerticalScale, 0.0001);
-                output.heightMetres = input.positionOS.y / verticalScale;
+                output.uv = input.uv;
 
                 // All water fragments lie on the zero-elevation surface.
                 // The interpolated original height is retained separately to
@@ -95,9 +99,10 @@ Shader "Regnaris/WorldWaterBathymetric"
             {
                 // Keep only below-sea-level fragments. No Scene Depth texture,
                 // screen-space depth comparison or finite water plane is used.
-                clip(-input.heightMetres);
+                float heightMetres = SAMPLE_TEXTURE2D(_HeightMap, sampler_HeightMap, input.uv).r;
+                clip(-heightMetres);
 
-                float depthMetres = max(-input.heightMetres, 0.0);
+                float depthMetres = max(-heightMetres, 0.0);
                 float depth01 = saturate(depthMetres / max(_WaterDepthRange, 1.0));
                 float depthBlend = smoothstep(0.0, 1.0, depth01);
                 float3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, depthBlend);
