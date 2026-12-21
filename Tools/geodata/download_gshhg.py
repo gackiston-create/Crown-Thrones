@@ -53,7 +53,7 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
                     if bad_member:
                         raise RuntimeError(f"ZIP CRC failure: {bad_member}")
                     names = set(bundle.namelist())
-                    for level in range(1, 5):
+                    for level in range(1, 6):
                         required = f"{PREFIX}{level}.shp"
                         if required not in names:
                             raise RuntimeError(f"archive is missing {required}")
@@ -92,6 +92,8 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
             "2": "lake against land",
             "3": "island in lake",
             "4": "pond on island",
+            "5": "Antarctica ice-front (selected)",
+            "6": "Antarctica grounding line (alternative; not selected)",
         },
         "license": "GNU Lesser General Public License (LGPL)",
         "attribution": "Paul Wessel, SOEST, University of Hawaii; Walter H. F. Smith, NOAA",
