@@ -1,0 +1,297 @@
+name: REGNARIS Global Unity World Map Renders
+# Global capture requires verified natural masks, real CC0 PBR maps, full-size ocean, and 1025px terrain tiles.
+on:
+  push:
+    branches: ["agent/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  natural-world-data:
+    name: Build global natural land-cover masks
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[world-unity-render]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Download exact project source archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            | tar -xz --strip-components=1 -C project
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
+      - name: Validate repository structure and runtime contracts
+        working-directory: project
+        run: python Tools/ci/validate_project.py
+      - name: Index public ESA WorldCover COG sources
+        working-directory: project
+        run: |
+          python Tools/geodata/download_worldcover_tiles.py \
+            --remote-only --output BuildData/WorldCover --max-tiles 3000
+      - name: Restore HydroRIVERS source cache
+        id: hydrorivers-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            project/BuildData/Source/HydroRIVERS_v10.gdb.zip
+            project/BuildData/Source/HydroRIVERS
+          key: hydrorivers-gdb-v1-${{ runner.os }}
+      - name: Restore forest-management source cache
+        id: forest-management-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: project/BuildData/ForestManagement/*.tif
+          key: forest-management-2020-100m-v1-${{ runner.os }}
+      - name: Download global forest-management source
+        working-directory: project
+        run: python Tools/geodata/download_forest_management.py --output BuildData/ForestManagement
+      - name: Save forest-management source cache
+        if: steps.forest-management-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: project/BuildData/ForestManagement/*.tif
+          key: forest-management-2020-100m-v1-${{ runner.os }}
+      - name: Restore GLWD source cache
+        id: glwd-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            project/BuildData/GLWD/*.zip
+            project/BuildData/GLWD/GLWD_v2_0_main_class.tif
+          key: glwd-v2-main-class-${{ runner.os }}
+      - name: Download natural GLWD v2 water and wetland classes
+        working-directory: project
+        run: python Tools/geodata/download_glwd.py --output BuildData/GLWD
+      - name: Create remote climate and human-modification manifests
+        working-directory: project
+        run: |
+          python Tools/geodata/download_koppen_geiger.py --output BuildData/Climate
+          python Tools/geodata/download_human_modification.py --output BuildData/HumanModification
+      - name: Save GLWD source cache
+        if: steps.glwd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            project/BuildData/GLWD/*.zip
+            project/BuildData/GLWD/GLWD_v2_0_main_class.tif
+          key: glwd-v2-main-class-${{ runner.os }}
+      - name: Download indexed global HydroRIVERS source
+        working-directory: project
+        run: python Tools/geodata/download_hydrorivers_gdb.py --output BuildData/Source
+      - name: Save HydroRIVERS source cache
+        if: steps.hydrorivers-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            project/BuildData/Source/HydroRIVERS_v10.gdb.zip
+            project/BuildData/Source/HydroRIVERS
+          key: hydrorivers-gdb-v1-${{ runner.os }}
+      - name: Generate global natural land-cover and river tiles
+        working-directory: project
+        run: |
+          python Tools/geodata/generate_natural_tiles.py \
+            --worldcover BuildData/WorldCover/worldcover-source-manifest.json \
+            --forest-management BuildData/ForestManagement/forest-management-source-manifest.json \
+            --glwd BuildData/GLWD/glwd-source-manifest.json \
+            --human-modification BuildData/HumanModification/ghm-source-manifest.json \
+            --climate BuildData/Climate/koppen-geiger-source-manifest.json \
+            --rivers BuildData/Source/HydroRIVERS/HydroRIVERS_v10.gdb \
+            --river-min-zoom 4 --worldcover-min-zoom 4 \
+            --output BuildData/NaturalLandCover \
+            --dataset-id regnaris-natural-world-v1 \
+            --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
+      - name: Validate natural world tiles
+        working-directory: project
+        run: python Tools/geodata/validate_natural_manifest.py BuildData/NaturalLandCover/natural-landcover.json --verify-files
+      - name: Enforce natural overlay data budget
+        working-directory: project
+        run: |
+          size=$(du -sb BuildData/NaturalLandCover | cut -f1)
+          echo "Natural world overlay size: ${size} bytes"
+          test "${size}" -le 250000000
+      - name: Upload generated natural land-cover tiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-natural-world-data
+          path: project/BuildData/NaturalLandCover
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  global-unity-world:
+    needs: natural-world-data
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[world-unity-render]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Download exact project source archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            | tar -xz --strip-components=1 -C project
+      - name: Download generated natural land-cover tiles
+        uses: actions/download-artifact@v4
+        with:
+          name: REGNARIS-natural-world-data
+          path: project/BuildData/NaturalLandCover
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
+      - name: Download verified global NOAA ETOPO source
+        working-directory: project
+        run: python Tools/geodata/download_etopo_global.py --output BuildData/GlobalSource
+      - name: Build high-detail complete four-tile RGHT world
+        working-directory: project
+        run: |
+          python Tools/geodata/generate_tiles.py \
+            --input BuildData/GlobalSource/ETOPO_2022_v1_60s_N90W180_surface.tif \
+            --output BuildData/WorldData \
+            --dataset-id regnaris-etopo2022-global-unity-preview \
+            --dataset-type DTM --vertical-datum EGM2008 \
+            --source-attribution "NOAA NCEI ETOPO 2022 60 Arc-Second Global Relief Model" \
+            --source-license "CC0 1.0 Universal" \
+            --source-doi "10.25921/fd45-gt74" \
+            --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
+            --zoom-min 1 --zoom-max 1 --resolution 1025 --resampling cubic --threads 4 --max-tiles 4
+      - name: Verify all four global RGHT tiles and manifest
+        working-directory: project
+        run: |
+          python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json --verify-files
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("BuildData/WorldData")
+          manifest = json.loads((root / "world-terrain.json").read_text())
+          tiles = [t for t in manifest["tiles"] if t["z"] == 1]
+          expected = {(1, x, y) for y in range(2) for x in range(2)}
+          actual = {(t["z"], t["x"], t["y"]) for t in tiles}
+          assert actual == expected, f"incomplete zoom-1 world: {actual}"
+          for tile in tiles:
+              assert (root / tile["path"]).is_file(), tile["path"]
+          print("GLOBAL_ZOOM1_COVERAGE=4/4")
+          PY
+      - name: Download CC0 PBR terrain materials
+        working-directory: project
+        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0
+      - name: Require actual CC0 albedo maps for global rendering
+        working-directory: project
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("Assets/Regnaris/Art/CC0")
+          rock = list((root / "PolyHaven").glob("rock_albedo.*"))
+          ground = list((root / "ambientCG").glob("ground_albedo.*"))
+          if not rock or not ground:
+              raise SystemExit("Global render requires both CC0 rock and ground albedo maps.")
+          print("GLOBAL_CC0_PBR_MAPS=PASS")
+          PY
+      - name: Render five views directly from the Unity world meshes
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.83
+          projectPath: project
+          unityVersion: 6000.7.0f1
+          targetPlatform: StandaloneLinux64
+          buildMethod: Regnaris.Editor.GlobalWorldMapRender.Render
+          versioning: None
+      - name: Verify the Unity render ZIP and PNG dimensions
+        run: |
+          set -euo pipefail
+          test -s project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip
+          unzip -t project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip
+          mkdir -p verify
+          unzip -q project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip -d verify
+          test "$(find verify -maxdepth 1 -name '*.png' | wc -l)" -eq 5
+          identify -format '%f %wx%h %[channels]\n' verify/*.png
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          import numpy as np
+          from PIL import Image
+
+          report = json.loads(Path("project/BuildData/GlobalWorldRenders/render-report.json").read_text())
+          if report.get("naturalLandCover") is not True or report.get("cc0Pbr") is not True:
+              raise SystemExit("render report does not confirm natural masks and CC0 PBR")
+          if report.get("naturalMaskTiles") != 4 or report.get("tileResolution") != 1025:
+              raise SystemExit("render report does not confirm full high-detail world coverage")
+
+          root = Path("verify")
+          names = [
+              "01_world_3d_northwest.png",
+              "02_world_3d_northeast.png",
+              "03_world_3d_southeast.png",
+              "04_world_3d_southwest.png",
+              "05_world_2d_full.png",
+          ]
+          images = []
+          for name in names:
+              path = root / name
+              if not path.is_file():
+                  raise SystemExit(f"missing global render: {name}")
+              rgb = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
+              if rgb.shape != (900, 1800, 3):
+                  raise SystemExit(f"wrong dimensions for {name}: {rgb.shape}")
+              background = rgb[0, 0]
+              foreground = np.max(np.abs(rgb - background), axis=2) > 10
+              luminance = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+              coverage = float(foreground.mean())
+              detail = float(luminance[foreground].std()) if foreground.any() else 0.0
+              mean_light = float(luminance[foreground].mean()) if foreground.any() else 0.0
+              unique = len(np.unique(rgb.reshape(-1, 3)[::20].astype(np.uint8), axis=0))
+              min_coverage = 0.25
+              if coverage < min_coverage or detail < 12.0 or mean_light < 35.0 or unique < 64:
+                  raise SystemExit(
+                      f"visually weak render {name}: coverage={coverage:.3f}, "
+                      f"detail={detail:.1f}, mean={mean_light:.1f}, colors={unique}"
+                  )
+              print(
+                  f"VISUAL_OK {name}: coverage={coverage:.3f}, "
+                  f"detail={detail:.1f}, mean={mean_light:.1f}, colors={unique}"
+              )
+              images.append(rgb)
+          for i in range(4):
+              for j in range(i + 1, 4):
+                  difference = float(np.abs(images[i] - images[j]).mean())
+                  if difference < 2.0:
+                      raise SystemExit(f"3D views {names[i]} and {names[j]} are duplicates")
+          print("GLOBAL_WORLD_VISUAL_GATE=PASS")
+          PY
+      - name: Upload Unity world render ZIP and source diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Global-Unity-World-Renders
+          path: |
+            project/BuildData/REGNARIS_Global_Unity_Map_Renders.zip
+            project/BuildData/GlobalWorldRenders
+            project/BuildData/WorldData/world-terrain.json
+            project/BuildData/NaturalLandCover/natural-landcover.json
+            project/Assets/Regnaris/Art/CC0/cc0-materials.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

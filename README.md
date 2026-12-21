@@ -15,7 +15,7 @@ REGNARIS is a natural-world exploration and strategy map project. The world cont
 - Source control: GitHub; automation: GitHub Actions
 
 ## Current repository state
-This is an active development foundation, not a feature-complete playable game. Production terrain files are generated as GitHub Actions artifacts and are not committed to the repository. A verified global ETOPO terrain artifact exists. The global natural-world overlay has not yet been confirmed as a successful production artifact. An Android APK was successfully built by GitHub Actions run `50779459595` on 2026-12-21; the APK was verified inside the uploaded `REGNARIS-license-smoke-APK` artifact. This was a CI smoke/development build, not a release or a feature-complete game. The artifact is time-limited and is not committed to the repository.
+This is an active development foundation, not a feature-complete playable game. Production terrain files are generated as GitHub Actions artifacts and are not committed to the repository. A verified global ETOPO terrain artifact exists, but the latest global natural-world overlay has not yet passed validation. No APK has been built.
 
 The committed foundation includes geographic coordinate types, Web Mercator XYZ addressing, a height-tile mesh builder, asynchronous Burst vertex generation, a hybrid orthographic-to-perspective camera, touch and Editor mouse controls, a terrain tile streaming controller, a world-scale water surface, a camera input controller, device-based performance tiers, a procedural preview, a raster-to-runtime-tile data preparation tool, an RGHT binary reader, manifest validation, Unity EditMode tests, and CI definitions.
 
@@ -36,9 +36,6 @@ The generated terrain is only a procedural preview. It is not real global elevat
 - Data: data manifests and schemas
 - Tools: CI and geospatial tooling
 - docs: architecture and development notes
-- `setup.sh`, `Tools/doctor.sh`: reproducible development-toolchain setup and environment diagnostics
-- `LAPS.md`, `REPO_MAP.md`: development-lap history and repository structure
-- `.github/dependabot.yml`, `SECURITY.md`: dependency-update policy and vulnerability reporting
 
 ## World-coordinate rules
 - Source coordinates use longitude/latitude degrees.
@@ -68,10 +65,10 @@ For the Android APK build, add the GitHub Actions secrets `UNITY_EMAIL` and `UNI
 
 A commit message containing `[license-check]` runs a non-build check for the three Unity Personal secrets. It does not run Unity tests or build an APK.
 
-Artifact retention is workflow-specific: global terrain/natural-world datasets and Unity perspective previews are retained for 30 days; regional terrain source artifacts are retained for 7 days. The APK smoke workflow also retains its APK artifact for 30 days. Artifacts without an explicit workflow retention override use the repository's configured default. A green Python validation job alone does not prove that Unity compiled the project or that an APK exists.
+Generated data and APK artifacts are retained for 30 days. A green Python validation job does not mean that Unity compiled the project or that an APK exists.
 
 ## Status
-Active development. The repository has produced a verified Android CI smoke APK, but this does not constitute a release or a feature-complete playable map/game.
+Active development. This is the initial project foundation, not a feature-complete map or APK.
 
 ## Data attribution
 

@@ -1,0 +1,54 @@
+name: REGNARIS Global Natural Map Renders
+on:
+  push:
+    branches: ["agent/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  global-map-renders:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[world-render]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Download exact project source archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            | tar -xz --strip-components=1 -C project
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
+      - name: Install pinned global rendering dependency
+        working-directory: project
+        run: python -m pip install matplotlib==3.10.3
+      - name: Download verified global NOAA ETOPO source
+        working-directory: project
+        run: python Tools/geodata/download_etopo_global.py --output BuildData/GlobalSource
+      - name: Render four 3D views and one full-world 2D view
+        working-directory: project
+        run: |
+          python Tools/ci/render_global_natural_map.py \
+            --source BuildData/GlobalSource/ETOPO_2022_v1_60s_N90W180_surface.tif \
+            --output BuildData/GlobalMapRenders
+      - name: Upload render files and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: REGNARIS-Global-Natural-Map-Renders
+          path: |
+            project/BuildData/REGNARIS_Global_Map_Renders.zip
+            project/BuildData/GlobalMapRenders
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

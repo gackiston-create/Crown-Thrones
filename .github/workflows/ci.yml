@@ -88,8 +88,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install geospatial pipeline dependencies
-        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Install shared development toolchain
+        uses: ./.github/actions/regnaris-toolchain
       - name: Download global ETOPO 2022 source
         run: python Tools/geodata/download_etopo_global.py --output BuildData/Source
       - name: Generate global RGHT terrain pyramid
@@ -153,8 +153,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install geospatial pipeline dependencies
-        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Install shared development toolchain
+        uses: ./.github/actions/regnaris-toolchain
       - name: Index public ESA WorldCover COG sources
         run: |
           python Tools/geodata/download_worldcover_tiles.py \
@@ -361,6 +361,15 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
+      - name: Restore CC0 PBR material cache
+        uses: actions/cache@v4
+        with:
+          path: Assets/Regnaris/Art/CC0
+          key: regnaris-cc0-pbr-v1
+      - name: Download CC0 PBR terrain materials
+        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0
+      - name: Verify CC0 PBR material manifest
+        run: test -s Assets/Regnaris/Art/CC0/cc0-materials.json
       - name: Download generated global terrain data
         uses: actions/download-artifact@v4
         with:

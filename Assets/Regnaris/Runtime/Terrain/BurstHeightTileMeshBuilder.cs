@@ -62,6 +62,14 @@ namespace Regnaris.Terrain
                     float3 position = positions[i];
                     float2 uv = textureCoordinates[i];
 
+                    if (!IsFinite(position.x) || !IsFinite(position.y) ||
+                        !IsFinite(position.z) || !IsFinite(uv.x) || !IsFinite(uv.y))
+                    {
+                        throw new InvalidOperationException(
+                            "Burst terrain generation produced a non-finite vertex or UV at index " + i +
+                            ". Refusing to upload an invalid mesh.");
+                    }
+
                     managedPositions[i] = new Vector3(position.x, position.y, position.z);
                     managedUv[i] = new Vector2(uv.x, uv.y);
                 }
@@ -150,7 +158,9 @@ namespace Regnaris.Terrain
         }
     }
 
-    [BurstCompile(FloatPrecision.Standard, FloatMode.Fast)]
+    // No-fast-math is intentional: FloatMode.Fast permits assumptions that
+    // NaN/Infinity do not occur, which can optimize away the NoData guard below.
+    [BurstCompile(FloatPrecision.Standard, FloatMode.Strict)]
     internal struct BuildHeightVerticesJob : IJobParallelFor
     {
         [ReadOnly] public NativeArray<float> HeightSamples;
@@ -231,6 +241,9 @@ namespace Regnaris.Terrain
                 throw new ArgumentOutOfRangeException(nameof(tileSizeMetres));
             if (!IsFinite(verticalScale))
                 throw new ArgumentOutOfRangeException(nameof(verticalScale));
+            if (!IsFinite(localOrigin.x) || !IsFinite(localOrigin.y) ||
+                !IsFinite(localOrigin.z))
+                throw new ArgumentException("Local mesh origin must be finite.", nameof(localOrigin));
             if (batchSize < 1)
                 throw new ArgumentOutOfRangeException(nameof(batchSize));
 

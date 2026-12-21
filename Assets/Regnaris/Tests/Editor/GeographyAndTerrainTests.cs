@@ -251,6 +251,26 @@ namespace Regnaris.Tests
         }
 
         [Test]
+        public void RghtReader_AcceptsNative1025Resolution()
+        {
+            const int resolution = 1025;
+            Assert.AreEqual(resolution, HeightTileFileReader.MaximumRuntimeResolution);
+            var samples = new float[resolution * resolution];
+            samples[samples.Length - 1] = 1250f;
+            byte[] bytes = BuildRghtTile(resolution, resolution, samples);
+
+            bool success = HeightTileFileReader.TryDecode(
+                bytes,
+                out RuntimeHeightTileData data,
+                out string error);
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual(resolution, data.Width);
+            Assert.AreEqual(resolution, data.Height);
+            Assert.AreEqual(1250f, data.MaximumElevation, 1e-4f);
+        }
+
+        [Test]
         public void BurstBuilder_UsesSameNorthSouthSampleOrientation()
         {
             byte[] bytes = BuildRghtTile(2, 2, new[] { 10f, 20f, 30f, 40f });
@@ -278,6 +298,192 @@ namespace Regnaris.Tests
                 {
                     UnityEngine.Object.DestroyImmediate(mesh);
                 }
+            }
+        }
+
+        [Test]
+        public void TerrainMeshResampler_PreservesGridCornersAndAllFourEdges()
+        {
+            const int sourceResolution = 5;
+            var source = new float[sourceResolution * sourceResolution];
+            for (int y = 0; y < sourceResolution; y++)
+            for (int x = 0; x < sourceResolution; x++)
+                source[y * sourceResolution + x] = y * 100f + x * 10f;
+
+            float[] sampled = TerrainTileMeshFactory.ResampleGrid(source, 5, 3);
+            Assert.AreEqual(9, sampled.Length);
+            Assert.AreEqual(source[0], sampled[0], 1e-5f);
+            Assert.AreEqual(source[4], sampled[2], 1e-5f);
+            Assert.AreEqual(source[20], sampled[6], 1e-5f);
+            Assert.AreEqual(source[24], sampled[8], 1e-5f);
+            Assert.AreEqual(source[2], sampled[1], 1e-5f);
+            Assert.AreEqual(source[22], sampled[7], 1e-5f);
+            Assert.AreEqual(source[10], sampled[3], 1e-5f);
+            Assert.AreEqual(source[14], sampled[5], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainMeshResampler_UsesDeterministicBilinearSampling()
+        {
+            var source = new float[16];
+            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+                source[y * 4 + x] = x + y * 10f;
+
+            float[] first = TerrainTileMeshFactory.ResampleGrid(source, 4, 3);
+            float[] second = TerrainTileMeshFactory.ResampleGrid(source, 4, 3);
+            CollectionAssert.AreEqual(first, second);
+            Assert.AreEqual(16.5f, first[4], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainMeshResampler_PropagatesNoDataInsteadOfInventingHeights()
+        {
+            var source = new float[16];
+            for (int i = 0; i < source.Length; i++)
+                source[i] = i;
+            source[1 * 4 + 1] = float.NaN;
+
+            float[] sampled = TerrainTileMeshFactory.ResampleGrid(source, 4, 3);
+            Assert.IsTrue(float.IsNaN(sampled[4]));
+            Assert.IsFalse(float.IsNaN(sampled[0]));
+            Assert.IsFalse(float.IsNaN(sampled[8]));
+        }
+
+        [Test]
+        public void TerrainMeshResampler_RejectsUpsamplingAndInvalidDimensions()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                TerrainTileMeshFactory.ResampleGrid(new float[9], 3, 4));
+            Assert.Throws<ArgumentException>(() =>
+                TerrainTileMeshFactory.ResampleGrid(new float[8], 3, 2));
+        }
+
+        [Test]
+        public void TerrainReliefEnhancer_LeavesGentleRollingHillsRounded()
+        {
+            const int resolution = 9;
+            var hill = new float[resolution * resolution];
+            for (int z = 0; z < resolution; z++)
+            for (int x = 0; x < resolution; x++)
+            {
+                float dx = x - 4f, dz = z - 4f;
+                hill[z * resolution + x] = 250f - 5f * (dx * dx + dz * dz);
+            }
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(hill, resolution, resolution);
+            for (int i = 0; i < hill.Length; i++)
+                Assert.AreEqual(hill[i], enhanced[i], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainReliefEnhancer_SharpensExistingProminentMountainPeak()
+        {
+            const int resolution = 9;
+            var mountain = new float[resolution * resolution];
+            mountain[4 * resolution + 4] = 500f;
+            mountain[0] = 500f;
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(mountain, resolution, resolution);
+            Assert.Greater(enhanced[4 * resolution + 4], 500f);
+            Assert.AreEqual(500f, enhanced[0], 1e-5f);
+            Assert.AreEqual(0f, enhanced[8 * resolution + 8], 1e-5f);
+        }
+
+        [Test]
+        public void TerrainReliefEnhancer_DoesNotSharpenAMonotonicSlopeWithoutASummit()
+        {
+            const int resolution = 9;
+            var slope = new float[resolution * resolution];
+            for (int z = 0; z < resolution; z++)
+            for (int x = 0; x < resolution; x++)
+                slope[z * resolution + x] = x * 110f + z * 35f;
+
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(slope, resolution, resolution);
+            CollectionAssert.AreEqual(slope, enhanced);
+        }
+
+        [Test]
+        public void NaturalVegetationMask_RecognizesForestButNotWetlandOrShrubland()
+        {
+            Assert.IsTrue(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(43, 91, 48, 255)));
+            Assert.IsTrue(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(47, 105, 83, 255)));
+            Assert.IsFalse(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(83, 129, 111, 255)));
+            Assert.IsFalse(NaturalVegetationTileRenderer.IsForestMaskPixel(new Color32(116, 128, 62, 255)));
+        }
+
+        [Test]
+        public void NaturalVegetationRenderer_GeneratesClustersOnlyForForestPixels()
+        {
+            const int resolution = 17;
+            var vertices = new Vector3[resolution * resolution];
+            var normals = new Vector3[resolution * resolution];
+            for (int z = 0; z < resolution; z++)
+            for (int x = 0; x < resolution; x++)
+            {
+                int index = z * resolution + x;
+                vertices[index] = new Vector3(x * 1000f, 0f, z * 1000f);
+                normals[index] = Vector3.up;
+            }
+
+            var mesh = new Mesh();
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.RecalculateBounds();
+
+            var mask = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false, false);
+            var pixels = new Color32[resolution * resolution];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = new Color32(43, 91, 48, 255);
+            mask.SetPixels32(pixels);
+            mask.Apply(false, false);
+
+            var tile = new GameObject("Vegetation Runtime Contract Test");
+            try
+            {
+                NaturalVegetationTileRenderer renderer = tile.AddComponent<NaturalVegetationTileRenderer>();
+                renderer.Rebuild(mesh, mask);
+                Assert.AreEqual((resolution - 2) * (resolution - 2), renderer.ForestClusterCount);
+
+                for (int i = 0; i < pixels.Length; i++)
+                    pixels[i] = new Color32(83, 129, 111, 255);
+                mask.SetPixels32(pixels);
+                mask.Apply(false, false);
+                renderer.Rebuild(mesh, mask);
+                Assert.AreEqual(0, renderer.TotalClusterCount);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tile);
+                UnityEngine.Object.DestroyImmediate(mesh);
+                UnityEngine.Object.DestroyImmediate(mask);
+            }
+        }
+
+        [Test]
+        public void TerrainReliefEnhancer_PreservesNoDataAndDoesNotEnhanceAcrossIt()
+        {
+            const int resolution = 9;
+            var samples = new float[resolution * resolution];
+            samples[4 * resolution + 4] = 500f;
+            samples[3 * resolution + 3] = float.NaN;
+            float[] enhanced = TerrainTileMeshFactory.EnhanceMountainRelief(samples, resolution, resolution);
+            Assert.IsTrue(float.IsNaN(enhanced[3 * resolution + 3]));
+            Assert.AreEqual(samples[4 * resolution + 4], enhanced[4 * resolution + 4], 1e-5f);
+        }
+
+        [Test]
+        public void HybridCamera_KeepsUsableDepthRatioAtContinentalZoom()
+        {
+            var cameraObject = new GameObject("Depth Ratio Test Camera");
+            try
+            {
+                Camera camera = cameraObject.AddComponent<Camera>();
+                HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
+                hybrid.Configure(Vector3.zero, 1f, 22000000f, 626000f * 0.52f);
+                Assert.Less(camera.farClipPlane / camera.nearClipPlane, 1000f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
             }
         }
 
