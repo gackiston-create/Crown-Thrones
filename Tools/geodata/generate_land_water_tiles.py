@@ -35,6 +35,7 @@ def sha256_file(path: Path) -> str:
 
 def prepare_indexed_layers(source: Path, work: Path) -> list[Path]:
     import fiona
+    from rasterio.crs import CRS
 
     manifest_path = source / "gshhg-source-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -52,9 +53,11 @@ def prepare_indexed_layers(source: Path, work: Path) -> list[Path]:
             raise FileNotFoundError(f"missing GSHHG polygon layer: {shapefile}")
         gpkg = work / f"GSHHG_L{level}.gpkg"
         with fiona.open(shapefile) as src:
-            if src.crs and src.crs.get("init", "").lower() not in ("epsg:4326", ""):
+            source_crs = CRS.from_user_input(src.crs_wkt or src.crs)
+            if source_crs.to_epsg() != 4326:
                 raise ValueError(f"GSHHG L{level} must use EPSG:4326")
             schema = src.schema.copy()
+            feature_count = 0
             with fiona.open(
                 gpkg,
                 "w",
@@ -67,6 +70,9 @@ def prepare_indexed_layers(source: Path, work: Path) -> list[Path]:
                 for feature in src:
                     if feature.get("geometry") is not None:
                         dst.write(feature)
+                        feature_count += 1
+            if feature_count == 0:
+                raise ValueError(f"GSHHG L{level} contains no polygon features")
         indexed.append(gpkg)
     return indexed
 
