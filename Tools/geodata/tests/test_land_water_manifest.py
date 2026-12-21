@@ -16,6 +16,8 @@ def write_dataset(root: Path, zoom: int = 0, missing_last: bool = False) -> Path
         "datasetId": "gshhg-2.3.7-full-land-water-polygons",
         "humanMadeLayersImported": False,
         "license": "GNU Lesser General Public License (LGPL)",
+        "archiveSha256": "a" * 64,
+        "levels": {"5": "Antarctica ice-front (selected)", "6": "grounding line (alternative; not selected)"},
     }
     (root / "gshhg-source-manifest.json").write_text(
         json.dumps(source), encoding="utf-8"
