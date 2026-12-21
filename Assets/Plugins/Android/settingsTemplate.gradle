@@ -1,0 +1,31 @@
+pluginManagement {
+    repositories {
+        **ARTIFACTORYREPOSITORY**
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    // Resolve Android plugins directly from Google's AGP module rather than
+    // depending on the plugin-marker artifact, which failed in the CI runner.
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'com.android.application' ||
+                requested.id.id == 'com.android.library') {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            }
+        }
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        **ARTIFACTORYREPOSITORY**
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'REGNARIS'
+include ':launcher', ':unityLibrary'
+**INCLUDES**
