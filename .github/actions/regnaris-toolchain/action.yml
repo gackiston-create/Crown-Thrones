@@ -1,0 +1,8 @@
+name: REGNARIS shared development toolchain
+description: Install the pinned REGNARIS geodata and graphics toolchain
+runs:
+  using: composite
+  steps:
+    - name: Install pinned development tools
+      shell: bash
+      run: bash ./setup.sh --ci
