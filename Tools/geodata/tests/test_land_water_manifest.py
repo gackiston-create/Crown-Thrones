@@ -48,7 +48,7 @@ def write_dataset(root: Path, zoom: int = 0, missing_last: bool = False) -> Path
         "tileResolution": 17,
         "availableZooms": [zoom],
         "polygonSource": "GSHHG 2.3.7 full resolution",
-        "polygonLevels": ["L1", "L2", "L3", "L4"],
+        "polygonLevels": ["L1", "L2", "L3", "L4", "L5"],
         "sourceManifest": "gshhg-source-manifest.json",
         "tiles": records,
     }
