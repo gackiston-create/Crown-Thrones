@@ -32,8 +32,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
       - name: Download source archive
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
