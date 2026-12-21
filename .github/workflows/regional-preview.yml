@@ -37,9 +37,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install geospatial pipeline
-        working-directory: project
-        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
       - name: Run geodata unit tests
         working-directory: project/Tools/geodata
         run: python -m unittest discover -s tests -p 'test_*.py' -v
@@ -107,9 +106,12 @@ jobs:
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
-      - name: Install reproducible graphics toolchain from setup.sh
-        shell: bash
-        run: bash project/setup.sh --ci
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
       - name: Restore CC0 PBR material cache
         uses: actions/cache@v4
         with:

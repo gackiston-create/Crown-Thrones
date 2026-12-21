@@ -728,3 +728,17 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Current material settings before this A/B: PBR world texture scale 0.0005, PBR blend strength 0.42, normal strength 0.26. The 1K textures are imported with correct color/normal flags, repeat wrapping, trilinear filtering and mipmaps; current max size is 1024 and compression is enabled.
 - Candidate A/B changes only land material contribution: world texture scale 0.0005 -> 0.0010, PBR blend strength 0.42 -> 0.62, and normal strength 0.26 -> 0.34 (fallback one-normal value 0.18 -> 0.22). The accepted bathymetric water shader, height texture, mesh grid, lighting, camera and RGHT input are unchanged.
 - Acceptance: compare FAR/MID/NEAR at the same camera anchors; verify visible ground/rock texture without repeating obvious patterns, aliasing, washed-out colors or harsh normal noise. Reject/revert if any view looks worse or quality gates fail. Fog/AO are intentionally not part of this A/B and remain separate follow-up work.
+
+
+## فاز آماده‌سازی (اعمال روی شاخهٔ توسعهٔ نقشه)
+
+این بخش یک فاز زیرساختی مستقل است و در شمار Mission Lapهای نقشه نیست.
+
+- این شاخه از `agent/victoria-visual-quality` منشعب شد تا زیرساخت مشترک به شاخهٔ فعال نقشه هم برسد، بدون ادغام یا بازنویسی کدهای Mission Lap 010.
+- فایل `setup.sh` با نسخهٔ پین‌شدهٔ مشترک جایگزین شد؛ `Tools/doctor.sh`، `Tools/ci/blender_doctor.py`، `Tools/requirements/graphics.txt`، `Tools/geodata/requirements.txt` پین‌شده، Composite Action و Workflow دکتر اضافه شدند.
+- CI این شاخه برای استفاده از Composite Action و اجرای doctor اصلاح شد؛ regional preview، Blender geometry smoke، global natural renders و هر دو بخش global Unity renders نیز به نصب مشترک وصل شدند.
+- Action مسیر `setup.sh` را از `GITHUB_ACTION_PATH` پیدا می‌کند تا در ریشهٔ ریپو یا وقتی پروژه داخل پوشهٔ `project/` استخراج شده است، درست کار کند.
+- مشکل Git SHA-256 مخزن با دریافت tarball از GitHub API رفع شد؛ استفاده از checkout گیت روی runnerهای SHA-1 شکست می‌خورد. URL API نیز ثابت شد تا به متغیر محیطی تعریف‌نشده وابسته نباشد.
+- این فاز به کد Runtime، صحنه‌ها، Assets یا داده/فرمت RGHT دست نزده است؛ فایل‌های باینری، خروجی‌های تولیدشده و رندرها commit نشده‌اند.
+- وضعیت اجرای این شاخه باید از runهای جدید doctor و Blender geometry smoke تأیید شود؛ workflowهای global به‌دلیل زمان و هزینهٔ تولید دادهٔ جهانی marker-gated باقی می‌مانند.
+- این فاز جزو Mission Lap 010 نیست؛ پس از تأیید زیرساخت، کار اصلی متریال زمین دقیقاً از A/B ثبت‌شده در Mission Lap 010 ادامه پیدا می‌کند.

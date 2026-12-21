@@ -28,9 +28,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install geospatial and rendering dependencies
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
+      - name: Install pinned global rendering dependency
         working-directory: project
-        run: python -m pip install -r Tools/geodata/requirements.txt matplotlib
+        run: python -m pip install matplotlib==3.10.3
       - name: Download verified global NOAA ETOPO source
         working-directory: project
         run: python Tools/geodata/download_etopo_global.py --output BuildData/GlobalSource
