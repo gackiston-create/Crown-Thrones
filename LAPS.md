@@ -750,3 +750,5 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Acceptance: stronger visible ground/rock texture at MID/NEAR without aliasing, obvious tiling, speckle, or loss of texture at FAR. If the fade/aliasing gate worsens or the material becomes noisy, reject and return to 0.0010.
 
 - First preview attempt was cancelled when the follow-up LAPS documentation commit superseded its in-progress install. Re-triggering the exact same code A/B from the latest branch head; no material setting changed after the candidate commit.
+
+- Triggered the 0.0015 world-frequency candidate from the current branch head with a `[graphics]` documentation commit so the regional-preview workflow actually runs on the candidate shader/material state. This is an evidence-only trigger; no further material/runtime/RGHT change is included.
