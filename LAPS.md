@@ -651,3 +651,22 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 ### Mission Lap 007: restrained water ripple A/B (pending)
 - Main objective: add subtle broad ripples and faint specular glints to the accepted no-wave bathymetry baseline without reintroducing periodic/checker artifacts.
 - No changes to RGHT, mesh geometry, water depth range, shoreline width, camera anchors, or lighting are included in this lap. Compare the next Unity render against Lap 006 at the exact same FAR/MID/NEAR anchors.
+
+
+### Mission Lap 007: restrained ripple A/B rejected (2026-12-21)
+- Unity run [50729027789](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50729027789) completed successfully and uploaded all expected preview artifacts. This is technical workflow success only, not visual acceptance.
+- Opened the three fixed 1600×900 Unity captures (FAR, MID, NEAR). The bright/dark checker pattern is plainly visible across offshore water in all three. Therefore the low-amplitude ripple A/B is rejected. The previous assumption that the no-wave version had removed the pattern is not repeatable in this capture; no causal claim is made yet.
+- The material's wave values were restored to zero in the next commit. The image still has good broad bathymetric color separation and no finite rectangular water-plane boundary, but Stage 5 remains failed because of checker artifacts and missing convincing fine wave reflections.
+- Important shader observation for the next diagnosis: the bathymetric water shader clips and shades the same terrain mesh using interpolated per-vertex `positionOS.y`, while `_VerticalScale` converts it back to metres. The checker is spatially regular even far offshore, where a smooth depth gradient should dominate. Next inspect the mesh vertex height interpolation, per-tile mesh/index continuity, object transform/scale and render-target sampling before altering water color or adding more wave effects.
+- Run artifacts were successfully uploaded: Unity perspective preview artifact ID 17407762741 (64,254,528 bytes), diagnostics 17408376217, and transition video 17408221576. The preview ZIP passed `testzip()`; all four Unity PNGs are 1600×900. The three fixed views were visually inspected. The transition artifact exists but the full video metrics have not yet been re-run for this lap.
+- Stage 1 remains partial; Stage 2 remains within the tested nine-tile regional geometry/memory budget only; Stage 3 seam report remains 0.000 m maximum height mismatch / 0.004 m horizontal mismatch for the tested region; Stage 4 unresolved visual dark patches; Stage 5 not met; Stage 6 partial; Stage 7 partial; Stage 8 deferred; Stages 9–10 not started. No five-lap dead end is declared.
+
+### Reference archive and visual target (2026-12-21)
+- Received and opened all three images from the user's `Renders.zip` (one 1600×900 JPG, one 1920×1080 PNG and one 1920×1080 WEBP).
+- Visual specification: turquoise shallow water grading to deep blue; thin pale coastal foam/sand; smooth macro terrain with green vegetation, tan soil and exposed rock; soft valley/coastal-cliff shadows; subtle distance haze; localized snow on highest peaks; close/medium oblique camera around 45 degrees. Interface, text, icons, cities, ports, roads and farms are excluded.
+- Added `reference/README.md` with the visual specification and fixed FAR/MID/NEAR comparison rule. The binary reference images themselves are not yet committed: the available GitHub file-write interface accepts UTF-8 text only, so the image payloads from the mounted archive could not be transferred through that interface. Do not claim the image-copy requirement is complete.
+- Old A/B lap quotas are obsolete. Lap counters are sequential only; no 100-lap target or quota remains.
+
+### Mission Lap 008: revert rejected ripple A/B and diagnose offshore checker (in progress)
+- Reverted `_WaveScale`, `_WaveSpeed` and `_WaveStrength` to zero in `REGNARIS_BathymetricWater.mat`, restoring the known no-wave baseline. `_SpecularStrength` remains zero. The Unity render must verify this revert.
+- Primary objective: prove whether the offshore checker originates in the bathymetric mesh/height interpolation, tile/index pattern, transform precision, or software render path. No further visual parameter tuning until this is isolated.
