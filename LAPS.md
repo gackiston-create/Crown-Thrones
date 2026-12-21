@@ -496,3 +496,10 @@ The camera CSV records the resulting positions and half-heights. Keep the transi
 - The repository's main `ci.yml` ran only for pushes to `main`, pull requests targeting `main`, or manual dispatch. It therefore did not automatically validate maintenance/test commits on the active agent branch.
 - Extended only the push branch filter to include `agent/**`. This makes geodata unit tests and project validation run on the working branch without merging to `main`. Its optional data/APK jobs remain protected by their existing commit-message/input conditions.
 - This is a test-coverage / workflow-routing change, not a visual-quality lap. Verification is pending the first agent-branch CI run.
+
+
+### CI dependency root-cause fix (2026-12-21)
+- The first agent-branch CI run `50738796894` successfully executed all 108 geodata unit/integration tests, validated the terrain manifest, and validated the Unity project structure.
+- Its natural-only test suite failed at import time because `Tools/ci/tests/test_validate_render_image.py` imports `PIL.Image`, while `ci.yml` installed only `Tools/geodata/requirements.txt` and Pillow was absent. This was an existing CI environment omission, not a failed terrain/content assertion.
+- Added Pillow to the shared Python requirements file so CI, render validation and preview workflows install the same image-analysis dependency. The correction is pending a repeated CI run.
+- No visual lap counter changes for this build infrastructure fix.
