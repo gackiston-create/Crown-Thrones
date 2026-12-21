@@ -9,6 +9,7 @@ the ETOPO DTM; this dataset defines topology, not height.
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack, nullcontext
 import hashlib
 import json
 import math
@@ -93,8 +94,13 @@ def rasterize_tile(
     )
     shapes = []
 
-    for level, gpkg in enumerate(indexed_layers, start=1):
-        with fiona.open(gpkg, layer=f"L{level}") as layer:
+    for level, layer_source in enumerate(indexed_layers, start=1):
+        manager = (
+            fiona.open(layer_source, layer=f"L{level}")
+            if isinstance(layer_source, (str, Path))
+            else nullcontext(layer_source)
+        )
+        with manager as layer:
             for feature in layer.filter(bbox=(west, south, east, north)):
                 geometry = feature.get("geometry")
                 if geometry is None:
@@ -138,24 +144,30 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
                 f"full XYZ coverage requires {expected_count} tiles, above --max-tiles={max_tiles}"
             )
 
-        for zoom in range(zoom_min, zoom_max + 1):
-            count = 1 << zoom
-            for y in range(count):
-                for x in range(count):
-                    mask = rasterize_tile(indexed_layers, x, y, zoom, resolution)
-                    relative = Path("tiles") / str(zoom) / str(x) / f"{y}.png"
-                    destination = output / relative
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    Image.fromarray(mask).save(destination, format="PNG", optimize=True)
-                    records.append({
-                        "z": zoom, "x": x, "y": y,
-                        "path": relative.as_posix(),
-                        "sha256": sha256_file(destination),
-                        "landPixels": int(np.count_nonzero(mask)),
-                        "waterPixels": int(mask.size - np.count_nonzero(mask)),
-                    })
-                    if len(records) % 128 == 0:
-                        print(f"GSHHG masks: {len(records)}/{expected_count}", flush=True)
+        import fiona
+        with ExitStack() as stack:
+            open_layers = [
+                stack.enter_context(fiona.open(gpkg, layer=f"L{level}"))
+                for level, gpkg in enumerate(indexed_layers, start=1)
+            ]
+            for zoom in range(zoom_min, zoom_max + 1):
+                count = 1 << zoom
+                for y in range(count):
+                    for x in range(count):
+                        mask = rasterize_tile(open_layers, x, y, zoom, resolution)
+                        relative = Path("tiles") / str(zoom) / str(x) / f"{y}.png"
+                        destination = output / relative
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        Image.fromarray(mask).save(destination, format="PNG", optimize=True)
+                        records.append({
+                            "z": zoom, "x": x, "y": y,
+                            "path": relative.as_posix(),
+                            "sha256": sha256_file(destination),
+                            "landPixels": int(np.count_nonzero(mask)),
+                            "waterPixels": int(mask.size - np.count_nonzero(mask)),
+                        })
+                        if len(records) % 128 == 0:
+                            print(f"GSHHG masks: {len(records)}/{expected_count}", flush=True)
 
     shutil.copy2(source / "gshhg-source-manifest.json", output / "gshhg-source-manifest.json")
     manifest = {
