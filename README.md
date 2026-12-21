@@ -17,7 +17,7 @@ REGNARIS is a natural-world exploration and strategy map project. The world cont
 ## Current repository state
 This is an active development foundation, not a feature-complete playable game. Production terrain files are generated as GitHub Actions artifacts and are not committed to the repository. A verified global ETOPO terrain artifact exists, but the latest global natural-world overlay has not yet passed validation. No APK has been built.
 
-The committed foundation includes geographic coordinate types, Web Mercator XYZ addressing, a height-tile mesh builder, asynchronous Burst vertex generation, a hybrid orthographic-to-perspective camera, touch and Editor mouse controls, a terrain tile streaming controller, a world-scale water surface, a camera input controller, device-based performance tiers, a procedural preview, a raster-to-runtime-tile data preparation tool, an RGHT binary reader, manifest validation, Unity EditMode tests, and CI definitions.
+The committed foundation includes geographic coordinate types, Web Mercator XYZ addressing, a height-tile mesh builder, asynchronous Burst vertex generation, a hybrid orthographic-to-perspective camera, touch and Editor mouse controls, a terrain tile streaming controller, a world-scale water surface, a camera input controller, device-based performance tiers, a procedural preview, a raster-to-runtime-tile data preparation tool, an RGHT binary reader, manifest validation, Unity EditMode tests, and CI definitions. The global terrain build has an explicit full-world coverage gate: every XYZ tile at every declared zoom must exist, not merely a valid subset.
 
 ## Open the project
 1. Install Unity 6000.7.0f1.
