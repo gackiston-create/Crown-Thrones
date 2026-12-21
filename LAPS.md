@@ -490,3 +490,9 @@ The camera CSV records the resulting positions and half-heights. Keep the transi
 - Added a unit test simulating HTTP 504 followed by a valid Zenodo record response. This change is not yet executed in CI.
 - This removes the observed single-request failure mode, but it does not guarantee Zenodo availability or prove the 2.1 GB raster download completes. A later global run must validate the source fetch, checksum, and natural-mask production before the global Unity job can start.
 - This is a pipeline reliability fix, not a visual-quality lap; ordinal counters remain unchanged.
+
+
+### CI validation trigger correction (2026-12-21)
+- The repository's main `ci.yml` ran only for pushes to `main`, pull requests targeting `main`, or manual dispatch. It therefore did not automatically validate maintenance/test commits on the active agent branch.
+- Extended only the push branch filter to include `agent/**`. This makes geodata unit tests and project validation run on the working branch without merging to `main`. Its optional data/APK jobs remain protected by their existing commit-message/input conditions.
+- This is a test-coverage / workflow-routing change, not a visual-quality lap. Verification is pending the first agent-branch CI run.
