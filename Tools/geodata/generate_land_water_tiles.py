@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Rasterize authoritative GSHHG polygon hierarchy into global XYZ land/water masks.
+
+Mask values: 0=ocean/lake, 1=land. Polygon hierarchy is applied in order
+L1 land, L2 lake, L3 island-in-lake, L4 pond. Elevation remains sourced from
+the ETOPO DTM; this dataset defines topology, not height.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+from regnaris_geodata.mercator import (
+    mercator_bounds_to_tile_range,
+    tile_bounds,
+    tile_bounds_mercator,
+)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def prepare_indexed_layers(source: Path, work: Path) -> list[Path]:
+    import fiona
+
+    manifest_path = source / "gshhg-source-manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("datasetId") != "gshhg-2.3.7-full-land-water-polygons":
+        raise ValueError("unrecognized GSHHG source manifest")
+    if manifest.get("coordinateReferenceSystem") != "EPSG:4326":
+        raise ValueError("GSHHG source must use EPSG:4326")
+    if manifest.get("humanMadeLayersImported") is not False:
+        raise ValueError("GSHHG source manifest does not confirm natural-only layers")
+
+    indexed: list[Path] = []
+    for level in range(1, 5):
+        shapefile = source / f"GSHHS_f_L{level}.shp"
+        if not shapefile.is_file():
+            raise FileNotFoundError(f"missing GSHHG polygon layer: {shapefile}")
+        gpkg = work / f"GSHHG_L{level}.gpkg"
+        with fiona.open(shapefile) as src:
+            if src.crs and src.crs.get("init", "").lower() not in ("epsg:4326", ""):
+                raise ValueError(f"GSHHG L{level} must use EPSG:4326")
+            schema = src.schema.copy()
+            with fiona.open(
+                gpkg,
+                "w",
+                driver="GPKG",
+                layer=f"L{level}",
+                schema=schema,
+                crs="EPSG:4326",
+                SPATIAL_INDEX="YES",
+            ) as dst:
+                for feature in src:
+                    if feature.get("geometry") is not None:
+                        dst.write(feature)
+        indexed.append(gpkg)
+    return indexed
+
+
+def rasterize_tile(
+    indexed_layers: list[Path],
+    tile_x: int,
+    tile_y: int,
+    zoom: int,
+    resolution: int,
+) -> np.ndarray:
+    import fiona
+    from affine import Affine
+    from rasterio.features import rasterize
+    from rasterio.warp import transform_geom
+
+    west, south, east, north = tile_bounds(tile_x, tile_y, zoom)
+    left, bottom, right, top = tile_bounds_mercator(tile_x, tile_y, zoom)
+    pixel = (right - left) / (resolution - 1)
+    transform = Affine(
+        pixel, 0.0, left - pixel * 0.5,
+        0.0, -pixel, top + pixel * 0.5,
+    )
+    mask = np.zeros((resolution, resolution), dtype=np.uint8)
+
+    for level, gpkg in enumerate(indexed_layers, start=1):
+        geometries = []
+        with fiona.open(gpkg, layer=f"L{level}") as layer:
+            for feature in layer.filter(bbox=(west, south, east, north)):
+                geometry = feature.get("geometry")
+                if geometry is None:
+                    continue
+                projected = transform_geom(
+                    "EPSG:4326", "EPSG:3857", geometry,
+                    antimeridian_cutting=True, precision=-1,
+                )
+                geometries.append((projected, 1 if level in (1, 3) else 0))
+        if geometries:
+            mask = rasterize(
+                geometries,
+                out=mask,
+                transform=transform,
+                all_touched=False,
+                dtype=np.uint8,
+            )
+    return mask
+
+
+def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
+          resolution: int, max_tiles: int) -> Path:
+    from PIL import Image
+
+    if not 17 <= resolution <= 1025 or ((resolution - 1) & (resolution - 2)):
+        raise ValueError("resolution must be 2^n + 1 in [17, 1025]")
+    if not 0 <= zoom_min <= zoom_max <= 12:
+        raise ValueError("zoom range must satisfy 0 <= min <= max <= 12")
+    if max_tiles < 1:
+        raise ValueError("max-tiles must be positive")
+
+    output.mkdir(parents=True, exist_ok=True)
+    records = []
+    with tempfile.TemporaryDirectory(prefix="regnaris-gshhg-") as temporary:
+        indexed_layers = prepare_indexed_layers(source, Path(temporary))
+        expected_count = sum(1 << (2 * zoom) for zoom in range(zoom_min, zoom_max + 1))
+        if expected_count > max_tiles:
+            raise ValueError(
+                f"full XYZ coverage requires {expected_count} tiles, above --max-tiles={max_tiles}"
+            )
+
+        for zoom in range(zoom_min, zoom_max + 1):
+            count = 1 << zoom
+            for y in range(count):
+                for x in range(count):
+                    mask = rasterize_tile(indexed_layers, x, y, zoom, resolution)
+                    relative = Path("tiles") / str(zoom) / str(x) / f"{y}.png"
+                    destination = output / relative
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    Image.fromarray(mask, mode="L").save(destination, format="PNG", optimize=True)
+                    records.append({
+                        "z": zoom, "x": x, "y": y,
+                        "path": relative.as_posix(),
+                        "sha256": sha256_file(destination),
+                        "landPixels": int(np.count_nonzero(mask)),
+                        "waterPixels": int(mask.size - np.count_nonzero(mask)),
+                    })
+                    if len(records) % 128 == 0:
+                        print(f"GSHHG masks: {len(records)}/{expected_count}", flush=True)
+
+    manifest = {
+        "schemaVersion": 1,
+        "datasetId": "regnaris-gshhg-land-water-v1",
+        "coordinateReferenceSystem": "EPSG:3857",
+        "tileScheme": "XYZ",
+        "tileFormat": "PNG-L",
+        "sampleMeaning": {"0": "water", "1": "land"},
+        "tileResolution": resolution,
+        "availableZooms": list(range(zoom_min, zoom_max + 1)),
+        "polygonSource": "GSHHG 2.3.7 full resolution",
+        "polygonLevels": ["L1", "L2", "L3", "L4"],
+        "sourceManifest": str(source / "gshhg-source-manifest.json"),
+        "tiles": records,
+    }
+    manifest_path = output / "land-water.json"
+    temporary_manifest = output / "land-water.json.tmp"
+    temporary_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    temporary_manifest.replace(manifest_path)
+    return manifest_path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--zoom-min", type=int, default=0)
+    parser.add_argument("--zoom-max", type=int, default=6)
+    parser.add_argument("--resolution", type=int, default=257)
+    parser.add_argument("--max-tiles", type=int, default=6000)
+    args = parser.parse_args()
+    try:
+        manifest = build(args.source, args.output, args.zoom_min, args.zoom_max,
+                         args.resolution, args.max_tiles)
+    except Exception as exc:
+        print(f"Land/water polygon tiling failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"Land/water polygon tiles complete: {manifest}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
