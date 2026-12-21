@@ -16,6 +16,7 @@ namespace Regnaris.Bootstrap
         [SerializeField, Range(17, 257)] private int previewResolution = 129;
         [SerializeField, Min(100f)] private float previewTileSize = 40075016.6856f;
         [SerializeField, Min(1f)] private float previewVerticalScale = 1150f;
+        [SerializeField, Range(0.5f, 8f)] private float terrainVerticalExaggeration = 4f;
 
         private Material runtimeTerrainMaterial;
         private HybridProjectionCamera hybridCamera;
@@ -44,6 +45,8 @@ namespace Regnaris.Bootstrap
                 0,
                 0f,
                 0f);
+            streaming.VerticalScale = terrainVerticalExaggeration;
+            hybridCamera.CameraPitch = 55f;
 
             NaturalLandCoverTileLoader naturalLandCover =
                 GetComponent<NaturalLandCoverTileLoader>();

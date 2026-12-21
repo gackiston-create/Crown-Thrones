@@ -20,6 +20,10 @@ namespace Regnaris.Editor
         private const string WaterShaderPath = "Assets/Regnaris/Runtime/Rendering/WorldWater.shader";
         private const string TerrainMaterialPath = SettingsFolder + "/REGNARIS_WorldTerrain.mat";
         private const string WaterMaterialPath = SettingsFolder + "/REGNARIS_WorldWater.mat";
+        private const string BathymetricWaterShaderPath =
+            "Assets/Regnaris/Runtime/Rendering/WorldWaterBathymetric.shader";
+        private const string BathymetricWaterMaterialPath =
+            "Assets/Regnaris/Resources/REGNARIS_BathymetricWater.mat";
 
         [MenuItem("REGNARIS/Setup/Generate Startup Scene")]
         public static void GenerateStartupScene()
@@ -53,16 +57,6 @@ namespace Regnaris.Editor
                 BuildTargetGroup.Android,
                 ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-
-            // Unity 6000.7 emits the AGP plugin marker, which failed to resolve
-            // on the hosted runner even though the AGP module is available from
-            // Google's Maven repository. Use the checked-in settings template
-            // to map Android plugin IDs directly to com.android.tools.build:gradle.
-            PlayerSettings.SetPropertyInt(
-                "useCustomGradleSettingsTemplate",
-                1,
-                BuildTargetGroup.Android);
-            Debug.Log("REGNARIS Android custom Gradle settings template enabled.");
         }
 
         public static void BuildAndroid()
@@ -112,6 +106,11 @@ namespace Regnaris.Editor
                 WaterMaterialPath,
                 WaterShaderPath,
                 "REGNARIS World Water");
+            Material bathymetricWaterMaterial = EnsureMaterialAsset(
+                BathymetricWaterMaterialPath,
+                BathymetricWaterShaderPath,
+                "REGNARIS Bathymetric Water");
+            RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
 
             Scene scene;
             GameObject worldRoot;
@@ -145,6 +144,8 @@ namespace Regnaris.Editor
 
             SetMaterialReference(bootstrap, "terrainMaterialAsset", terrainMaterial);
             SetMaterialReference(streaming, "waterMaterialAsset", waterMaterial);
+            SetMaterialReference(streaming, "bathymetricWaterMaterialAsset", bathymetricWaterMaterial);
+            SetBooleanValue(streaming, "useBathymetricWater", true);
 
             EditorSceneManager.SaveScene(scene, StartupScenePath);
             EnsureBuildSettings();
@@ -192,6 +193,22 @@ namespace Regnaris.Editor
                     "Serialized material field was not found: " + propertyName);
 
             property.objectReferenceValue = material;
+            serializedTarget.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(target);
+        }
+
+        private static void SetBooleanValue(
+            UnityEngine.Object target,
+            string propertyName,
+            bool value)
+        {
+            var serializedTarget = new SerializedObject(target);
+            SerializedProperty property = serializedTarget.FindProperty(propertyName);
+            if (property == null)
+                throw new InvalidOperationException(
+                    "Serialized boolean field was not found: " + propertyName);
+
+            property.boolValue = value;
             serializedTarget.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(target);
         }

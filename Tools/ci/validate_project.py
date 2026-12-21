@@ -43,7 +43,7 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "TileActivated",
             "TileDeactivated",
             "Texture2D",
-            "LoadImage(bytes, true)",
+            "LoadImage(bytes, false)",
             "ComputeSha256",
             "SetNaturalMask",
             "SetNaturalMask(null)",
@@ -115,8 +115,15 @@ def validate_build_shader_references(root: Path = ROOT) -> list[str]:
             "WorldWater.shader",
             "REGNARIS_WorldTerrain.mat",
             "REGNARIS_WorldWater.mat",
+            "WorldWaterBathymetric.shader",
+            "REGNARIS_BathymetricWater.mat",
+            "BathymetricWaterShaderPath",
+            "BathymetricWaterMaterialPath",
             'SetMaterialReference(bootstrap, "terrainMaterialAsset"',
             'SetMaterialReference(streaming, "waterMaterialAsset"',
+            'SetMaterialReference(streaming, "bathymetricWaterMaterialAsset"',
+            'SetBooleanValue(streaming, "useBathymetricWater", true)',
+            'property.boolValue = value',
         ),
         "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
             "[SerializeField] private Material terrainMaterialAsset;",
@@ -124,7 +131,9 @@ def validate_build_shader_references(root: Path = ROOT) -> list[str]:
         ),
         "Assets/Regnaris/Runtime/Streaming/TerrainTileStreamingController.cs": (
             "[SerializeField] private Material waterMaterialAsset;",
-            "new Material(waterMaterialAsset)",
+            "[SerializeField] private Material bathymetricWaterMaterialAsset;",
+            "Resources.Load<Material>(\"REGNARIS_BathymetricWater\")",
+            "new Material(sourceMaterial)",
         ),
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Regnaris.CameraSystem;
 using Regnaris.Geography;
 using Regnaris.Streaming;
@@ -20,6 +21,7 @@ namespace Regnaris.Editor
         private const int PreviewZoom = 6;
         private const int ImageWidth = 1600;
         private const int ImageHeight = 900;
+        private const float PreviewVerticalExaggeration = 4f;
 
         private static readonly (string Name, double Latitude, double Longitude)[] Regions =
         {
@@ -76,24 +78,443 @@ namespace Regnaris.Editor
                 "Assets/Regnaris/Settings/REGNARIS_WorldWater.mat");
             if (terrainMaterial == null)
                 throw new InvalidOperationException("REGNARIS world terrain material is missing.");
+            RegnarisProjectSetup.ConfigureCc0TerrainTextures(terrainMaterial);
 
+            // Blender has already converted the real RGHT center tiles into FBX
+            // assets under Assets/. Force synchronous import before loading meshes.
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Directory.CreateDirectory(outputRoot);
             int completed = 0;
             foreach (var region in Regions)
             {
                 RenderRegion(region.Name, region.Latitude, region.Longitude,
-                    dataRoot, outputRoot, records, terrainMaterial, waterMaterial);
+                    dataRoot, outputRoot, records, terrainMaterial, waterMaterial,
+                    region.Name == "Alps_Central_Europe");
                 completed++;
                 Debug.Log("REGNARIS regional preview rendered: " + region.Name);
             }
 
             File.WriteAllText(
                 Path.Combine(outputRoot, "preview-report.txt"),
-                "Source: NOAA ETOPO 2022 60 Arc-Second, EGM2008, CC0 1.0\n" +
+                "Source: NOAA ETOPO 2022 15 Arc-Second, EGM2008, CC0 1.0\n" +
                 "Tile format: RGHT, zoom " + PreviewZoom + ", " + manifest.tileResolution + "x" + manifest.tileResolution + "\n" +
-                "Renderer: Unity HeightTileMeshBuilder + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Renderer: Unity Burst RGHT meshes for every tile + runtime shared-edge normal smoothing; Blender FBX imported and checked separately + HybridProjectionCamera (perspective blend 1.0)\n" +
+                "Vertical exaggeration: " + PreviewVerticalExaggeration + "x (single Mercator correction + local mountain-relief enhancement)\n" +
+                "Graphics device: " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + "\n" +
+                "PlayerSettings.colorSpace: " + PlayerSettings.colorSpace + "\n" +
+                "QualitySettings.activeColorSpace: " + QualitySettings.activeColorSpace + "\n" +
+                "Quality level: " + QualitySettings.names[QualitySettings.GetQualityLevel()] + "\n" +
+                "Lightmaps in capture scene: " + (LightmapSettings.lightmaps == null ? 0 : LightmapSettings.lightmaps.Length) + "\n" +
+                "Light probes assigned: " + (LightmapSettings.lightProbes != null) + "\n" +
+                "Fog enabled: " + RenderSettings.fog + " (" + RenderSettings.fogMode + ")\n" +
+                "Ambient mode: " + RenderSettings.ambientMode + "\n" +
+                "Renderer features are listed in the Unity renderer asset; SSAO not assumed active.\n" +
+                "Height raycast: not measured by this renderer-only baseline.\n" +
                 "Rendered regions: " + completed + "\n");
             AssetDatabase.Refresh();
+        }
+
+
+        private static long EstimateMeshBufferBytes(Mesh mesh)
+        {
+            if (mesh == null || mesh.vertexCount == 0)
+                return 0L;
+
+            long vertexBytes = (long)mesh.GetVertexBufferStride(0) * mesh.vertexCount;
+            int indexStride = mesh.indexFormat == IndexFormat.UInt32 ? 4 : 2;
+            long indexBytes = (long)mesh.GetIndexCount(0) * indexStride;
+            return vertexBytes + indexBytes;
+        }
+
+        private static void CaptureFixedCameraPreset(
+            Camera camera,
+            HybridProjectionCamera hybrid,
+            Vector3 focus,
+            float globalHalfHeight,
+            float localHalfHeight,
+            RenderTexture target,
+            string outputPath,
+            string presetName,
+            StringBuilder report)
+        {
+            hybrid.enabled = true;
+            hybrid.Configure(focus, 1f, globalHalfHeight, localHalfHeight);
+            hybrid.CameraYaw = 0f;
+            hybrid.CameraPitch = 55f;
+            camera.targetTexture = target;
+
+            var request = new RenderPipeline.StandardRequest { destination = target };
+            if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                throw new InvalidOperationException("URP does not support fixed-camera baseline captures.");
+            RenderPipeline.SubmitRenderRequest(camera, request);
+
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            image.Apply(false, false);
+            File.WriteAllBytes(outputPath, image.EncodeToPNG());
+            RenderTexture.active = previous;
+
+            Vector3 position = camera.transform.position;
+            report.Append(presetName).Append(',')
+                .Append(localHalfHeight.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(position.x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(position.y.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(position.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(hybrid.CameraPitch.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(camera.fieldOfView.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).AppendLine();
+
+            Debug.Log("REGNARIS fixed camera baseline " + presetName +
+                ": halfHeight=" + localHalfHeight + ", position=" + position +
+                ", pitch=" + hybrid.CameraPitch + ", fov=" + camera.fieldOfView +
+                ", output=" + outputPath);
+            UnityEngine.Object.DestroyImmediate(image);
+        }
+
+        private static Mesh LoadBlenderTerrainMesh(string regionName, float expectedTileSize)
+        {
+            string assetPath =
+                "Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_" +
+                regionName + ".fbx";
+            ModelImporter importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
+            if (importer == null)
+                throw new InvalidDataException(
+                    "Blender FBX does not have a Unity ModelImporter: " + assetPath);
+
+            // Blender FBX coordinates are authored in metres, but the FBX
+            // centimetre unit metadata is imported by Unity at 0.01 by default.
+            // Set the import scale explicitly so one projected metre is one
+            // Unity world unit, then reload the reimported model.
+            if (Mathf.Abs(importer.globalScale - 100f) > 0.001f)
+            {
+                importer.globalScale = 100f;
+                importer.SaveAndReimport();
+            }
+
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (model == null)
+                throw new FileNotFoundException(
+                    "Blender-generated Unity terrain FBX was not imported: " + assetPath);
+
+            MeshFilter filter = model.GetComponentInChildren<MeshFilter>(true);
+            if (filter == null || filter.sharedMesh == null)
+                throw new InvalidDataException(
+                    "Blender FBX contains no Unity mesh: " + assetPath);
+
+            // Unity's ModelImporter on this FBX path preserves the Blender
+            // vertex basis (east, north, elevation). Detect that from bounds,
+            // then convert to Unity (east, elevation, north). Do not assume the
+            // exporter metadata has already baked the axis conversion into the
+            // mesh vertices: the CI import bounds are the source of truth.
+            Mesh mesh = UnityEngine.Object.Instantiate(filter.sharedMesh);
+            mesh.name = filter.sharedMesh.name + " (REGNARIS Unity axes)";
+            Bounds sourceBounds = mesh.bounds;
+            bool sourceIsZUp =
+                Mathf.Abs(sourceBounds.size.x - expectedTileSize) <= expectedTileSize * 0.02f &&
+                Mathf.Abs(sourceBounds.size.y - expectedTileSize) <= expectedTileSize * 0.02f &&
+                sourceBounds.size.z < expectedTileSize * 0.5f;
+            float normalYSum = 0f;
+            if (sourceIsZUp)
+            {
+                Vector3[] vertices = mesh.vertices;
+                for (int i = 0; i < vertices.Length; i++)
+                    vertices[i] = new Vector3(vertices[i].x, vertices[i].z, vertices[i].y);
+                mesh.vertices = vertices;
+                mesh.RecalculateNormals();
+
+                // Axis permutation changes handedness. Correct winding only
+                // when the measured normals point down in Unity's Y-up space.
+                Vector3[] normals = mesh.normals;
+                for (int i = 0; i < normals.Length; i++)
+                    normalYSum += normals[i].y;
+                if (normalYSum < 0f)
+                {
+                    int[] triangles = mesh.triangles;
+                    for (int i = 0; i < triangles.Length; i += 3)
+                    {
+                        int swap = triangles[i + 1];
+                        triangles[i + 1] = triangles[i + 2];
+                        triangles[i + 2] = swap;
+                    }
+                    mesh.triangles = triangles;
+                    mesh.RecalculateNormals();
+                }
+            }
+
+            // Normalize only the mesh's horizontal origin. The local tile
+            // transform below then places its southwest corner on the RGHT grid.
+            Bounds horizontalBounds = mesh.bounds;
+            Vector3[] normalizedVertices = mesh.vertices;
+            for (int i = 0; i < normalizedVertices.Length; i++)
+                normalizedVertices[i] = new Vector3(
+                    normalizedVertices[i].x - horizontalBounds.min.x,
+                    normalizedVertices[i].y,
+                    normalizedVertices[i].z - horizontalBounds.min.z);
+            mesh.vertices = normalizedVertices;
+            mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
+            normalYSum = 0f;
+            Vector3[] finalNormals = mesh.normals;
+            for (int i = 0; i < finalNormals.Length; i++)
+                normalYSum += finalNormals[i].y;
+
+            Bounds bounds = mesh.bounds;
+            float tolerance = expectedTileSize * 0.02f;
+            if (Mathf.Abs(bounds.size.x - expectedTileSize) > tolerance ||
+                Mathf.Abs(bounds.size.z - expectedTileSize) > tolerance)
+                throw new InvalidDataException(
+                    "Blender FBX footprint does not match the RGHT tile: " +
+                    assetPath + " bounds=" + bounds.size +
+                    " expected=" + expectedTileSize);
+
+            if (bounds.size.y < 0.01f || mesh.vertexCount < 10000)
+                throw new InvalidDataException(
+                    "Blender FBX is flat or under-resolved: " + assetPath);
+            if (Mathf.Abs(bounds.min.x) > tolerance || Mathf.Abs(bounds.min.z) > tolerance ||
+                normalYSum <= 0f)
+                throw new InvalidDataException(
+                    "Blender FBX origin/winding validation failed: " + assetPath +
+                    " bounds=" + bounds + " normalYSum=" + normalYSum);
+
+            Debug.Log(
+                "REGNARIS Blender FBX loaded " + regionName +
+                ": vertices=" + mesh.vertexCount +
+                ", bounds=" + bounds.size +
+                ", origin=" + bounds.min +
+                ", meanNormalY=" + (normalYSum / mesh.vertexCount));
+            return mesh;
+        }
+
+
+        private static bool IsReusableTransitionFrame(string path, int width, int height)
+        {
+            if (!File.Exists(path) || new FileInfo(path).Length < 1024)
+                return false;
+            byte[] header = new byte[24];
+            using (var stream = File.OpenRead(path))
+            {
+                if (stream.Read(header, 0, header.Length) != header.Length)
+                    return false;
+            }
+            return header[0] == 137 && header[1] == 80 && header[2] == 78 && header[3] == 71 &&
+                   header[12] == 73 && header[13] == 72 && header[14] == 68 && header[15] == 82 &&
+                   ((header[16] << 24) | (header[17] << 16) | (header[18] << 8) | header[19]) == width &&
+                   ((header[20] << 24) | (header[21] << 16) | (header[22] << 8) | header[23]) == height;
+        }
+
+        private static void RenderTransitionSequence(
+            Camera camera,
+            HybridProjectionCamera hybrid,
+            string outputRoot,
+            string regionName)
+        {
+            // The start is the fully orthographic/top-down local map state.
+            // The end is the fully perspective state used by the game camera.
+            const int frameCount = 61;
+            const int width = 960;
+            const int height = 540;
+            const int videoFps = 30;
+            const float startZoom = 0.70f;
+            const float endZoom = 1.0f;
+
+            string sequenceRoot = Path.Combine(outputRoot, "transition-frames", regionName);
+            Directory.CreateDirectory(sequenceRoot);
+            string timingPath = Path.Combine(outputRoot, "transition-frame-timing.csv");
+            const string captureSignature = "REGNARIS_UNITY_HYBRID_TRANSITION_V2_61F_960x540_0.70_1.00";
+            string signaturePath = Path.Combine(outputRoot, "transition-capture.signature");
+            if (!File.Exists(signaturePath) || File.ReadAllText(signaturePath).Trim() != captureSignature)
+            {
+                if (Directory.Exists(sequenceRoot))
+                    Directory.Delete(sequenceRoot, true);
+                if (File.Exists(timingPath))
+                    File.Delete(timingPath);
+            }
+            File.WriteAllText(signaturePath, captureSignature + Environment.NewLine);
+            Directory.CreateDirectory(sequenceRoot);
+
+            var reusableTimingRows = new Dictionary<int, string>();
+            if (File.Exists(timingPath))
+            {
+                string[] previousRows = File.ReadAllLines(timingPath);
+                for (int row = 1; row < previousRows.Length; row++)
+                {
+                    string[] fields = previousRows[row].Split(',');
+                    if (fields.Length == 9 &&
+                        int.TryParse(fields[0], System.Globalization.NumberStyles.Integer,
+                            System.Globalization.CultureInfo.InvariantCulture, out int frameIndex))
+                        reusableTimingRows[frameIndex] = previousRows[row];
+                }
+            }
+
+            var timing = new System.Text.StringBuilder();
+            timing.AppendLine("frame,progress,zoom,projection_blend,render_ms,fps,camera_x,camera_y,camera_z");
+
+            var sequenceTarget = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
+            {
+                antiAliasing = 1,
+                name = "REGNARIS 2D-to-3D Transition"
+            };
+            sequenceTarget.Create();
+            RenderTexture previousTarget = camera.targetTexture;
+            RenderTexture previousActive = RenderTexture.active;
+            float previousAspect = camera.aspect;
+            var frame = new Texture2D(width, height, TextureFormat.RGB24, false);
+            int resumedFrames = 0;
+            int newlyRenderedFrames = 0;
+            try
+            {
+                camera.aspect = (float)width / height;
+                camera.targetTexture = sequenceTarget;
+                for (int index = 0; index < frameCount; index++)
+                {
+                    float progress = index / (float)(frameCount - 1);
+                    float eased = progress * progress * (3f - 2f * progress);
+                    float zoom = Mathf.Lerp(startZoom, endZoom, eased);
+                    hybrid.SetZoom(zoom);
+
+                    Matrix4x4 projection = camera.projectionMatrix;
+                    for (int element = 0; element < 16; element++)
+                    {
+                        float value = projection[element];
+                        if (float.IsNaN(value) || float.IsInfinity(value))
+                            throw new InvalidDataException(
+                                "Non-finite camera projection matrix at transition frame " + index);
+                    }
+
+                    string framePath = Path.Combine(sequenceRoot, "frame_" + index.ToString("D5") + ".png");
+                    if (IsReusableTransitionFrame(framePath, width, height) &&
+                        reusableTimingRows.TryGetValue(index, out string cachedRow))
+                    {
+                        timing.AppendLine(cachedRow);
+                        resumedFrames++;
+                        File.WriteAllText(timingPath, timing.ToString());
+                        continue;
+                    }
+
+                    newlyRenderedFrames++;
+                    var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                    if (GraphicsSettings.currentRenderPipeline != null)
+                    {
+                        var request = new RenderPipeline.StandardRequest { destination = sequenceTarget };
+                        if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                            throw new InvalidOperationException(
+                                "URP does not support the transition screenshot request.");
+                        RenderPipeline.SubmitRenderRequest(camera, request);
+                    }
+                    else
+                    {
+                        camera.Render();
+                    }
+
+                    RenderTexture.active = sequenceTarget;
+                    frame.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                    frame.Apply(false, false);
+                    byte[] png = frame.EncodeToPNG();
+                    File.WriteAllBytes(framePath, png);
+                    stopwatch.Stop();
+
+                    float milliseconds = Mathf.Max(0.001f, (float)stopwatch.Elapsed.TotalMilliseconds);
+                    Vector3 position = camera.transform.position;
+                    timing.Append(index).Append(',')
+                        .Append(progress.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(zoom.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(hybrid.ProjectionBlend.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(milliseconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append((1000f / milliseconds).ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(position.x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(position.y.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                        .Append(position.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).AppendLine();
+
+                    // Persist after each frame. On a retained workspace, the next
+                    // invocation resumes from valid PNGs instead of rerendering them.
+                    File.WriteAllText(timingPath, timing.ToString());
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previousActive;
+                camera.targetTexture = previousTarget;
+                camera.aspect = previousAspect;
+                UnityEngine.Object.DestroyImmediate(frame);
+                sequenceTarget.Release();
+                UnityEngine.Object.DestroyImmediate(sequenceTarget);
+            }
+
+            File.WriteAllText(timingPath, timing.ToString());
+            Debug.Log(
+                "REGNARIS transition PNG sequence rendered: region=" + regionName +
+                ", frames=" + frameCount + ", resumed=" + resumedFrames +
+                ", newlyRendered=" + newlyRenderedFrames + ", fps=" + videoFps +
+                ", startProjectionBlend=0, endProjectionBlend=1, output=" + sequenceRoot);
+        }
+
+        private static string BuildTileSeamReport(
+            Dictionary<TileKey, Mesh> meshes,
+            Dictionary<TileKey, Vector3> origins,
+            int resolution)
+        {
+            float maximumHeightDelta = 0f;
+            float maximumHorizontalDelta = 0f;
+            int comparedSamples = 0;
+
+            foreach (KeyValuePair<TileKey, Mesh> pair in meshes)
+            {
+                TileKey key = pair.Key;
+                Mesh meshA = pair.Value;
+                if (meshA == null || !origins.TryGetValue(key, out Vector3 originA))
+                    continue;
+
+                Vector3[] verticesA = meshA.vertices;
+                if (verticesA.Length != resolution * resolution)
+                    continue;
+
+                TileKey eastKey = new TileKey(key.Zoom, key.X + 1, key.Y);
+                if (meshes.TryGetValue(eastKey, out Mesh eastMesh) &&
+                    eastMesh != null && origins.TryGetValue(eastKey, out Vector3 eastOrigin))
+                {
+                    Vector3[] eastVertices = eastMesh.vertices;
+                    if (eastVertices.Length == verticesA.Length)
+                    {
+                        for (int row = 0; row < resolution; row++)
+                        {
+                            Vector3 a = originA + verticesA[row * resolution + resolution - 1];
+                            Vector3 b = eastOrigin + eastVertices[row * resolution];
+                            maximumHeightDelta = Mathf.Max(maximumHeightDelta, Mathf.Abs(a.y - b.y));
+                            maximumHorizontalDelta = Mathf.Max(maximumHorizontalDelta,
+                                Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z)));
+                            comparedSamples++;
+                        }
+                    }
+                }
+
+                TileKey southKey = new TileKey(key.Zoom, key.X, key.Y + 1);
+                if (meshes.TryGetValue(southKey, out Mesh southMesh) &&
+                    southMesh != null && origins.TryGetValue(southKey, out Vector3 southOrigin))
+                {
+                    Vector3[] southVertices = southMesh.vertices;
+                    if (southVertices.Length == verticesA.Length)
+                    {
+                        int southEdgeA = 0;
+                        int northEdgeB = (resolution - 1) * resolution;
+                        for (int column = 0; column < resolution; column++)
+                        {
+                            Vector3 a = originA + verticesA[southEdgeA + column];
+                            Vector3 b = southOrigin + southVertices[northEdgeB + column];
+                            maximumHeightDelta = Mathf.Max(maximumHeightDelta, Mathf.Abs(a.y - b.y));
+                            maximumHorizontalDelta = Mathf.Max(maximumHorizontalDelta,
+                                Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z)));
+                            comparedSamples++;
+                        }
+                    }
+                }
+            }
+
+            return "Shared edge samples: " + comparedSamples +
+                   "\nMaximum height mismatch: " +
+                   maximumHeightDelta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m" +
+                   "\nMaximum horizontal mismatch: " +
+                   maximumHorizontalDelta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m";
         }
 
         private static void RenderRegion(
@@ -104,38 +525,46 @@ namespace Regnaris.Editor
             string outputRoot,
             Dictionary<TileKey, WorldTerrainManifestTile> records,
             Material terrainMaterial,
-            Material waterMaterial)
+            Material waterMaterial,
+            bool captureTransition)
         {
             var coordinate = new GeoCoordinate(latitude, longitude);
             ProjectedCoordinate projectedCenter = WebMercatorProjection.Project(coordinate);
             TileKey center = TileKey.FromCoordinate(coordinate, PreviewZoom);
             ProjectedBounds centerBounds = center.GetProjectedBounds();
             float tileSize = (float)centerBounds.Width;
-            var focus = new Vector3(0f, 450f, 0f);
+            var focus = new Vector3(0f, 0f, 0f);
+            var previewFrame = new LocalWorldFrame(projectedCenter);
 
             var root = new GameObject("REGNARIS Preview " + name);
             var cameraObject = new GameObject("REGNARIS Preview Camera");
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.055f, 0.075f, 0.105f, 1f);
+            camera.backgroundColor = new Color(0.34f, 0.42f, 0.45f, 1f);
             camera.fieldOfView = 48f;
             camera.aspect = (float)ImageWidth / ImageHeight;
-            camera.nearClipPlane = 0.5f;
-            camera.farClipPlane = 5000000f;
             HybridProjectionCamera hybrid = cameraObject.AddComponent<HybridProjectionCamera>();
-            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.52f);
+            hybrid.TerrainReliefCeiling = 9000f * PreviewVerticalExaggeration * 2f;
+            hybrid.Configure(focus, 1f, 22000000f, tileSize * 0.30f);
+            hybrid.CameraPitch = 55f;
 
             var lightObject = new GameObject("REGNARIS Preview Key Light");
             Light keyLight = lightObject.AddComponent<Light>();
             keyLight.type = LightType.Directional;
-            keyLight.intensity = 1.15f;
+            keyLight.intensity = 1.20f;
             keyLight.shadows = LightShadows.Soft;
+            keyLight.shadowStrength = 0.72f;
+            keyLight.shadowResolution = LightShadowResolution.High;
             lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
-            RenderSettings.ambientLight = new Color(0.48f, 0.50f, 0.54f);
+            RenderSettings.ambientLight = new Color(0.48f, 0.50f, 0.45f);
 
             var meshObjects = new List<GameObject>();
             var ownedMeshes = new List<Mesh>();
+            var tileMeshes = new Dictionary<TileKey, Mesh>();
+            var tileOrigins = new Dictionary<TileKey, Vector3>();
+            var tileBuildMetrics = new StringBuilder(
+                "region,z,x,y,resolution,vertices,triangles,build_ms,gc_allocated_bytes,gc_heap_delta_bytes,profiler_used_delta_bytes,mesh_buffer_bytes_estimate,gc_gen0_delta,gc_gen1_delta,gc_gen2_delta\n");
             try
             {
                 for (int dy = -1; dy <= 1; dy++)
@@ -154,28 +583,117 @@ namespace Regnaris.Editor
                         if (!records.TryGetValue(key, out WorldTerrainManifestTile record))
                             continue;
 
-                        string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
-                        RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
                         ProjectedBounds bounds = key.GetProjectedBounds();
                         var localOrigin = new Vector3(
                             (float)(bounds.West - projectedCenter.Easting),
                             0f,
                             (float)(bounds.South - projectedCenter.Northing));
+                        string tilePath = Path.GetFullPath(Path.Combine(dataRoot, record.path));
+                        RuntimeHeightTileData data = HeightTileFileReader.Load(tilePath);
+                        long gcAllocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+                        long gcHeapBefore = GC.GetTotalMemory(false);
+                        long profilerUsedBefore = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+                        int gc0Before = GC.CollectionCount(0);
+                        int gc1Before = GC.CollectionCount(1);
+                        int gc2Before = GC.CollectionCount(2);
+                        var buildStopwatch = System.Diagnostics.Stopwatch.StartNew();
+                        Mesh mesh = TerrainTileMeshFactory.Build(
+                            data, key, previewFrame, PreviewVerticalExaggeration);
+                        buildStopwatch.Stop();
 
-                        Mesh mesh = HeightTileMeshBuilder.Build(
-                            data, (float)bounds.Width, 1f, localOrigin);
+                        long gcAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - gcAllocatedBefore;
+                        long gcHeapDeltaBytes = GC.GetTotalMemory(false) - gcHeapBefore;
+                        long profilerUsedDeltaBytes =
+                            UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() - profilerUsedBefore;
+                        long triangleCount = (long)(mesh.GetIndexCount(0) / 3u);
+                        long meshBufferBytes = EstimateMeshBufferBytes(mesh);
+                        tileBuildMetrics.Append(name).Append(',')
+                            .Append(key.Zoom).Append(',').Append(key.X).Append(',').Append(key.Y).Append(',')
+                            .Append(data.Width).Append(',').Append(mesh.vertexCount).Append(',')
+                            .Append(triangleCount).Append(',')
+                            .Append(buildStopwatch.Elapsed.TotalMilliseconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                            .Append(gcAllocatedBytes).Append(',').Append(gcHeapDeltaBytes).Append(',')
+                            .Append(profilerUsedDeltaBytes).Append(',').Append(meshBufferBytes).Append(',')
+                            .Append(GC.CollectionCount(0) - gc0Before).Append(',')
+                            .Append(GC.CollectionCount(1) - gc1Before).Append(',')
+                            .Append(GC.CollectionCount(2) - gc2Before).AppendLine();
+
+                        if (key.X == center.X && key.Y == center.Y)
+                        {
+                            // Import the Blender FBX as an independent parity check,
+                            // but render the same Burst mesh path used by every runtime tile.
+                            Mesh blenderReference = LoadBlenderTerrainMesh(name, (float)bounds.Width);
+                            try
+                            {
+                                float minDelta = Mathf.Abs(blenderReference.bounds.min.y - mesh.bounds.min.y);
+                                float maxDelta = Mathf.Abs(blenderReference.bounds.max.y - mesh.bounds.max.y);
+                                if (minDelta > 2f || maxDelta > 2f)
+                                    Debug.LogWarning(
+                                        "REGNARIS Blender/Burst vertical extent differs for " + name +
+                                        ": minDelta=" + minDelta + "m, maxDelta=" + maxDelta + "m.");
+                            }
+                            finally
+                            {
+                                UnityEngine.Object.DestroyImmediate(blenderReference);
+                            }
+                        }
+
+                        ownedMeshes.Add(mesh);
+                        tileMeshes.Add(key, mesh);
+                        tileOrigins.Add(key, localOrigin);
                         var tileObject = new GameObject("Terrain " + key);
                         tileObject.transform.SetParent(root.transform, false);
                         tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        tileObject.transform.localPosition = localOrigin;
                         tileObject.AddComponent<MeshRenderer>().sharedMaterial = terrainMaterial;
                         meshObjects.Add(tileObject);
-                        ownedMeshes.Add(mesh);
                     }
                 }
 
                 if (meshObjects.Count < 4)
                     throw new InvalidDataException(
                         "Only " + meshObjects.Count + " neighbouring tiles were available for " + name + ".");
+
+                int previewResolution = 0;
+                foreach (Mesh tileMesh in tileMeshes.Values)
+                {
+                    if (tileMesh != null)
+                    {
+                        previewResolution = Mathf.RoundToInt(Mathf.Sqrt(tileMesh.vertexCount));
+                        break;
+                    }
+                }
+                if (previewResolution < 2)
+                    throw new InvalidDataException("Could not determine the regional terrain mesh resolution.");
+
+                string seamReport = BuildTileSeamReport(tileMeshes, tileOrigins, previewResolution);
+                File.WriteAllText(Path.Combine(outputRoot, name + "_tile-seam-report.txt"), seamReport);
+                File.WriteAllText(
+                    Path.Combine(outputRoot, name + "_tile-build-metrics.csv"),
+                    tileBuildMetrics.ToString());
+
+                long sceneVertices = 0L;
+                long sceneTriangles = 0L;
+                long sceneMeshBufferBytes = 0L;
+                foreach (Mesh measuredMesh in tileMeshes.Values)
+                {
+                    if (measuredMesh == null) continue;
+                    sceneVertices += measuredMesh.vertexCount;
+                    sceneTriangles += (long)(measuredMesh.GetIndexCount(0) / 3u);
+                    sceneMeshBufferBytes += EstimateMeshBufferBytes(measuredMesh);
+                }
+                File.WriteAllText(
+                    Path.Combine(outputRoot, name + "_scene-mesh-baseline.txt"),
+                    "Region: " + name + "\n" +
+                    "Zoom: " + PreviewZoom + "\n" +
+                    "Resident meshes: " + tileMeshes.Count + "\n" +
+                    "Actual vertices: " + sceneVertices + "\n" +
+                    "Actual triangles: " + sceneTriangles + "\n" +
+                    "Estimated vertex/index GPU buffer bytes: " + sceneMeshBufferBytes + "\n" +
+                    "Note: excludes CPU copies, native job buffers, texture memory and driver overhead.\n");
+                Debug.Log("REGNARIS tile seam report " + name + ": " + seamReport);
+                TerrainTileStreamingController.SmoothTileMeshEdgesForPreview(
+                    tileMeshes, PreviewZoom, previewResolution);
 
                 if (waterMaterial != null)
                 {
@@ -192,11 +710,13 @@ namespace Regnaris.Editor
 
                 var target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
                 {
-                    antiAliasing = 2,
+                    antiAliasing = 4,
                     name = "REGNARIS " + name + " Render"
                 };
                 target.Create();
                 camera.targetTexture = target;
+                if (captureTransition)
+                    RenderTransitionSequence(camera, hybrid, outputRoot, name);
                 if (GraphicsSettings.currentRenderPipeline != null)
                 {
                     // Camera.Render() bypasses Scriptable Render Pipelines.
@@ -243,12 +763,35 @@ namespace Regnaris.Editor
                     "REGNARIS preview diagnostics " + name +
                     ": meshes=" + meshObjects.Count +
                     ", visiblePixels=" + visiblePixelCount +
+                    ", near=" + camera.nearClipPlane +
+                    ", far=" + camera.farClipPlane +
                     ", cameraPosition=" + camera.transform.position +
                     ", focus=" + focus);
 
                 File.WriteAllBytes(
                     Path.Combine(outputRoot, name + "_perspective.png"),
                     image.EncodeToPNG());
+
+                if (name == "Greece_Aegean_Anatolia")
+                {
+                    var cameraPresetReport = new StringBuilder(
+                        "preset,local_half_height_metres,camera_x,camera_y,camera_z,pitch_degrees,fov_degrees\n");
+                    CaptureFixedCameraPreset(
+                        camera, hybrid, focus, 22000000f, tileSize * 0.16f,
+                        target, Path.Combine(outputRoot, "reference_camera_near.png"),
+                        "near", cameraPresetReport);
+                    CaptureFixedCameraPreset(
+                        camera, hybrid, focus, 22000000f, tileSize * 0.30f,
+                        target, Path.Combine(outputRoot, "reference_camera_medium.png"),
+                        "medium", cameraPresetReport);
+                    CaptureFixedCameraPreset(
+                        camera, hybrid, focus, 22000000f, tileSize * 0.50f,
+                        target, Path.Combine(outputRoot, "reference_camera_far.png"),
+                        "far", cameraPresetReport);
+                    File.WriteAllText(
+                        Path.Combine(outputRoot, "reference-camera-presets.csv"),
+                        cameraPresetReport.ToString());
+                }
 
                 UnityEngine.Object.DestroyImmediate(image);
                 camera.targetTexture = null;

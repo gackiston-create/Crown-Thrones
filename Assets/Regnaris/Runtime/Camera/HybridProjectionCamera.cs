@@ -20,10 +20,12 @@ namespace Regnaris.CameraSystem
         [SerializeField, Range(0f, 1f)] private float perspectiveFullZoom = 0.98f;
         [SerializeField, Range(0, 24)] private int maximumTileZoom = 11;
         [SerializeField, Range(45f, 90f)] private float orthographicPitch = 90f;
-        [SerializeField, Range(0f, 89f)] private float cameraPitch = 62f;
+        [SerializeField, Range(0f, 89f)] private float cameraPitch = 55f;
         [SerializeField] private float cameraYaw;
         [SerializeField, Min(0.01f)] private float minimumNearClip = 0.1f;
         [SerializeField, Min(100f)] private float maximumFarClip = 50000000f;
+        [SerializeField, Range(0.005f, 0.2f)] private float nearClipDistanceFraction = 0.02f;
+        [SerializeField, Min(0f)] private float terrainReliefCeiling = 9000f;
 
         public float Zoom01
         {
@@ -47,10 +49,55 @@ namespace Regnaris.CameraSystem
         public int EstimatedTileZoom =>
             Mathf.Clamp(Mathf.RoundToInt(zoom01 * MaximumTileZoom), 0, MaximumTileZoom);
 
-        public float CurrentAspect =>
-            controlledCamera != null
-                ? Mathf.Max(0.1f, controlledCamera.aspect)
-                : Mathf.Max(0.1f, (float)Screen.width / Mathf.Max(1, Screen.height));
+        public float TerrainReliefCeiling
+        {
+            get => terrainReliefCeiling;
+            set => terrainReliefCeiling = Mathf.Max(0f, value);
+        }
+
+        public float CameraYaw
+        {
+            get => cameraYaw;
+            set
+            {
+                cameraYaw = value;
+                ApplyProjection();
+            }
+        }
+
+        public float MaximumFarClip
+        {
+            get => maximumFarClip;
+            set
+            {
+                maximumFarClip = Mathf.Max(100f, value);
+                ApplyProjection();
+            }
+        }
+
+        public float CameraPitch
+        {
+            get => cameraPitch;
+            set
+            {
+                cameraPitch = Mathf.Clamp(value, 0f, 89f);
+                ApplyProjection();
+            }
+        }
+
+        public float CurrentAspect => ResolveAspect();
+
+        private float ResolveAspect()
+        {
+            if (controlledCamera != null)
+            {
+                int width = controlledCamera.pixelWidth;
+                int height = controlledCamera.pixelHeight;
+                if (width > 0 && height > 0) return Mathf.Max(0.1f, (float)width / height);
+                return Mathf.Max(0.1f, controlledCamera.aspect);
+            }
+            return Mathf.Max(0.1f, (float)Screen.width / Mathf.Max(1, Screen.height));
+        }
 
         private float EvaluateHalfHeight(float normalizedZoom)
         {
@@ -153,9 +200,15 @@ namespace Regnaris.CameraSystem
             float perspectiveDistance = halfHeight / Mathf.Tan(fovRadians * 0.5f);
             transform.position = focusPoint - (transform.forward * perspectiveDistance);
 
-            float aspect = Mathf.Max(0.01f, controlledCamera.aspect);
+            float aspect = ResolveAspect();
             float halfWidth = halfHeight * aspect;
-            float nearClip = Mathf.Max(minimumNearClip, perspectiveDistance * 0.000005f);
+            float fractionalNear = perspectiveDistance * nearClipDistanceFraction;
+            float cameraHeight = Mathf.Max(0f, transform.position.y);
+            float clearance = cameraHeight - terrainReliefCeiling;
+            float ceilingLimitedNear = clearance > 0f
+                ? Mathf.Max(minimumNearClip, clearance * 0.5f)
+                : minimumNearClip;
+            float nearClip = Mathf.Max(minimumNearClip, Mathf.Min(fractionalNear, ceilingLimitedNear));
             float farClip = Mathf.Min(
                 maximumFarClip,
                 Mathf.Max(nearClip + 100f, perspectiveDistance + (halfHeight * 2.5f)));
@@ -192,6 +245,7 @@ namespace Regnaris.CameraSystem
             globalOrthographicHalfHeight = Mathf.Max(1f, globalOrthographicHalfHeight);
             localOrthographicHalfHeight = Mathf.Max(0.1f, localOrthographicHalfHeight);
             maximumFarClip = Mathf.Max(100f, maximumFarClip);
+            terrainReliefCeiling = Mathf.Max(0f, terrainReliefCeiling);
             minimumNearClip = Mathf.Clamp(minimumNearClip, 0.01f, maximumFarClip * 0.01f);
         }
     }

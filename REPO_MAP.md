@@ -14,8 +14,3 @@
 - `docs/`: architecture, data-source, development and release documentation.
 - `BuildData/`, `Builds/`: generated local/CI outputs; do not commit generated binaries or renders.
 - `reference/`: human-readable visual reference specification. Binary user references are not present in this branch.
-- `setup.sh`: pinned system, Python and npm toolchain installation for local/CI environments.
-- `Tools/doctor.sh`, `Tools/ci/blender_doctor.py`: environment diagnostics and Blender/glTF smoke checks.
-- `LAPS.md`: chronological development and infrastructure verification log.
-- `.github/dependabot.yml`: scheduled GitHub Actions and geodata Python dependency updates.
-- `SECURITY.md`: responsible vulnerability disclosure instructions.

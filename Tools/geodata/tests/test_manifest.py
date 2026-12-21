@@ -48,15 +48,17 @@ class ManifestValidationTests(unittest.TestCase):
         self.assertEqual(self.validate_object(self.make_manifest()), [])
 
     def test_runtime_maximum_resolution_is_valid(self):
-        payload = self.make_manifest()
-        payload["tileResolution"] = 513
-        self.assertEqual(self.validate_object(payload), [])
+        for resolution in (513, 1025):
+            with self.subTest(resolution=resolution):
+                payload = self.make_manifest()
+                payload["tileResolution"] = resolution
+                self.assertEqual(self.validate_object(payload), [])
 
     def test_resolution_above_runtime_limit_is_rejected(self):
         payload = self.make_manifest()
-        payload["tileResolution"] = 1025
+        payload["tileResolution"] = 2049
         errors = self.validate_object(payload)
-        self.assertTrue(any("from 17 to 513" in error for error in errors))
+        self.assertTrue(any("from 17 to 1025" in error for error in errors))
 
     def test_boolean_resolution_is_rejected(self):
         payload = self.make_manifest()

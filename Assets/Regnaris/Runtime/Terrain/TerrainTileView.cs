@@ -11,6 +11,8 @@ namespace Regnaris.Terrain
         private Mesh ownedMesh;
         private Material ownedMaterial;
         private Texture2D ownedNaturalMask;
+        private Texture2D naturalMaskTexture;
+        private NaturalVegetationTileRenderer vegetationRenderer;
         private MaterialPropertyBlock propertyBlock;
         private static readonly int NaturalMaskId = Shader.PropertyToID("_NaturalMask");
         private static readonly int NaturalMaskEnabledId = Shader.PropertyToID("_NaturalMaskEnabled");
@@ -38,6 +40,7 @@ namespace Regnaris.Terrain
 
             ownedMesh = mesh;
             meshFilter.sharedMesh = mesh;
+            RefreshVegetation();
 
             if (takeMaterialOwnership && material != null)
             {
@@ -54,12 +57,11 @@ namespace Regnaris.Terrain
         public void SetNaturalMask(Texture2D texture, bool takeOwnership = false)
         {
             EnsureComponents();
-            if (takeOwnership && texture != null && ownedNaturalMask != texture)
-            {
-                if (ownedNaturalMask != null)
-                    DestroyObject(ownedNaturalMask);
-                ownedNaturalMask = texture;
-            }
+
+            if (ownedNaturalMask != null && ownedNaturalMask != texture)
+                DestroyObject(ownedNaturalMask);
+            ownedNaturalMask = takeOwnership ? texture : null;
+            naturalMaskTexture = texture;
 
             if (propertyBlock == null)
                 propertyBlock = new MaterialPropertyBlock();
@@ -68,6 +70,26 @@ namespace Regnaris.Terrain
             propertyBlock.SetTexture(NaturalMaskId, texture);
             propertyBlock.SetFloat(NaturalMaskEnabledId, texture != null ? 1f : 0f);
             meshRenderer.SetPropertyBlock(propertyBlock);
+            RefreshVegetation();
+        }
+
+        private void RefreshVegetation()
+        {
+            if (naturalMaskTexture == null || meshFilter.sharedMesh == null)
+            {
+                if (vegetationRenderer != null)
+                    vegetationRenderer.Clear();
+                return;
+            }
+
+            if (vegetationRenderer == null)
+            {
+                vegetationRenderer = GetComponent<NaturalVegetationTileRenderer>();
+                if (vegetationRenderer == null)
+                    vegetationRenderer = gameObject.AddComponent<NaturalVegetationTileRenderer>();
+            }
+
+            vegetationRenderer.Rebuild(meshFilter.sharedMesh, naturalMaskTexture);
         }
 
         private void EnsureComponents()

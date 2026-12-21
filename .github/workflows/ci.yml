@@ -46,7 +46,7 @@ jobs:
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
@@ -85,11 +85,11 @@ jobs:
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install geospatial pipeline dependencies
-        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Install shared development toolchain
+        uses: ./.github/actions/regnaris-toolchain
       - name: Download global ETOPO 2022 source
         run: python Tools/geodata/download_etopo_global.py --output BuildData/Source
       - name: Generate global RGHT terrain pyramid
@@ -121,7 +121,7 @@ jobs:
             exit 1
           }
       - name: Upload global terrain data
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-world-terrain-data
           path: BuildData/WorldData
@@ -150,11 +150,11 @@ jobs:
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install geospatial pipeline dependencies
-        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Install shared development toolchain
+        uses: ./.github/actions/regnaris-toolchain
       - name: Index public ESA WorldCover COG sources
         run: |
           python Tools/geodata/download_worldcover_tiles.py \
@@ -163,7 +163,7 @@ jobs:
             --max-tiles 3000
       - name: Restore HydroRIVERS source archive and geodatabase cache
         id: hydrorivers-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             BuildData/Source/HydroRIVERS_v10.gdb.zip
@@ -171,7 +171,7 @@ jobs:
           key: hydrorivers-gdb-v1-${{ runner.os }}
       - name: Restore global forest-management source cache
         id: forest-management-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
@@ -179,13 +179,13 @@ jobs:
         run: python Tools/geodata/download_forest_management.py --output BuildData/ForestManagement
       - name: Save global forest-management source cache
         if: steps.forest-management-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
       - name: Restore GLWD v2 source archive and main-class raster cache
         id: glwd-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             BuildData/GLWD/*.zip
@@ -199,7 +199,7 @@ jobs:
         run: python Tools/geodata/download_human_modification.py --output BuildData/HumanModification
       - name: Save GLWD v2 source cache
         if: steps.glwd-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             BuildData/GLWD/*.zip
@@ -209,7 +209,7 @@ jobs:
         run: python Tools/geodata/download_hydrorivers_gdb.py --output BuildData/Source
       - name: Save HydroRIVERS source cache
         if: steps.hydrorivers-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             BuildData/Source/HydroRIVERS_v10.gdb.zip
@@ -245,7 +245,7 @@ jobs:
             exit 1
           }
       - name: Upload global natural world data
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-natural-world-data
           path: BuildData/NaturalLandCover
@@ -361,13 +361,22 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
+      - name: Restore CC0 PBR material cache
+        uses: actions/cache@v6
+        with:
+          path: Assets/Regnaris/Art/CC0
+          key: regnaris-cc0-pbr-v1
+      - name: Download CC0 PBR terrain materials
+        run: python Tools/ci/download_cc0_materials.py --output Assets/Regnaris/Art/CC0
+      - name: Verify CC0 PBR material manifest
+        run: test -s Assets/Regnaris/Art/CC0/cc0-materials.json
       - name: Download generated global terrain data
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-world-terrain-data
           path: Assets/StreamingAssets/WorldData
       - name: Download generated natural river data
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-natural-world-data
           path: Assets/StreamingAssets/NaturalLandCover
@@ -401,7 +410,7 @@ jobs:
             exit 1
           }
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-development-APK
           path: Builds/Android/REGNARIS-development.apk

@@ -75,6 +75,153 @@ def write_rght_tile(path: Path, samples, overwrite: bool) -> tuple[float, float]
     return minimum, maximum
 
 
+
+
+def _read_rght_samples(path: Path):
+    import numpy as np
+
+    raw = path.read_bytes()
+    if len(raw) < HEADER.size:
+        raise ValueError(f"RGHT tile is shorter than its header: {path}")
+    magic, version, flags, width, height, _minimum, _maximum, _nodata, expected_crc = (
+        HEADER.unpack(raw[: HEADER.size])
+    )
+    if magic != MAGIC or version != FORMAT_VERSION:
+        raise ValueError(f"Unsupported RGHT tile while harmonizing edges: {path}")
+    payload = (
+        zlib.decompress(raw[HEADER.size :], wbits=-15)
+        if flags & 1 else raw[HEADER.size :]
+    )
+    if zlib.crc32(payload) & 0xFFFFFFFF != expected_crc:
+        raise ValueError(f"RGHT CRC mismatch before edge harmonization: {path}")
+    samples = np.frombuffer(payload, dtype="<f4")
+    if samples.size != width * height:
+        raise ValueError(f"RGHT dimensions do not match payload: {path}")
+    return samples.reshape(height, width).copy()
+
+
+def harmonize_shared_edges(
+    tile_records: list[dict],
+    output_dir: Path,
+    blend_samples: int = 2,
+) -> dict[str, float | int]:
+    """Make every shared XYZ edge deterministic while preserving RGHT v1.
+
+    Each shared edge is replaced by the mean of its two source samples. The
+    correction fades into the first two interior rows/columns so the edge fix
+    does not create a one-sample ridge. Processing two adjacent tile rows at a
+    time keeps memory bounded even for large tile pyramids.
+    """
+    import numpy as np
+
+    if blend_samples < 0:
+        raise ValueError("blend_samples cannot be negative")
+
+    grouped: dict[int, dict[int, dict[int, dict]]] = {}
+    for record in tile_records:
+        grouped.setdefault(record["z"], {}).setdefault(record["y"], {})[
+            record["x"]
+        ] = record
+
+    edge_count = 0
+    maximum_before = 0.0
+
+    def reconcile(edge_a, edge_b, inner_a, inner_b):
+        nonlocal maximum_before, edge_count
+        a = edge_a.copy()
+        b = edge_b.copy()
+        valid_a = np.isfinite(a)
+        valid_b = np.isfinite(b)
+        both = valid_a & valid_b
+        only_a = valid_a & ~valid_b
+        only_b = valid_b & ~valid_a
+
+        if both.any():
+            maximum_before = max(
+                maximum_before,
+                float(np.max(np.abs(a[both].astype(np.float64) -
+                                    b[both].astype(np.float64)))),
+            )
+        shared = np.full(a.shape, np.nan, dtype=np.float32)
+        shared[both] = (
+            (a[both].astype(np.float64) + b[both].astype(np.float64)) * 0.5
+        ).astype(np.float32)
+        shared[only_a] = a[only_a]
+        shared[only_b] = b[only_b]
+
+        delta_a = np.zeros(a.shape, dtype=np.float32)
+        delta_b = np.zeros(b.shape, dtype=np.float32)
+        delta_a[both] = shared[both] - a[both]
+        delta_b[both] = shared[both] - b[both]
+        edge_a[:] = shared
+        edge_b[:] = shared
+
+        for depth in range(1, blend_samples + 1):
+            weight = (blend_samples + 1 - depth) / (blend_samples + 1)
+            row_a = inner_a(depth)
+            row_b = inner_b(depth)
+            mask_a = both & np.isfinite(row_a)
+            mask_b = both & np.isfinite(row_b)
+            row_a[mask_a] += delta_a[mask_a] * weight
+            row_b[mask_b] += delta_b[mask_b] * weight
+        edge_count += 1
+
+    def write_row(row):
+        for record, samples in row.values():
+            path = output_dir / record["path"]
+            minimum, maximum = write_rght_tile(path, samples, overwrite=True)
+            record["minimumElevation"] = minimum
+            record["maximumElevation"] = maximum
+            record["checksum"] = sha256_file(path)
+
+    for zoom, rows in sorted(grouped.items()):
+        previous_y = None
+        previous_row = None
+        for y, records in sorted(rows.items()):
+            current_row = {
+                x: (record, _read_rght_samples(output_dir / record["path"]))
+                for x, record in sorted(records.items())
+            }
+
+            # Reconcile west/east edges for every adjacent pair in this row.
+            for x in sorted(current_row):
+                if x + 1 not in current_row:
+                    continue
+                left_samples = current_row[x][1]
+                right_samples = current_row[x + 1][1]
+                reconcile(
+                    left_samples[:, -1],
+                    right_samples[:, 0],
+                    lambda depth, samples=left_samples: samples[:, -1 - depth],
+                    lambda depth, samples=right_samples: samples[:, depth],
+                )
+
+            if previous_row is not None:
+                if y == previous_y + 1:
+                    # Reconcile south/north edges between adjacent rows.
+                    for x in sorted(set(previous_row) & set(current_row)):
+                        north_samples = previous_row[x][1]
+                        south_samples = current_row[x][1]
+                        reconcile(
+                            north_samples[-1, :],
+                            south_samples[0, :],
+                            lambda depth, samples=north_samples: samples[-1 - depth, :],
+                            lambda depth, samples=south_samples: samples[depth, :],
+                        )
+                write_row(previous_row)
+
+            previous_row = current_row
+            previous_y = y
+
+        if previous_row is not None:
+            write_row(previous_row)
+
+    return {
+        "sharedEdges": edge_count,
+        "maximumRawMismatchMetres": maximum_before,
+        "maximumPostMismatchMetres": 0.0,
+    }
+
 def resolve_sources(input_values: str | list[str]) -> list[Path]:
     values = input_values if isinstance(input_values, list) else [input_values]
     paths: list[Path] = []
@@ -146,10 +293,10 @@ def build_tiles(args: argparse.Namespace) -> Path:
 
     if (
         args.resolution < 17
-        or args.resolution > 513
+        or args.resolution > 1025
         or (args.resolution - 1) & (args.resolution - 2)
     ):
-        raise ValueError("resolution must be 2^n + 1, between 17 and 513")
+        raise ValueError("resolution must be 2^n + 1, between 17 and 1025")
     if args.zoom_min < 0 or args.zoom_max > 30 or args.zoom_min > args.zoom_max:
         raise ValueError("zoom range must satisfy 0 <= zoom_min <= zoom_max <= 30")
     if not math.isfinite(args.vertical_unit_scale) or args.vertical_unit_scale <= 0:
@@ -336,6 +483,17 @@ def build_tiles(args: argparse.Namespace) -> Path:
             "No valid elevation tiles were produced. Check source coverage and NoData values."
         )
 
+    edge_metrics = harmonize_shared_edges(tile_records, output_dir, blend_samples=2)
+    print(
+        "Shared-edge harmonization: "
+        + str(edge_metrics["sharedEdges"]) + " adjacent edges; "
+        + "maximum raw mismatch "
+        + f'{edge_metrics["maximumRawMismatchMetres"]:.3f} m; '
+        + "maximum post mismatch "
+        + f'{edge_metrics["maximumPostMismatchMetres"]:.3f} m',
+        flush=True,
+    )
+
     manifest = {
         "schemaVersion": 1,
         "datasetId": args.dataset_id,
@@ -355,6 +513,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "verticalDatum": args.vertical_datum,
         "sampleEncoding": "float32",
         "tileResolution": tile_resolution,
+        "sharedEdgeHarmonization": "mean-shared-edge-with-two-sample-fade",
         "availableZooms": sorted({record["z"] for record in tile_records}),
         "tiles": tile_records,
     }

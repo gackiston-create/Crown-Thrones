@@ -30,9 +30,11 @@ Shader "Regnaris/WorldWater"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma target 2.0
+            #pragma target 3.0
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             float4 _RegnarisWorldOrigin;
 
             CBUFFER_START(UnityPerMaterial)
@@ -52,6 +54,7 @@ Shader "Regnaris/WorldWater"
             {
                 float4 positionHCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
+                float waterEyeDepth : TEXCOORD1;
             };
 
             Varyings Vert(Attributes input)
@@ -61,6 +64,7 @@ Shader "Regnaris/WorldWater"
                     GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionHCS = positionInputs.positionCS;
                 output.positionWS = positionInputs.positionWS;
+                output.waterEyeDepth = -TransformWorldToView(positionInputs.positionWS).z;
                 return output;
             }
 
@@ -73,14 +77,41 @@ Shader "Regnaris/WorldWater"
                                (_WaveScale * 1.7) - _Time.y * (_WaveSpeed * 0.68);
 
                 half ripple = (sin(phaseA) + cos(phaseB)) * 0.5h;
-                half depthBlend = saturate(0.52h + ripple * 0.18h);
-                half3 color = lerp(_DeepColor.rgb, _ShallowColor.rgb, depthBlend);
+
+                // Sample the opaque seabed beneath the transparent water plane.
+                // This produces real bathymetric colour falloff at coasts and
+                // across shelves instead of assigning depth from a fake wave.
+                float2 screenUV = input.positionHCS.xy / _ScaledScreenParams.xy;
+                float sceneRawDepth = SampleSceneDepth(screenUV);
+                float sceneEyeDepth = LinearEyeDepth(sceneRawDepth, _ZBufferParams);
+                float seabedDepthMetres = max(0.0, sceneEyeDepth - input.waterEyeDepth);
+                half bathymetryBlend = saturate(seabedDepthMetres / 2400.0);
+                half depthBlend = saturate(bathymetryBlend * 0.90h + 0.05h + ripple * 0.05h);
+                half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, depthBlend);
+
+                // Two analytic wave gradients give the flat ocean plane a
+                // continuous lighting normal without adding dense mesh vertices.
+                float slopeA = cos(phaseA) * _WaveScale;
+                float slopeB = -sin(phaseB) * (_WaveScale * 1.7);
+                float2 waveSlope = float2(
+                    slopeA - slopeB * 0.41,
+                    slopeA * 0.73 + slopeB);
+                half3 waterNormal = normalize(half3(
+                    -waveSlope.x * 280.0,
+                    1.0,
+                    -waveSlope.y * 280.0));
 
                 half3 viewDirection = normalize(GetWorldSpaceViewDir(input.positionWS));
-                half fresnel = pow(1.0h - saturate(viewDirection.y), 3.0h);
-                color = lerp(color, half3(0.60h, 0.82h, 0.86h), fresnel * 0.24h);
+                half facing = saturate(dot(waterNormal, viewDirection));
+                half fresnel = pow(1.0h - facing, 5.0h);
+                color = lerp(color, half3(0.60h, 0.82h, 0.86h), fresnel * 0.28h);
 
-                return half4(color, _Opacity);
+                Light mainLight = GetMainLight();
+                half3 halfVector = normalize(mainLight.direction + viewDirection);
+                half specular = pow(saturate(dot(waterNormal, halfVector)), 64.0h);
+                color += mainLight.color * specular * 0.22h;
+
+                return half4(saturate(color), _Opacity);
             }
             ENDHLSL
         }

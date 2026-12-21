@@ -1,0 +1,80 @@
+name: REGNARIS Blender Geometry Smoke Test
+
+on:
+  push:
+    branches: ["agent/**"]
+    paths:
+      - "Tools/ci/blender_geometry_smoke_test.py"
+      - "Tools/ci/build_realistic_tree_library.py"
+      - ".github/workflows/blender-geometry-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blender-geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Download project source archive
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
+            | tar -xz --strip-components=1 -C project
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
+      - name: Generate and verify procedural terrain geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p BuildData/BlenderSmokeTest
+          REGNARIS_BLENDER_TEST_OUTPUT="$GITHUB_WORKSPACE/BuildData/BlenderSmokeTest" \
+            PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" \
+            blender --background --factory-startup \
+            --python project/Tools/ci/blender_geometry_smoke_test.py
+          test -s BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.blend
+          test -s BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.glb
+          file BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.*
+      - name: Build, render, export and round-trip ten realistic tree species
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p BuildData/TreeLibrary
+          REGNARIS_TREE_OUTPUT="$GITHUB_WORKSPACE/BuildData/TreeLibrary" blender --background --factory-startup --python project/Tools/ci/build_realistic_tree_library.py
+          test -s BuildData/TreeLibrary/REGNARIS_Realistic_Tree_Library.blend
+          test -s BuildData/TreeLibrary/REGNARIS_Realistic_Tree_Library.glb
+          test -s BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png
+      - name: Upload generated Blender scene
+        uses: actions/upload-artifact@v7
+        with:
+          name: REGNARIS-Blender-Geometry-and-Tree-Library
+          path: |
+            BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.blend
+            BuildData/BlenderSmokeTest/regnaris_procedural_terrain_smoke_test.glb
+            BuildData/TreeLibrary/REGNARIS_Realistic_Tree_Library.blend
+            BuildData/TreeLibrary/REGNARIS_Realistic_Tree_Library.glb
+            BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload tree preview image
+        uses: actions/upload-artifact@v7
+        with:
+          name: REGNARIS-Tree-Library-Preview
+          path: BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png
+          if-no-files-found: error
+          retention-days: 7

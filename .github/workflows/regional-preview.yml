@@ -1,8 +1,9 @@
 name: REGNARIS Regional Perspective Previews
+# Real-source terrain geometry, natural relief and lighting quality validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, "agent/**"]
   workflow_dispatch:
 
 permissions:
@@ -10,8 +11,11 @@ permissions:
 
 jobs:
   regional-terrain:
+    concurrency:
+      group: regional-preview-${{ github.ref }}
+      cancel-in-progress: true
     name: Generate bounded NOAA terrain for preview regions
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[regional-preview]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[regional-preview]') || contains(github.event.head_commit.message, '[graphics]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -30,16 +34,19 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
         uses: ./project/.github/actions/regnaris-toolchain
-      - name: Download NOAA ETOPO subset for Europe, Mediterranean and Caucasus
+      - name: Run geodata unit tests
+        working-directory: project/Tools/geodata
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Download higher-detail NOAA ETOPO 15-arc-second subset for Europe, Mediterranean and Caucasus
         working-directory: project
         run: |
           python Tools/geodata/download_etopo_region.py \
-            --bbox 0 20 70 60 \
+            --bbox 0 30 55 52 \
             --output ../BuildData/Source
       - name: Generate regional REGNARIS RGHT tile pyramid
         working-directory: project
@@ -50,11 +57,11 @@ jobs:
             --dataset-id regnaris-etopo2022-regional-preview \
             --dataset-type DTM \
             --vertical-datum EGM2008 \
-            --source-attribution "NOAA NCEI ETOPO 2022 60 Arc-Second Global Relief Model" \
+            --source-attribution "NOAA NCEI ETOPO 2022 15 Arc-Second Global Relief Model" \
             --source-license "CC0 1.0 Universal" \
             --source-doi "10.25921/fd45-gt74" \
             --source-url "https://www.ncei.noaa.gov/products/etopo-global-relief-model" \
-            --zoom-min 0 --zoom-max 6 --resolution 257 \
+            --zoom-min 0 --zoom-max 6 --resolution 1025 \
             --threads 4 --max-tiles 500
       - name: Verify every generated RGHT tile
         working-directory: project
@@ -63,7 +70,7 @@ jobs:
             ../BuildData/WorldData/world-terrain.json --verify-files
           test -s ../BuildData/WorldData/world-terrain.json
       - name: Upload regional terrain input
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-regional-terrain-source
           path: BuildData/WorldData
@@ -72,6 +79,9 @@ jobs:
           compression-level: 0
 
   unity-perspective-render:
+    concurrency:
+      group: regional-preview-${{ github.ref }}
+      cancel-in-progress: true
     name: Render real terrain in Unity perspective
     needs: regional-terrain
     runs-on: ubuntu-24.04
@@ -92,16 +102,122 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Download regional terrain artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
         uses: ./project/.github/actions/regnaris-toolchain
+      - name: Restore CC0 PBR material cache
+        uses: actions/cache@v6
+        with:
+          path: project/Assets/Regnaris/Art/CC0
+          key: regnaris-cc0-pbr-v1
+      - name: Download Poly Haven and ambientCG CC0 terrain materials
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/download_cc0_materials.py --output project/Assets/Regnaris/Art/CC0
+      - name: Smoke-test every graphics and validation tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/graphics_toolchain_smoke.py --output project/BuildData/GraphicsToolchainSmoke
+      - name: Run CI project contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd project
+          python -m unittest discover -s Tools/ci/tests -p 'test_*.py' -v
+      - name: Test terrain relief and render-quality gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s project/Tools/ci/tests -v
+      - name: Blender imports verified RGHT tiles and exports Unity FBX terrain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p project/Assets/Regnaris/Generated/BlenderTerrain
+          mkdir -p project/BuildData/Previews/BlenderGeometry
+          PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" \
+            blender --background --factory-startup \
+            --python project/Tools/ci/blender_rght_to_fbx.py -- \
+            --manifest project/BuildData/WorldData/world-terrain.json \
+            --output project/Assets/Regnaris/Generated/BlenderTerrain \
+            --materials-root project/Assets/Regnaris/Art/CC0 \
+            --preview-output project/BuildData/Previews/BlenderGeometry \
+            --preview-samples 16 \
+            --sample-stride 1 --vertical-exaggeration 4
+          test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Alps_Central_Europe.png
+          test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Greece_Aegean_Anatolia.png
+          test -s project/BuildData/Previews/BlenderGeometry/blender-rght-Caucasus.png
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.fbx
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.fbx
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.fbx
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Real_RGHT_Terrain.blend
+          test -s project/Assets/Regnaris/Generated/BlenderTerrain/blender-terrain-report.json
+      - name: Validate Blender meshes with Trimesh, MeshLab, glTF Validator and glTF Transform
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/validate_mesh_assets.py \
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb \
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb \
+            project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb \
+            --report project/BuildData/Previews/BlenderGeometry/mesh-validation.json
+      - name: Validate Blender interchange smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p project/BuildData/Previews/BlenderGeometry
+          REGNARIS_BLENDER_TEST_OUTPUT="$GITHUB_WORKSPACE/project/BuildData/Previews/BlenderGeometry" \
+            PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" \
+            blender --background --factory-startup \
+            --python project/Tools/ci/blender_geometry_smoke_test.py
+          test -s project/BuildData/Previews/BlenderGeometry/regnaris_procedural_terrain_smoke_test.blend
+          test -s project/BuildData/Previews/BlenderGeometry/regnaris_procedural_terrain_smoke_test.glb
+      - name: Denoise Blender headless PNG with Intel Open Image Denoise
+        shell: bash
+        run: |
+          set -euo pipefail
+          for region in Alps_Central_Europe Greece_Aegean_Anatolia Caucasus; do
+            python project/Tools/ci/denoise_image_oidn.py \
+              --input "project/BuildData/Previews/BlenderGeometry/blender-rght-$region.png" \
+              --output "project/BuildData/Previews/BlenderGeometry/blender-rght-$region-oidn.png"
+          done
+          # Keep the small synthetic smoke render as an independent OIDN runtime check.
+          python project/Tools/ci/denoise_image_oidn.py \
+            --input project/BuildData/Previews/BlenderGeometry/blender_oidn_denoise_smoke.png \
+            --output project/BuildData/Previews/BlenderGeometry/blender_oidn_denoised.png
+      - name: Upload Blender-generated terrain and diagnostics
+        uses: actions/upload-artifact@v7
+        with:
+          name: REGNARIS-Blender-Geometry-Preflight
+          path: |
+            project/Assets/Regnaris/Generated/BlenderTerrain
+            project/BuildData/Previews/BlenderGeometry
+            project/BuildData/GraphicsToolchainSmoke
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - name: Restore interrupted transition PNG checkpoints for this exact commit
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
+            project/BuildData/Previews/transition-frame-timing.csv
+            project/BuildData/Previews/transition-capture.signature
+          key: regnaris-transition-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            regnaris-transition-${{ github.sha }}-
       - name: Render regional Unity screenshots
         uses: game-ci/unity-builder@v6.0.1
         env:
@@ -114,17 +230,98 @@ jobs:
           targetPlatform: StandaloneLinux64
           buildMethod: Regnaris.Editor.RegionalPreviewRender.Render
           versioning: None
+      - name: Save interrupted transition PNG checkpoints
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
+            project/BuildData/Previews/transition-frame-timing.csv
+            project/BuildData/Previews/transition-capture.signature
+          key: regnaris-transition-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify perspective images
         shell: bash
         run: |
           set -euo pipefail
-          test -s project/BuildData/Previews/Alps_Central_Europe_perspective.png
-          test -s project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png
-          test -s project/BuildData/Previews/Caucasus_perspective.png
+          region=Greece_Aegean_Anatolia
+          test -s "project/BuildData/Previews/${region}_perspective.png"
+          test -s "project/BuildData/Previews/${region}_tile-build-metrics.csv"
+          test -s "project/BuildData/Previews/${region}_scene-geometry-metrics.txt"
+          test -s "project/BuildData/Previews/${region}_tile-seam-report.txt"
+          for anchor in FAR MID NEAR; do
+            test -s "project/BuildData/Previews/${region}_${anchor}_45deg.png"
+          done
           file project/BuildData/Previews/*.png
+          identify -format '%f %wx%h %[channels]\\n' project/BuildData/Previews/*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*.png project/BuildData/Previews/BlenderGeometry/blender-rght-*-oidn.png
           ls -lh project/BuildData/Previews
+      - name: Verify graphics toolchain after Unity rendering
+        run: bash project/setup.sh --check
+      - name: Re-run graphics tools and mesh validation after Unity render
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/graphics_toolchain_smoke.py --output project/BuildData/Previews/GraphicsToolchainPostRender
+          python project/Tools/ci/validate_mesh_assets.py project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Alps_Central_Europe.glb project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Greece_Aegean_Anatolia.glb project/Assets/Regnaris/Generated/BlenderTerrain/REGNARIS_Blender_Caucasus.glb --report project/BuildData/Previews/BlenderGeometry/mesh-validation-post-render.json
+      - name: Analyze and encode the real 2D-to-3D camera transition
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/validate_transition_video.py \
+            --frames project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia \
+            --timing project/BuildData/Previews/transition-frame-timing.csv \
+            --output project/BuildData/Previews/transition-2d-to-3d.mp4 \
+            --metrics project/BuildData/Previews/transition-metrics.json \
+            --keyframes project/BuildData/Previews/transition-keyframes \
+            --fps 30
+      - name: Upload 2D-to-3D transition video and frame evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: REGNARIS-2D-to-3D-Transition-Video
+          path: |
+            project/BuildData/Previews/transition-2d-to-3d.mp4
+            project/BuildData/Previews/transition-metrics.json
+            project/BuildData/Previews/transition-metrics.csv
+            project/BuildData/Previews/transition-frame-timing.csv
+            project/BuildData/Previews/transition-keyframes
+            project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 1
+      - name: Make Unity preview outputs writable for validation
+        run: sudo chmod -R a+rwX project/BuildData/Previews
+      - name: Fix preview output permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chmod -R a+rwX project/BuildData/Previews
+      - name: Preserve raw Unity preview diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: REGNARIS-Unity-Preview-Diagnostics
+          path: |
+            project/BuildData/Previews/*.png
+            project/BuildData/Previews/*_tile-build-metrics.csv
+            project/BuildData/Previews/*_scene-geometry-metrics.txt
+            project/BuildData/Previews/*_tile-seam-report.txt
+            project/BuildData/Previews/preview-report.txt
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 1
+      - name: Validate terrain render quality
+        shell: bash
+        run: |
+          set -euo pipefail
+          python project/Tools/ci/validate_render_image.py \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_FAR_45deg.png \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_MID_45deg.png \
+            project/BuildData/Previews/Greece_Aegean_Anatolia_NEAR_45deg.png \
+            --clear-color 87,107,115 \
+            --json project/BuildData/Previews/render-quality.json
       - name: Upload Unity perspective renders
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Unity-Perspective-Previews
           path: project/BuildData/Previews

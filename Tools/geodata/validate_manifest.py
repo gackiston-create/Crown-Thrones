@@ -14,7 +14,7 @@ import zlib
 from pathlib import Path, PurePosixPath
 
 MIN_TILE_RESOLUTION = 17
-MAX_TILE_RESOLUTION = 513
+MAX_TILE_RESOLUTION = 1025
 RGHT_HEADER = struct.Struct("<4sHHIIfffI")
 
 REQUIRED_FIELDS = {
