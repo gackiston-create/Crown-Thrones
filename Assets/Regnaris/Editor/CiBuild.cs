@@ -53,6 +53,16 @@ namespace Regnaris.Editor
                 BuildTargetGroup.Android,
                 ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+
+            // Unity 6000.7 emits the AGP plugin marker, which failed to resolve
+            // on the hosted runner even though the AGP module is available from
+            // Google's Maven repository. Use the checked-in settings template
+            // to map Android plugin IDs directly to com.android.tools.build:gradle.
+            PlayerSettings.SetPropertyInt(
+                "useCustomGradleSettingsTemplate",
+                1,
+                BuildTargetGroup.Android);
+            Debug.Log("REGNARIS Android custom Gradle settings template enabled.");
         }
 
         public static void BuildAndroid()
