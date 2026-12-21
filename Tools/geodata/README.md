@@ -228,3 +228,25 @@ COG: https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_gei
 ### Köppen-Geiger climate classification
 
 The natural-world build creates a provenance manifest for the 1991-2020 global Köppen-Geiger 1 km map. The generator reads the Stanford/NatCap Cloud-Optimized GeoTIFF through GDAL range requests. The source is licensed CC BY 4.0 and is attributed to Beck et al. (2023), DOI 10.1038/s41597-023-02549-6. Climate classes are used only to refine observed moss/lichen into polar tundra and observed bare ground into arid desert when the GHM v3 human-modification score is exactly zero. Climate alone does not create vegetation, snow, or landforms.
+
+
+## Global polygon land-water topology
+
+The authoritative land/ocean and inland-water boundaries are derived from GSHHG 2.3.7 full-resolution closed polygons. The acquisition step extracts only the natural shoreline hierarchy (L1-L4); political borders and other human-made layers are excluded.
+
+Run the complete polygon pipeline:
+
+```bash
+python Tools/geodata/download_gshhg.py --output /tmp/gshhg
+python Tools/geodata/generate_land_water_tiles.py \
+  --source /tmp/gshhg \
+  --output /tmp/regnaris-land-water \
+  --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
+python Tools/geodata/validate_land_water_manifest.py \
+  /tmp/regnaris-land-water/land-water.json \
+  --verify-files --require-global-coverage
+```
+
+The generated one-channel PNG masks use 0 for water and 1 for land. The L1-L4 polygon hierarchy is rasterized in order so lakes, islands-in-lakes, and ponds preserve their nesting. ETOPO remains the elevation/bathymetry source; polygons determine land/water topology. The Unity runtime streams the matching mask with each active terrain tile and uses it for the coastline classification shader input.
+
+GSHHG is distributed under the GNU Lesser General Public License. Its source archive SHA-256, attribution, source URL, and layer hierarchy are preserved in gshhg-source-manifest.json. Review license and attribution requirements before redistributing modified source polygons.
