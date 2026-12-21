@@ -27,6 +27,14 @@ Each level upgrades all five world layers while preserving the previous level as
 
 A complete global world surface with reliable geographic topology and elevation, not a local showcase. All continents, islands, coastlines, and ocean areas must be represented. Polygon geometry is the authoritative source for land/water boundaries; DEM data supplies elevation and bathymetry. Texture/mask data may support classification but must not silently replace coastline geometry.
 
+### Polygon topology source
+
+The Level 1 land/water boundary is now assigned to GSHHG 2.3.7 full-resolution closed polygons. The acquisition tool extracts only the natural shoreline hierarchy: L1 land/ocean, L2 lake/land, L3 island-in-lake, and L4 pond-on-island. Political borders and other human-made layers are not imported. The source is LGPL-licensed and its attribution, archive checksum, and hierarchy are retained in a source manifest.
+
+A new global tile-preparation path converts that hierarchy into aligned one-channel XYZ masks. ETOPO remains the elevation/bathymetry source; polygon topology is authoritative for the land/water classification. This separation prevents elevation resampling from becoming the sole definition of coastlines. The output pipeline has an independent manifest validator for file hashes, PNG mode/dimensions, categorical values, provenance, and exact global XYZ coverage.
+
+The polygon masks are currently a generated data artifact. Runtime consumption, coastline render inspection, and Android acceptance are still open Level 1 gates; the data pipeline alone does not complete the level.
+
 ### Architecture
 
 - **Polygon-dominant surface definition:** coastline and island outlines define land/water topology. Preserve source geometry and topology; do not smooth, merge, or move islands by visual guess.
