@@ -670,3 +670,30 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 ### Mission Lap 008: revert rejected ripple A/B and diagnose offshore checker (in progress)
 - Reverted `_WaveScale`, `_WaveSpeed` and `_WaveStrength` to zero in `REGNARIS_BathymetricWater.mat`, restoring the known no-wave baseline. `_SpecularStrength` remains zero. The Unity render must verify this revert.
 - Primary objective: prove whether the offshore checker originates in the bathymetric mesh/height interpolation, tile/index pattern, transform precision, or software render path. No further visual parameter tuning until this is isolated.
+
+
+### Mission Lap 008: baseline restore and render interruption (2026-12-21)
+- The pending high-detail NOAA 15-arc-second input run [50731220022](https://github.com/gackiston-create/Crown-Thrones/actions/runs/50731220022) was cancelled during chunk 7 of 21. The first six latitude chunks downloaded, but the tile-pyramid, verification and upload steps were skipped. This is not a data-generation success and does not replace the existing regional input.
+- The cancellation occurred while the runner was downloading remote NOAA chunks; the run did not reach Unity rendering. No render conclusion can be drawn from it. A later render run is required after the shader change below.
+- Water material values are restored to the zero-wave/no-specular isolation baseline. The purpose is to remove the previously rejected analytic ripple A/B from the comparison.
+
+### Mission Lap 009: remove triangle-interpolation pattern from bathymetry (in progress)
+- Root-cause evidence: the water pass used the same 257x257 terrain mesh and interpolated each vertex elevation across the mesh triangles (input.positionOS.y). It then converted that piecewise-linear value directly into water depth and color. This makes the sea-color field inherit the terrain triangulation pattern. The pattern being visible offshore, where bathymetric color should vary smoothly, is consistent with this mechanism. It is a strong code-level cause, not yet a rendered proof.
+- Implemented a compact per-tile RFloat height texture sampled in the water fragment shader. The texture is derived from the exact completed mesh vertices, uses bilinear filtering, and is capped at 257x257 (about 264 KiB per tile). Water depth/color now samples this field per fragment rather than interpolating height across each triangle.
+- Bound the texture in both the runtime streaming controller and the fixed-camera preview renderer. A small owner component releases each texture when its water tile is destroyed. RGHT input and serialization are untouched.
+- Primary acceptance test: same FAR/MID/NEAR cameras and same 2-second transition, compare with the Lap 007 rejected ripple images and the Lap 006 no-wave images. Check whether the offshore checker/triangle grid disappears without losing the turquoise-to-deep-blue gradient or shoreline. Also inspect Unity logs for RFloat texture creation/sampling errors.
+- Pending: Unity compile, actual screenshot inspection, FFT threshold and runtime memory check. Do not mark Stage 5 passed until the new capture is opened and inspected.
+- Reference specification from the three user-provided images: oblique close/medium camera around 45 degrees; natural coastlines with pale narrow foam/sand; cyan/turquoise shallows grading to blue offshore; subdued but varied green vegetation, ochre soil and exposed rock; soft relief shadows and distance haze; snow limited to the highest peaks. Human-made UI, towns, roads, farms and ports are excluded. The images were opened and inspected. The original binary files are not yet present in the repository because the connected GitHub file writer only accepts UTF-8 content; reference/README.md records the specification. This binary-copy requirement remains incomplete.
+- Old A/B quotas are retired. Lap numbering is sequential only; there is no 100-lap target or quota.
+
+### Current stage status after Lap 009 implementation
+- Stage 1: partial. CI scene counts, mesh memory, tile timings and Linear color space recorded; runtime Raycast and reliable GC allocation measurement remain unavailable.
+- Stage 2: regional nine-tile mesh count/memory are within the provisional budget; global zoom coverage and real-device performance are unverified.
+- Stage 3: regional seam comparison passed for the tested region (0.000 m height mismatch, 0.004 m horizontal mismatch); global coverage not verified.
+- Stage 4: source data checks rule out NaN and flat source values in the tested dark regions; final rendering cause still unresolved.
+- Stage 5: not met; fragment-sampled height texture is implemented but not yet rendered/inspected.
+- Stage 6: partial; Linear confirmed, but fog/AO and full surface balance remain incomplete.
+- Stage 7: partial; 61-frame transition exists, but opening-frame coverage wedge and the reported 1.4 s bulge are not conclusively resolved.
+- Stage 8: deferred pending mobile budget.
+- Stages 9–10: not started. No five-lap dead end declared.
+- New mission laps counted toward the 60-lap cap: 9 (Lap 009 is in progress).
