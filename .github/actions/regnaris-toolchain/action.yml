@@ -5,4 +5,4 @@ runs:
   steps:
     - name: Install pinned development tools
       shell: bash
-      run: bash ./setup.sh --ci
+      run: bash "$GITHUB_ACTION_PATH/../../../setup.sh" --ci
