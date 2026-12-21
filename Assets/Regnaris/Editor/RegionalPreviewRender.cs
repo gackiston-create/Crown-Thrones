@@ -121,7 +121,8 @@ namespace Regnaris.Editor
                 return 0L;
 
             long vertexBytes = (long)mesh.GetVertexBufferStride(0) * mesh.vertexCount;
-            long indexBytes = (long)mesh.GetIndexCount(0) * mesh.GetIndexBufferStride();
+            int indexStride = mesh.indexFormat == IndexFormat.UInt32 ? 4 : 2;
+            long indexBytes = (long)mesh.GetIndexCount(0) * indexStride;
             return vertexBytes + indexBytes;
         }
 
