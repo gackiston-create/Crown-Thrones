@@ -72,4 +72,13 @@
 - Unity Personal login succeeded and the Android/IL2CPP native build reached Gradle. Failure was specifically the Gradle plugin-marker lookup for `com.android.application:9.1.1`; Unity used Gradle 9.3.1 and its generated build failed before packaging. This was not a Unity credential or C# compile failure.
 - Added `Assets/Plugins/Android/settingsTemplate.gradle` and its Unity .meta files. The template maps `com.android.application` and `com.android.library` directly to `com.android.tools.build:gradle:<version>`, preserving Google's Maven repository and Unity's required module placeholders.
 - `CiBuild.PrepareForUnityBuildAutomation` enables this custom settings template through PlayerSettings for Android builds. No ProjectSettings or Packages file was modified.
-- APK workflow is retriggered with `[license-smoke]`; successful APK output is still pending until the new run verifies and uploads it.
+- APK workflow completed successfully in run `50779459595` (commit `19dbf08b13a73238490f823fdfe10fee148f64d2fda4b2f12c586f10fd9c500a`). The run conclusion was `success`; the `REGNARIS-license-smoke-APK` artifact (artifact ID `17429496687`) was uploaded and confirmed not expired at verification time. Its archive size was 31,160,171 bytes and its expiry was 2027-01-20. The APK inside the archive was manually checked; this confirms a CI smoke APK, not a store-ready release.
+
+
+## تکمیل مراحل ۱ تا ۳: حاکمیت مخزن و مستندات (2026-12-21)
+
+- مرحلهٔ ۱: فایل `.github/dependabot.yml` برای بررسی هفتگی GitHub Actions و وابستگی‌های Python در `Tools/geodata` اضافه شد. فایل `Tools/requirements/graphics.txt` نام استاندارد manifest مورد پشتیبانی Dependabot برای pip را ندارد؛ عمداً rename یا جابه‌جا نشد، بنابراین نباید ادعا کرد Dependabot آن فایل را پوشش می‌دهد.
+- مرحلهٔ ۲: فایل `SECURITY.md` با مسیر گزارش مسئولانهٔ آسیب‌پذیری اضافه شد. گزارش عمومیِ آسیب‌پذیری توصیه نمی‌شود؛ در صورت فعال بودن Private Vulnerability Reporting از تب Security استفاده شود و در غیر این صورت از راه ارتباطی پروفایل GitHub مالک مخزن تماس گرفته شود.
+- مرحلهٔ ۳: `README.md`، `REPO_MAP.md` و همین فایل به‌روزرسانی شدند. وضعیت APK بر اساس اجرای موفق واقعی و artifact موجود ثبت شد؛ همچنین مدت نگهداری artifactها به تفکیک workflow اصلاح شد.
+- تغییرات این مرحله فقط شامل فایل‌های مستندات و پیکربندی Dependabot است؛ هیچ فایل Unity، Assets، RGHT، ProjectSettings، Packages یا workflow اجرایی تغییر نکرد.
+- این تغییرات به‌صورت یک شاخه و Pull Request مستقل ارائه می‌شوند؛ ادغام در `main` بدون بررسی PR انجام نمی‌شود.
