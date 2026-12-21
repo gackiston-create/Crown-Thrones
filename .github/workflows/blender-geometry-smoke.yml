@@ -32,7 +32,7 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
@@ -59,7 +59,7 @@ jobs:
           test -s BuildData/TreeLibrary/REGNARIS_Realistic_Tree_Library.glb
           test -s BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png
       - name: Upload generated Blender scene
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Blender-Geometry-and-Tree-Library
           path: |
@@ -72,7 +72,7 @@ jobs:
           retention-days: 7
 
       - name: Upload tree preview image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Tree-Library-Preview
           path: BuildData/TreeLibrary/regnaris_ten_realistic_tree_species.png

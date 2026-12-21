@@ -27,7 +27,7 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
@@ -42,7 +42,7 @@ jobs:
             --remote-only --output BuildData/WorldCover --max-tiles 3000
       - name: Restore HydroRIVERS source cache
         id: hydrorivers-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             project/BuildData/Source/HydroRIVERS_v10.gdb.zip
@@ -50,7 +50,7 @@ jobs:
           key: hydrorivers-gdb-v1-${{ runner.os }}
       - name: Restore forest-management source cache
         id: forest-management-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: project/BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
@@ -59,13 +59,13 @@ jobs:
         run: python Tools/geodata/download_forest_management.py --output BuildData/ForestManagement
       - name: Save forest-management source cache
         if: steps.forest-management-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: project/BuildData/ForestManagement/*.tif
           key: forest-management-2020-100m-v1-${{ runner.os }}
       - name: Restore GLWD source cache
         id: glwd-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             project/BuildData/GLWD/*.zip
@@ -81,7 +81,7 @@ jobs:
           python Tools/geodata/download_human_modification.py --output BuildData/HumanModification
       - name: Save GLWD source cache
         if: steps.glwd-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             project/BuildData/GLWD/*.zip
@@ -92,7 +92,7 @@ jobs:
         run: python Tools/geodata/download_hydrorivers_gdb.py --output BuildData/Source
       - name: Save HydroRIVERS source cache
         if: steps.hydrorivers-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             project/BuildData/Source/HydroRIVERS_v10.gdb.zip
@@ -122,7 +122,7 @@ jobs:
           echo "Natural world overlay size: ${size} bytes"
           test "${size}" -le 250000000
       - name: Upload generated natural land-cover tiles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-natural-world-data
           path: project/BuildData/NaturalLandCover
@@ -150,12 +150,12 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Download generated natural land-cover tiles
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-natural-world-data
           path: project/BuildData/NaturalLandCover
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
@@ -283,7 +283,7 @@ jobs:
           print("GLOBAL_WORLD_VISUAL_GATE=PASS")
           PY
       - name: Upload Unity world render ZIP and source diagnostics
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Global-Unity-World-Renders
           path: |

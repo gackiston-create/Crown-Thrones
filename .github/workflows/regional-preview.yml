@@ -34,7 +34,7 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
@@ -70,7 +70,7 @@ jobs:
             ../BuildData/WorldData/world-terrain.json --verify-files
           test -s ../BuildData/WorldData/world-terrain.json
       - name: Upload regional terrain input
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-regional-terrain-source
           path: BuildData/WorldData
@@ -102,18 +102,18 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Download regional terrain artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: REGNARIS-regional-terrain-source
           path: project/BuildData/WorldData
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
         uses: ./project/.github/actions/regnaris-toolchain
       - name: Restore CC0 PBR material cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: project/Assets/Regnaris/Art/CC0
           key: regnaris-cc0-pbr-v1
@@ -198,7 +198,7 @@ jobs:
             --input project/BuildData/Previews/BlenderGeometry/blender_oidn_denoise_smoke.png \
             --output project/BuildData/Previews/BlenderGeometry/blender_oidn_denoised.png
       - name: Upload Blender-generated terrain and diagnostics
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Blender-Geometry-Preflight
           path: |
@@ -209,7 +209,7 @@ jobs:
           retention-days: 7
           compression-level: 1
       - name: Restore interrupted transition PNG checkpoints for this exact commit
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
@@ -232,7 +232,7 @@ jobs:
           versioning: None
       - name: Save interrupted transition PNG checkpoints
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             project/BuildData/Previews/transition-frames/Greece_Aegean_Anatolia
@@ -275,7 +275,7 @@ jobs:
             --fps 30
       - name: Upload 2D-to-3D transition video and frame evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-2D-to-3D-Transition-Video
           path: |
@@ -297,7 +297,7 @@ jobs:
           sudo chmod -R a+rwX project/BuildData/Previews
       - name: Preserve raw Unity preview diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Unity-Preview-Diagnostics
           path: |
@@ -321,7 +321,7 @@ jobs:
             --clear-color 87,107,115 \
             --json project/BuildData/Previews/render-quality.json
       - name: Upload Unity perspective renders
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Unity-Perspective-Previews
           path: project/BuildData/Previews

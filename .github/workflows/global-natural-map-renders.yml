@@ -25,7 +25,7 @@ jobs:
             "https://api.github.com/repos/${REPOSITORY}/tarball/${COMMIT_SHA}" \
             | tar -xz --strip-components=1 -C project
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install shared development toolchain
@@ -43,7 +43,7 @@ jobs:
             --source BuildData/GlobalSource/ETOPO_2022_v1_60s_N90W180_surface.tif \
             --output BuildData/GlobalMapRenders
       - name: Upload render files and diagnostics
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: REGNARIS-Global-Natural-Map-Renders
           path: |
