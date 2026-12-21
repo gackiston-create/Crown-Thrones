@@ -271,6 +271,7 @@ def validate_android_test_gate(root: Path = ROOT) -> list[str]:
         "always()",
         "needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped'",
         "needs.natural-river-data.result == 'success'",
+        "needs.polygon-land-water-data.result == 'success'",
     )
     return [
         f"Android build gate is missing: {token}"
