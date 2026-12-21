@@ -12,6 +12,9 @@ namespace Regnaris.Terrain
         private Material ownedMaterial;
         private Texture2D ownedNaturalMask;
         private Texture2D naturalMaskTexture;
+        private Texture2D ownedLandWaterMask;
+        private static readonly int LandWaterMaskId = Shader.PropertyToID("_LandWaterMask");
+        private static readonly int LandWaterMaskEnabledId = Shader.PropertyToID("_LandWaterMaskEnabled");
         private NaturalVegetationTileRenderer vegetationRenderer;
         private MaterialPropertyBlock propertyBlock;
         private static readonly int NaturalMaskId = Shader.PropertyToID("_NaturalMask");
@@ -73,6 +76,23 @@ namespace Regnaris.Terrain
             RefreshVegetation();
         }
 
+
+        public void SetLandWaterMask(Texture2D texture, bool takeOwnership = false)
+        {
+            EnsureComponents();
+            if (ownedLandWaterMask != null && ownedLandWaterMask != texture)
+                DestroyObject(ownedLandWaterMask);
+            ownedLandWaterMask = takeOwnership ? texture : null;
+
+            if (propertyBlock == null)
+                propertyBlock = new MaterialPropertyBlock();
+
+            meshRenderer.GetPropertyBlock(propertyBlock);
+            propertyBlock.SetTexture(LandWaterMaskId, texture);
+            propertyBlock.SetFloat(LandWaterMaskEnabledId, texture != null ? 1f : 0f);
+            meshRenderer.SetPropertyBlock(propertyBlock);
+        }
+
         private void RefreshVegetation()
         {
             if (naturalMaskTexture == null || meshFilter.sharedMesh == null)
@@ -103,6 +123,7 @@ namespace Regnaris.Terrain
             if (ownedMesh != null) DestroyObject(ownedMesh);
             if (ownedMaterial != null) DestroyObject(ownedMaterial);
             if (ownedNaturalMask != null) DestroyObject(ownedNaturalMask);
+            if (ownedLandWaterMask != null) DestroyObject(ownedLandWaterMask);
         }
 
         private static void DestroyObject(Object value)
