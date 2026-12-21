@@ -1,13 +1,13 @@
 # REGNARIS Development Laps
 
-Branch: `agent/regional-preview-self-trigger`
+Branch: `agent/visual-baseline-instrumentation` (created from `agent/regional-preview-self-trigger`; never based on `main`).
 Scope: repository, terrain data pipeline, mesh geometry, camera, shaders, rendering and delivery.
 
 ## Counters
 
-- Package A (photorealistic graphics + true 3D geometry): **8 / 100**
-- Package B (bug-fixing): **8 / ~10**
-- Package C (render generation and delivery reliability): **10 / ~10**
+- Package A (photorealistic graphics + true 3D geometry): **8** (ordinal only; no quota or target)
+- Package B (bug-fixing): **8** (ordinal only; no quota or target)
+- Package C (render generation and delivery reliability): **10** (ordinal only; no quota or target)
 
 ## Baseline (not counted as a lap)
 
@@ -403,3 +403,82 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The current preview has all ten species visible, but the result remains stylized/low-poly: oak/cherry/maple/birch canopies are still too uniform, spruce/pine needle structure is spiky, willow and acacia silhouettes need more natural branching, and palm fronds are still too graphic. The bark response is improved but trunk silhouettes and surface detail remain simple.
 - **Visual QA: NOT APPROVED.** Do not integrate into gameplay or label the library final. Continue with a more fundamental botanical architecture/material redesign, not merely more density. The latest artifact is an inspection candidate only.
 - Latest source commit before this log: `9eb65dc9e79f8a70513ea38f93b981578fe279dfa7b78df1734e9329e8442062`; branch remains `agent/regional-preview-self-trigger`.
+
+
+---
+
+## New visual-quality mission (started 2026-12-21)
+
+This section supersedes the old quota interpretation. The A/B/C values above are historical ordinal counters only. The former `/100`, `/~10` targets and any need to fill a round are removed. Continue the next ordinal at A-009 when a genuine visual-improvement lap meets the full lap definition. Instrumentation-only commits do not increment the visual-improvement count.
+
+### Branch and starting point
+- Working branch: `agent/visual-baseline-instrumentation`, created directly from `agent/regional-preview-self-trigger` at commit `2e29bf5b4ce76d5e17fa6c3c114aa745ce53333812c1119adde50de75cb919a0`. No changes to `main`.
+- Current branch had no new local checkout exposed through the connected GitHub interface; therefore a local `git status` cannot honestly be reported. The remote tree and branch tip were inspected through GitHub.
+- At the starting commit, latest global Unity run `50737775211` failed before Unity: `download_forest_management.py` received HTTP 504 from its remote source. Its dependent Unity job was skipped. Earlier attempts `50661547748` and `50636883454` were cancelled during the same natural-data preparation path. This is not an Actions quota failure.
+- Runs `50737775224` (regional preview) and `50737775207` (global CPU map) on that commit were skipped by their commit-message conditions; they did not produce render artifacts. The global Unity workflow was the one that failed. Do not count these as completed renders.
+
+### Reference-image observations
+- The user-provided archive contained three images: `s9-fe1bf7bb9544a4c0d6fdc1c4543d7f34.jpg` (1600x900), `IMG_cc8ce19c-9e8a-4a8a-a405-06704bf043b0.png` (1920x1080), and `IMG_8b046ca4-9444-4705-a44e-ebf187058c66.webp` (1920x1080). All three were opened and visually inspected.
+- Shared natural-scene targets, with UI and man-made objects excluded:
+  - First image: a steep rocky/vegetated island coast; bright cyan shallows, pale sandy/foamy shoreline, deeper blue water, dark green vegetation in gullies, broken ridgelines and a strongly oblique view.
+  - Second image: dry ochre/tan ridges and eroded hills, sparse green patches, a broad calm turquoise-blue bay, a naturally curved pale beach and sunlit rough surface.
+  - Third image: broad blue/teal bay with small rocky islands and headlands, green/dark vegetation in sheltered valleys, earth-toned hills, bright coastal shelves and atmospheric distance.
+  - Overall: large landforms remain smooth; detail comes from materials, normals, lighting, water response and vegetation texture. Coastlines are irregular and continuous. The camera is close and oblique, approximately 45-55 degrees rather than a distant vertical view.
+- Required visual comparison descriptors: shallow-to-deep turquoise/blue water gradient; pale sand/foam transition; mixed earth/vegetation/rock surfaces with soft transitions; readable valley shadowing without black patches; irregular steep coastal rock; snow only where real elevation/latitude warrants it; soft atmospheric haze at distance; fixed oblique 55-degree camera.
+- The archive was available for this session and the images were inspected. The configured GitHub interface in this session only creates UTF-8 text files and cannot transfer the uploaded binary image bytes into the remote repository. Therefore the original images have **not** been copied into `reference/`; a text visual specification is added there instead. This remains an explicit incomplete requirement, not a claim of success.
+
+### Baseline source audit (before structural changes)
+- Runtime mesh resolution is driven directly by the decoded data width. A full 1025x1025 tile has 1,050,625 vertices and at most 2,097,152 triangles (two triangles per 1024x1024 quad). Any quad touching a NaN/Infinity height sample is omitted.
+- The preview renders a 3x3 neighbourhood when all tiles exist. The theoretical no-NoData ceiling is 9,455,625 vertices and 18,874,368 triangles for that 9-tile preview. This is a calculation from the grid and index-generation code, **not yet a measured scene result**.
+- The streamer allows up to 96 resident tiles. At the no-NoData ceiling, that is 100,860,000 vertices and 201,326,592 triangles. This is a worst-case arithmetic projection, **not a measured active scene**.
+- With the current vertex attributes (position, normal, UV) and 32-bit indices, the theoretical buffer size is about 58.8 MB per full tile, before managed/native copies, CPU allocator overhead, textures and driver allocations. Exact stride/buffer measurements are being added.
+- `TerrainTileMeshFactory.Schedule` applies one row-wise Web Mercator vertical correction with `cosh(northing / EarthRadius)`. `BurstHeightTileMeshBuilder` does not apply another Mercator correction. The current `regional-preview.yml` has no runtime `git apply` step. Thus the current tracked path contains one correction, not two; visual continuity is still **unverified** until fresh neighbour-tile renders and edge measurements pass.
+- The preview's seam report measures maximum shared-edge height and horizontal-coordinate mismatch before normal averaging. It does not yet measure one-sided edge-gradient continuity or a normalized image-space seam metric.
+- Both regional and global renderers create a separate Unity Plane for water. The regional plane is sized from the center tile; the global renderer uses a planet-sized plane. This confirms the structural source of a potential straight water boundary. `WorldWater.shader` samples URP scene depth for seabed depth and computes analytic ripples; moiré behaviour under real GPU sampling is not verified.
+- The regional renderer builds all preview tiles through the Burst path; Blender FBX is imported only as an independent centre-tile extent/parity check. The preview is not currently a mixed Blender/Burst surface.
+- Regional camera transition currently uses a 55-degree pitch, 48-degree FOV, zoom 0.70-1.00 and 61 frames at 960x540. Its capture region is Alps; it is not yet a coastal reference-matched transition. The global capture renderer makes four oblique world views plus a full-world orthographic view, not three fixed near/medium/far shots.
+- The global renderer disables directional-light shadows (`LightShadows.None`). No active SSAO renderer feature, lightmap, light probe or fog setup has yet been proven by a fresh runtime capture. The terrain shader uses slope-driven rock selection and procedural/PBR detail but there is no measured AO contribution.
+- The generated project did not contain checked-in `ProjectSettings/ProjectSettings.asset` or `GraphicsSettings.asset` in the inspected branch tree. The current render setup creates URP assets at editor time. Actual project and active Color Space therefore must be read from the Unity Editor at runtime, not inferred from absent serialized settings.
+- Height raycast/query API was not verified by the initial focused source search. It remains unmeasured and needs a source-wide audit before any vertex-shader displacement change.
+- Dark-area hypotheses remain open: the mesh builder omits quads touching invalid samples; that can create holes, but it does not by itself prove the large dark regions are NoData. Terrain data, normals, shadowing and material output must be sampled independently.
+- Prior successful graphics run `50597425624` is evidence that the Unity/Blender/toolchain can run end-to-end, but the recorded visual review found rectangular tile/overlap lines, terrain-water gaps in Greece/Caucasus and a dark empty upper band. Its transition measurements are historical evidence, not the new three-distance baseline.
+
+### Provisional mobile budget (must be checked on a real Android device)
+These are engineering guardrails for the next tests, not measured performance claims:
+- Target 60 FPS: no more than 1.0 million visible terrain triangles resident in the normal scene.
+- Fallback 30 FPS ceiling: 2.0 million visible terrain triangles.
+- Optional 120 FPS mode: 0.5 million visible terrain triangles or lower.
+- Resident terrain vertex/index buffers: target at or below 64 MiB; terrain PBR/natural-mask textures: target at or below 256 MiB, with platform compression and streaming.
+- Main-thread mesh activation/upload target: no more than 8 ms per tile; avoid activating multiple costly tiles in one frame.
+- Managed allocation target during steady-state tile swaps: no recurring per-frame allocations; aim below 256 KiB per tile activation. Measure rather than assume.
+- The 60/30/120 FPS goals cannot be validated on llvmpipe CI. CI can validate geometry counts, memory estimates, deterministic checksums, Unity compile/import and output integrity.
+
+### Fixed camera comparison points
+All A/B comparison renders use the same Greece/Aegean center tile (38.2 N, 23.0 E), 1600x900, yaw 0 degrees, pitch 55 degrees and FOV 48 degrees:
+- Near: local orthographic half-height = 0.16 x tile width.
+- Medium: local orthographic half-height = 0.30 x tile width.
+- Far: local orthographic half-height = 0.50 x tile width.
+The camera CSV records the resulting positions and half-heights. Keep the transition capture settings unchanged for A/B comparisons unless a documented experiment is explicitly testing the camera transition.
+
+### Stage exit status
+| Stage | Status | Exit requirement still outstanding |
+|---|---|---|
+| 1. Baseline | In progress | Fresh three-distance Unity renders, baseline transition video, actual scene counts, per-tile timing/GC/buffer sizes, runtime Color Space and height-query audit |
+| 2. Geometry and triangle budget | Not started | All zooms within budget; A/B confirms no unacceptable visual regression |
+| 3. Tile seams and Mercator | Not started | Height/gradient edge metrics and no visible seams at all fixed cameras |
+| 4. Dark areas and NaN | Not started | Attribute each dark region to source samples, omitted faces, normals, shadows or materials |
+| 5. Water | Not started | Remove square plane edge; depth/shore gradient; FFT moiré check |
+| 6. Lighting and surface | Not started | AO/shadow, fog, material blending, slope rock, detail filtering and histogram gates |
+| 7. Tile swaps and 2D/3D transition | Not started | Transition has no spikes/jumps; explain/fix historical ~1.4 s bump |
+| 8. Fine detail/vegetation | Deferred pending budget | Only proceed if triangle, memory and FPS budgets allow |
+| 9. Full regression audit | Not started; must be penultimate | No untriaged regressions, failed runs or visual artefacts |
+| 10. Final repeatability and delivery | Not started; must be last | Two consecutive identical successful outputs, validated downloads, and APK smoke test if available |
+
+### New mission round 1: baseline instrumentation (not yet counted)
+- Created isolated branch `agent/visual-baseline-instrumentation` from the specified working branch.
+- Added per-tile mesh build time, exact vertex/index counts, GC allocated bytes on the building thread, GC heap delta, Unity allocated-memory delta, mesh vertex/index-buffer estimate, and GC collection deltas to the regional Unity renderer.
+- Added exact scene vertex/triangle/buffer totals for each rendered region.
+- Added fixed near/medium/far Aegean camera captures at the same geographic focus and view angle; added them to the image-quality validation inputs.
+- Added runtime Color Space, quality level, lightmap/probe presence, fog and ambient-mode reporting. These values are pending Unity execution; they are not yet known.
+- Added the visual target text under `reference/`. Original reference image binaries remain unavailable for remote commit through this session's text-only GitHub file API, as explained above.
+- Next required action for this round: commit and run `regional-preview.yml` with the `[graphics]` condition, inspect every image and the transition artifact, read logs/metrics, then record measured results here. Do not increment A/B/C counters until the full lap definition is satisfied.

@@ -298,6 +298,9 @@ jobs:
             project/BuildData/Previews/Alps_Central_Europe_perspective.png \
             project/BuildData/Previews/Greece_Aegean_Anatolia_perspective.png \
             project/BuildData/Previews/Caucasus_perspective.png \
+            project/BuildData/Previews/reference_camera_near.png \
+            project/BuildData/Previews/reference_camera_medium.png \
+            project/BuildData/Previews/reference_camera_far.png \
             --json project/BuildData/Previews/render-quality.json
       - name: Upload Unity perspective renders
         uses: actions/upload-artifact@v4
