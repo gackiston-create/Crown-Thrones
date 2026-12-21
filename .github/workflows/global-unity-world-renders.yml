@@ -30,12 +30,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
       - name: Validate repository structure and runtime contracts
         working-directory: project
         run: python Tools/ci/validate_project.py
-      - name: Install geospatial pipeline dependencies
-        working-directory: project
-        run: python -m pip install -r Tools/geodata/requirements.txt
       - name: Index public ESA WorldCover COG sources
         working-directory: project
         run: |
@@ -159,9 +158,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install geospatial dependencies
-        working-directory: project
-        run: python -m pip install -r Tools/geodata/requirements.txt
+      - name: Install shared development toolchain
+        uses: ./project/.github/actions/regnaris-toolchain
       - name: Download verified global NOAA ETOPO source
         working-directory: project
         run: python Tools/geodata/download_etopo_global.py --output BuildData/GlobalSource
@@ -210,8 +208,6 @@ jobs:
               raise SystemExit("Global render requires both CC0 rock and ground albedo maps.")
           print("GLOBAL_CC0_PBR_MAPS=PASS")
           PY
-      - name: Install Unity and reproducible graphics toolchain
-        run: bash project/setup.sh --ci
       - name: Render five views directly from the Unity world meshes
         uses: game-ci/unity-builder@v6.0.1
         env:
