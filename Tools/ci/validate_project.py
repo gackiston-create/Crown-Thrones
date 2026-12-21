@@ -19,8 +19,11 @@ REQUIRED_FILES = (
     "Assets/Regnaris/Runtime/Terrain/HeightTileMeshBuilder.cs",
     "Assets/Regnaris/Runtime/Camera/HybridProjectionCamera.cs",
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs",
+    "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs",
+    "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs.meta",
     "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader",
+    "Assets/Regnaris/Runtime/Rendering/WorldWaterBathymetric.shader",
     "Tools/geodata/generate_natural_tiles.py",
     "Tools/geodata/download_worldcover_tiles.py",
     "Tools/geodata/download_hydrorivers.py",
@@ -33,12 +36,25 @@ REQUIRED_FILES = (
     "docs/NATURAL_LANDCOVER_SPEC.md",
     "Assets/Regnaris/Editor/CiBuild.cs",
     "Tools/geodata/validate_manifest.py",
+    "Tools/geodata/download_gshhg.py",
+    "Tools/geodata/generate_land_water_tiles.py",
+    "Tools/geodata/validate_land_water_manifest.py",
+    "Tools/geodata/tests/test_land_water_manifest.py",
+    "Tools/geodata/tests/test_land_water_generation.py",
 )
 
 
 def validate_natural_runtime(root: Path = ROOT) -> list[str]:
     """Check that the natural mask loader is connected to tile streaming and shader."""
     required_tokens = {
+        "Assets/Regnaris/Runtime/Terrain/LandWaterTileLoader.cs": (
+            "TileActivated",
+            "TileDeactivated",
+            "ComputeSha256",
+            "SetLandWaterMask",
+            "TextureFormat.RGBA32",
+            "TrimCache",
+        ),
         "Assets/Regnaris/Runtime/Terrain/NaturalLandCoverTileLoader.cs": (
             "TileActivated",
             "TileDeactivated",
@@ -64,11 +80,18 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
         "Assets/Regnaris/Runtime/Terrain/TerrainTileView.cs": (
             "MaterialPropertyBlock",
             "SetNaturalMask",
+            "SetLandWaterMask",
+            "_LandWaterMaskEnabled",
+            "LandWaterMaskId",
+            'transform.Find("Bathymetric Water")',
             "_NaturalMaskEnabled",
             "ownedNaturalMask",
         ),
         "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader": (
             "TEXTURE2D(_NaturalMask)",
+            "TEXTURE2D(_LandWaterMask)",
+            "_LandWaterMaskEnabled",
+            "polygonWaterBlend",
             "SAMPLE_TEXTURE2D(_NaturalMask",
             "_NaturalMaskEnabled",
             "_NaturalMaskStrength",
@@ -76,12 +99,20 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "_RegnarisWorldOrigin",
             "stablePositionWS",
         ),
+        "Assets/Regnaris/Runtime/Rendering/WorldWaterBathymetric.shader": (
+            "TEXTURE2D(_LandWaterMask)",
+            "_LandWaterMaskEnabled",
+            "polygonLand",
+            "clip(0.5 -",
+        ),
         "Assets/Regnaris/Runtime/Rendering/WorldWater.shader": (
             "_RegnarisWorldOrigin",
             "stablePosition",
         ),
         "Assets/Regnaris/Runtime/Bootstrap/RegnarisWorldBootstrap.cs": (
             "AddComponent<NaturalLandCoverTileLoader>",
+            "AddComponent<LandWaterTileLoader>",
+            "landWater.Configure(streaming)",
             "naturalLandCover.Configure(streaming)",
         ),
         "Assets/Regnaris/Runtime/Performance/WorldRuntimeProfile.cs": (
@@ -190,7 +221,7 @@ def validate_workflow_runner_stability(root: Path = ROOT) -> list[str]:
             "all GitHub Actions jobs must use the pinned ubuntu-24.04 runner"
         )
 
-    for job_name in ("world-terrain-data", "natural-river-data"):
+    for job_name in ("world-terrain-data", "natural-river-data", "polygon-land-water-data"):
         marker = f"  {job_name}:"
         start = workflow_text.find(marker)
         if start < 0:
@@ -244,10 +275,11 @@ def validate_android_test_gate(root: Path = ROOT) -> list[str]:
 
     workflow = workflow_path.read_text(encoding="utf-8")
     required = (
-        "needs: [license-check, world-terrain-data, natural-river-data, unity-editmode]",
+        "needs: [license-check, world-terrain-data, natural-river-data, polygon-land-water-data, unity-editmode]",
         "always()",
         "needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped'",
         "needs.natural-river-data.result == 'success'",
+        "needs.polygon-land-water-data.result == 'success'",
     )
     return [
         f"Android build gate is missing: {token}"

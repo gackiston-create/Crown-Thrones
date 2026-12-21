@@ -2,7 +2,7 @@ name: REGNARIS CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, agent/regnaris-level-01-global-world-foundation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -19,6 +19,11 @@ on:
         default: false
       build_natural_data:
         description: Download and build global natural-world layers
+        required: true
+        type: boolean
+        default: false
+      build_land_water_data:
+        description: Download and build global polygon land-water masks
         required: true
         type: boolean
         default: false
@@ -110,7 +115,7 @@ jobs:
             --threads 4 \
             --max-tiles 6000
       - name: Validate generated global terrain
-        run: python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json --verify-files
+        run: python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json --verify-files --require-global-coverage
       - name: Enforce mobile terrain data budget
         run: |
           set -euo pipefail
@@ -253,6 +258,61 @@ jobs:
           retention-days: 30
           compression-level: 0
 
+
+  polygon-land-water-data:
+    name: Build global polygon land-water topology
+    needs: validate
+    concurrency:
+      group: regnaris-land-water-${{ github.ref }}
+      cancel-in-progress: false
+    timeout-minutes: 360
+    if: (github.event_name == 'workflow_dispatch' && (inputs.build_land_water_data || inputs.build_android)) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[data]') || contains(github.event.head_commit.message, '[build]') || contains(github.event.head_commit.message, '[coastline]')))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install shared development toolchain
+        uses: ./.github/actions/regnaris-toolchain
+      - name: Download GSHHG full-resolution polygon hierarchy
+        run: python Tools/geodata/download_gshhg.py --output BuildData/GSHHG
+      - name: Generate complete global land-water polygon tiles
+        run: |
+          python Tools/geodata/generate_land_water_tiles.py \
+            --source BuildData/GSHHG \
+            --output BuildData/LandWater \
+            --zoom-min 0 --zoom-max 6 --resolution 257 --max-tiles 6000
+      - name: Validate every polygon tile and global coverage
+        run: python Tools/geodata/validate_land_water_manifest.py BuildData/LandWater/land-water.json --verify-files --require-global-coverage
+      - name: Enforce polygon mask data budget
+        run: |
+          set -euo pipefail
+          size=$(du -sb BuildData/LandWater | cut -f1)
+          echo "Global polygon mask size: ${size} bytes"
+          test "${size}" -le 500000000 || {
+            echo "::error::Polygon mask dataset exceeds the 500 MB budget."
+            exit 1
+          }
+      - name: Upload global polygon land-water data
+        uses: actions/upload-artifact@v7
+        with:
+          name: REGNARIS-land-water-data
+          path: BuildData/LandWater
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
   license-check:
     name: Check Unity license
     if: >-
@@ -339,12 +399,13 @@ jobs:
 
   android-development-build:
     name: Android Development APK
-    needs: [license-check, world-terrain-data, natural-river-data, unity-editmode]
+    needs: [license-check, world-terrain-data, natural-river-data, polygon-land-water-data, unity-editmode]
     if: >-
       always() &&
       needs.license-check.result == 'success' &&
       needs.world-terrain-data.result == 'success' &&
       needs.natural-river-data.result == 'success' &&
+      needs.polygon-land-water-data.result == 'success' &&
       (needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped') &&
       needs.license-check.outputs.personal_ready == 'true' &&
       ((github.event_name == 'workflow_dispatch' && inputs.build_android) ||
@@ -380,6 +441,11 @@ jobs:
         with:
           name: REGNARIS-natural-world-data
           path: Assets/StreamingAssets/NaturalLandCover
+      - name: Download generated polygon land-water data
+        uses: actions/download-artifact@v8
+        with:
+          name: REGNARIS-land-water-data
+          path: Assets/StreamingAssets/LandWater
       - name: Check Unity Personal login secrets
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
