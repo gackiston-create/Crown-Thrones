@@ -752,3 +752,10 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - First preview attempt was cancelled when the follow-up LAPS documentation commit superseded its in-progress install. Re-triggering the exact same code A/B from the latest branch head; no material setting changed after the candidate commit.
 
 - Triggered the 0.0015 world-frequency candidate from the current branch head with a `[graphics]` documentation commit so the regional-preview workflow actually runs on the candidate shader/material state. This is an evidence-only trigger; no further material/runtime/RGHT change is included.
+
+
+### Mission Lap 010: PBR world-frequency A/B (candidate, pending render)
+- Previous candidate changed three settings together and only modestly improved the land surface: PBR scale 0.0010, blend 0.62, normal 0.34. Baseline-to-candidate mean absolute image difference was 3.25/255 at MID and 5.18/255 at NEAR; visual improvement is visible but still too subtle.
+- This A/B isolates exactly one variable: PBR world texture scale 0.0010 -> 0.0015 (script override and shader default). Blend strength remains 0.62, normal strength remains 0.34; water, lighting, camera, geometry and RGHT data are unchanged.
+- Acceptance: stronger visible ground/rock texture at MID/NEAR without aliasing, obvious tiling, speckle, or loss of texture at FAR. If the fade/aliasing gate worsens or the material becomes noisy, reject and return to 0.0010.
+- The first preview attempt was cancelled by a superseding documentation commit. The candidate must be rendered from the consolidated branch head before acceptance; no visual acceptance is inferred from code or workflow success alone.
