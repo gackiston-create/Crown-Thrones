@@ -29,11 +29,11 @@ A complete global world surface with reliable geographic topology and elevation,
 
 ### Polygon topology source
 
-The Level 1 land/water boundary is now assigned to GSHHG 2.3.7 full-resolution closed polygons. The acquisition tool extracts only the natural shoreline hierarchy: L1 land/ocean, L2 lake/land, L3 island-in-lake, and L4 pond-on-island. Political borders and other human-made layers are not imported. The source is LGPL-licensed and its attribution, archive checksum, and hierarchy are retained in a source manifest.
+The Level 1 land/water boundary is now assigned to GSHHG 2.3.7 full-resolution closed polygons. The acquisition tool extracts only the natural shoreline hierarchy: L1 land/ocean, L2 lake/land, L3 island-in-lake, L4 pond-on-island, and L5 Antarctic ice-front. L6 grounding-line data is retained as an unselected alternative. Political borders and other human-made layers are not imported. The source is LGPL-licensed and its attribution, archive checksum, and hierarchy are retained in a source manifest.
 
 A new global tile-preparation path converts that hierarchy into aligned one-channel XYZ masks. ETOPO remains the elevation/bathymetry source; polygon topology is authoritative for the land/water classification. This separation prevents elevation resampling from becoming the sole definition of coastlines. The output pipeline has an independent manifest validator for file hashes, PNG mode/dimensions, categorical values, provenance, and exact global XYZ coverage.
 
-The polygon masks are currently a generated data artifact. Runtime consumption, coastline render inspection, and Android acceptance are still open Level 1 gates; the data pipeline alone does not complete the level.
+The polygon mask runtime path is now connected to terrain tile streaming and the terrain shader. The actual global artifact still needs to be generated and validated; coastline render inspection, camera regression review, and Android acceptance remain open Level 1 gates.
 
 ### Architecture
 
