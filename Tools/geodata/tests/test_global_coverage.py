@@ -68,6 +68,21 @@ class GlobalCoverageTests(unittest.TestCase):
             errors = validate(path, require_global_coverage=True)
             self.assertTrue(any("requires at least one valid available zoom" in e for e in errors))
 
+
+    def test_duplicate_tile_is_rejected_even_when_count_looks_complete(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            tiles = [tile(1, 0, 0), tile(1, 0, 0), tile(1, 1, 0), tile(1, 0, 1), tile(1, 1, 1)]
+            path = self.write_manifest(Path(temporary), manifest_for_tiles(tiles, [1]))
+            errors = validate(path, require_global_coverage=True)
+            self.assertTrue(any("duplicates tile" in error for error in errors))
+
+    def test_out_of_range_xyz_index_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            tiles = [tile(1, x, y) for x, y in ((0, 0), (1, 0), (0, 1), (2, 1))]
+            path = self.write_manifest(Path(temporary), manifest_for_tiles(tiles, [1]))
+            errors = validate(path, require_global_coverage=True)
+            self.assertTrue(any("invalid XYZ indices" in error for error in errors))
+
     def test_default_validation_remains_compatible_with_bootstrap_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = self.write_manifest(Path(temporary), manifest_for_tiles([], []))
