@@ -273,9 +273,15 @@ class GenerateTilesTests(unittest.TestCase):
 
             # Tamper one persisted shared edge, then update all file metadata.
             # The independent seam verifier must still reject the actual mismatch.
+            records_by_key = {
+                (record["z"], record["x"], record["y"]): record
+                for record in manifest["tiles"]
+            }
             damaged_record = next(
                 record for record in manifest["tiles"]
-                if record["z"] == 1 and record["x"] == 1 and record["y"] == 0
+                if record["z"] == 1
+                and record["x"] == 1
+                and (1, 0, record["y"]) in records_by_key
             )
             damaged_path = output_path / damaged_record["path"]
             damaged_raw = damaged_path.read_bytes()
@@ -299,10 +305,12 @@ class GenerateTilesTests(unittest.TestCase):
                 max_seam_mismatch_metres=0.05,
                 verify_seams=True,
             )
-            self.assertTrue(any(
-                "persisted post-harmonization edge mismatch exceeds" in error
-                for error in persisted_seam_errors
-            ))
+            self.assertTrue(
+                any("persisted post-harmonization edge mismatch exceeds" in error
+                    for error in persisted_seam_errors),
+                msg="persisted seam validation did not detect the edited edge: "
+                    + repr(persisted_seam_errors),
+            )
 
             decoded_tiles = {}
             for record in manifest["tiles"]:
