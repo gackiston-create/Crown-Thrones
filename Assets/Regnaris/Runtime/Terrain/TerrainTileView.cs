@@ -13,8 +13,6 @@ namespace Regnaris.Terrain
         private Texture2D ownedNaturalMask;
         private Texture2D naturalMaskTexture;
         private Texture2D ownedLandWaterMask;
-        private static readonly int LandWaterMaskId = Shader.PropertyToID("_LandWaterMask");
-        private static readonly int LandWaterMaskEnabledId = Shader.PropertyToID("_LandWaterMaskEnabled");
         private NaturalVegetationTileRenderer vegetationRenderer;
         private MaterialPropertyBlock propertyBlock;
         private static readonly int NaturalMaskId = Shader.PropertyToID("_NaturalMask");
