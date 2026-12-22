@@ -108,7 +108,7 @@ jobs:
             --threads 4 \
             --max-tiles 6000
       - name: Validate generated global terrain
-        run: python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json --verify-files --require-global-coverage --require-seam-metrics --max-seam-mismatch-metres 0.05
+        run: python Tools/geodata/validate_manifest.py BuildData/WorldData/world-terrain.json --verify-files --require-global-coverage --require-seam-metrics --max-seam-mismatch-metres 0.05 --require-seam-metrics --max-seam-mismatch-metres 0.05
       - name: Enforce mobile terrain data budget
         run: |
           set -euo pipefail
