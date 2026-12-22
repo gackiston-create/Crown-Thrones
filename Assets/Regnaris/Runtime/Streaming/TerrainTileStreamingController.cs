@@ -395,6 +395,10 @@ namespace Regnaris.Terrain
                         "Tile path does not match XYZ identity: " + key);
 
                 ValidateSha256(record.checksum, key);
+                if (record.formatVersion != HeightTileFileReader.CurrentVersion ||
+                    record.sizeBytes < HeightTileFileReader.HeaderSize ||
+                    record.crc32 > uint.MaxValue)
+                    throw new InvalidDataException("Tile version, size, or CRC metadata is invalid: " + key);
 
                 if (!IsFinite(record.minimumElevation) ||
                     !IsFinite(record.maximumElevation) ||

@@ -55,7 +55,7 @@ def write_dataset(root: Path, zoom: int = 0, missing_last: bool = False) -> Path
         "geometryValidation": "geometry-validation.json",
         "tiles": records,
     }
-        (root / "geometry-validation.json").write_text(json.dumps([{"level": i, "inputFeatures": 1, "validatedFeatures": 1, "invalidBeforeRepair": 0, "invalidAfterRepair": 0, "emptyOrNonPolygonFeaturesRemoved": 0} for i in range(1, 6)]), encoding="utf-8")
+    (root / "geometry-validation.json").write_text(json.dumps([{"level": i, "inputFeatures": 1, "validatedFeatures": 1, "invalidBeforeRepair": 0, "invalidAfterRepair": 0, "emptyOrNonPolygonFeaturesRemoved": 0} for i in range(1, 6)]), encoding="utf-8")
     path = root / "land-water.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
     return path

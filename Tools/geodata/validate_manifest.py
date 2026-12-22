@@ -62,7 +62,7 @@ def validate(
         errors.append("tileScheme must be XYZ")
     if manifest["tileFormat"] != "RGHT":
         errors.append("tileFormat must be RGHT")
-    if manifest["tileFormatVersion"] != 1:
+    if isinstance(manifest["tileFormatVersion"], bool) or manifest["tileFormatVersion"] != 1:
         errors.append("tileFormatVersion must be 1")
     if manifest["payloadCompression"] != "deflate":
         errors.append("payloadCompression must be deflate")
@@ -152,7 +152,7 @@ def validate(
             elif path_value != f"tiles/{z}/{x}/{y}.rght":
                 errors.append(f"{prefix}.path must match its XYZ identity")
 
-        if tile["formatVersion"] != 1:
+        if isinstance(tile["formatVersion"], bool) or tile["formatVersion"] != 1:
             errors.append(f"{prefix}.formatVersion must be 1")
         size_bytes = tile["sizeBytes"]
         if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or size_bytes <= 0:

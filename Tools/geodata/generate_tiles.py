@@ -172,6 +172,9 @@ def harmonize_shared_edges(
             minimum, maximum = write_rght_tile(path, samples, overwrite=True)
             record["minimumElevation"] = minimum
             record["maximumElevation"] = maximum
+            record["formatVersion"] = FORMAT_VERSION
+            record["sizeBytes"] = path.stat().st_size
+            record["crc32"] = HEADER.unpack(path.read_bytes()[: HEADER.size])[-1]
             record["checksum"] = sha256_file(path)
 
     for zoom, rows in sorted(grouped.items()):
