@@ -58,6 +58,7 @@ Shader "Regnaris/WorldTerrain"
                 float _DetailScale;
                 float _DetailStrength;
                 float _NaturalMaskEnabled;
+                float _LandWaterMaskEnabled;
                 float _NaturalMaskStrength;
                 float _LandWaterMaskEnabled;
                 float _PbrTextureScale;
@@ -66,6 +67,8 @@ Shader "Regnaris/WorldTerrain"
             CBUFFER_END
 
             TEXTURE2D(_NaturalMask);
+            TEXTURE2D(_LandWaterMask);
+            SAMPLER(sampler_LandWaterMask);
             TEXTURE2D(_LandWaterMask);
             SAMPLER(sampler_LandWaterMask);
             SAMPLER(sampler_NaturalMask);
@@ -130,13 +133,17 @@ Shader "Regnaris/WorldTerrain"
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
+                float3 terrainPositionOS = input.positionOS.xyz;
+                float polygonLand = SAMPLE_TEXTURE2D_LOD(_LandWaterMask, sampler_LandWaterMask, input.uv, 0).r;
+                if (_LandWaterMaskEnabled > 0.5)
+                    terrainPositionOS.y = polygonLand > 0.5 ? max(terrainPositionOS.y, 0.0) : min(terrainPositionOS.y, 0.0);
+                VertexPositionInputs positionInputs = GetVertexPositionInputs(terrainPositionOS);
                 VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS);
                 output.positionHCS = positionInputs.positionCS;
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
                 output.shadowCoord = GetShadowCoord(positionInputs);
-                output.heightBlend = saturate(input.positionOS.y * _HeightScale);
+                output.heightBlend = saturate(terrainPositionOS.y * _HeightScale);
                 output.uv = input.uv;
                 return output;
             }
@@ -157,6 +164,8 @@ Shader "Regnaris/WorldTerrain"
                     normalWS.y);
 
                 half3 terrainColor = lerp(lowToHigh, _RockColor.rgb, rockBySlope * 0.82h);
+                float polygonLand = SAMPLE_TEXTURE2D(_LandWaterMask, sampler_LandWaterMask, input.uv).r;
+                if (_LandWaterMaskEnabled > 0.5) clip(polygonLand - 0.5);
 
                 // The polygon hierarchy, not interpolated elevation sign, is the
                 // authoritative land/water classification at the coastline.

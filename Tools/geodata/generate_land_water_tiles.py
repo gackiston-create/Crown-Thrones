@@ -33,9 +33,10 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def prepare_indexed_layers(source: Path, work: Path) -> list[Path]:
-    import fiona
-    from rasterio.crs import CRS
+def prepare_indexed_layers(source: Path, work: Path) -> tuple[list[Path], list[dict]]:
+    import geopandas as gpd
+    from shapely import make_valid, remove_repeated_points
+    from shapely.geometry import Polygon, MultiPolygon, GeometryCollection
 
     manifest_path = source / "gshhg-source-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -47,35 +48,54 @@ def prepare_indexed_layers(source: Path, work: Path) -> list[Path]:
         raise ValueError("GSHHG source manifest does not confirm natural-only layers")
 
     indexed: list[Path] = []
+    reports: list[dict] = []
+    def polygonal_only(geometry):
+        if geometry is None or geometry.is_empty:
+            return None
+        if isinstance(geometry, (Polygon, MultiPolygon)):
+            return geometry
+        if isinstance(geometry, GeometryCollection):
+            parts = []
+            for part in geometry.geoms:
+                candidate = polygonal_only(part)
+                if candidate is not None:
+                    if isinstance(candidate, Polygon):
+                        parts.append(candidate)
+                    else:
+                        parts.extend(candidate.geoms)
+            return MultiPolygon(parts) if parts else None
+        return None
+
     for level in range(1, 6):
         shapefile = source / f"GSHHS_f_L{level}.shp"
         if not shapefile.is_file():
             raise FileNotFoundError(f"missing GSHHG polygon layer: {shapefile}")
+        frame = gpd.read_file(shapefile)
+        if frame.crs is None or frame.crs.to_epsg() != 4326:
+            raise ValueError(f"GSHHG L{level} must use EPSG:4326")
+        input_count = len(frame)
+        frame = frame[frame.geometry.notna() & ~frame.geometry.is_empty].copy()
+        invalid_before = int((~frame.geometry.is_valid).sum())
+        frame.geometry = frame.geometry.apply(make_valid)
+        frame.geometry = frame.geometry.apply(lambda geom: remove_repeated_points(geom, tolerance=0.0))
+        frame.geometry = frame.geometry.apply(polygonal_only)
+        frame = frame[frame.geometry.notna() & ~frame.geometry.is_empty].copy()
+        frame.geometry = frame.geometry.make_valid()
+        invalid_after = int((~frame.geometry.is_valid).sum())
+        if invalid_after:
+            raise ValueError(f"GSHHG L{level} still has {invalid_after} invalid geometries after repair")
+        if frame.empty:
+            raise ValueError(f"GSHHG L{level} contains no polygon features after validation")
         gpkg = work / f"GSHHG_L{level}.gpkg"
-        with fiona.open(shapefile) as src:
-            source_crs = CRS.from_user_input(src.crs_wkt or src.crs)
-            if source_crs.to_epsg() != 4326:
-                raise ValueError(f"GSHHG L{level} must use EPSG:4326")
-            schema = src.schema.copy()
-            feature_count = 0
-            with fiona.open(
-                gpkg,
-                "w",
-                driver="GPKG",
-                layer=f"L{level}",
-                schema=schema,
-                crs="EPSG:4326",
-                SPATIAL_INDEX="YES",
-            ) as dst:
-                for feature in src:
-                    if feature.get("geometry") is not None:
-                        dst.write(feature)
-                        feature_count += 1
-            if feature_count == 0:
-                raise ValueError(f"GSHHG L{level} contains no polygon features")
+        frame.to_file(gpkg, layer=f"L{level}", driver="GPKG", engine="pyogrio", index=False)
         indexed.append(gpkg)
-    return indexed
-
+        reports.append({
+            "level": level, "inputFeatures": input_count,
+            "validatedFeatures": len(frame), "invalidBeforeRepair": invalid_before,
+            "invalidAfterRepair": invalid_after,
+            "emptyOrNonPolygonFeaturesRemoved": input_count - len(frame),
+        })
+    return indexed, reports
 
 def rasterize_tile(
     indexed_layers: list[Path],
@@ -112,6 +132,7 @@ def rasterize_tile(
                 projected = transform_geom(
                     "EPSG:4326", "EPSG:3857", geometry,
                     precision=-1,
+                    antimeridian_cutting=True,
                 )
                 shapes.append((projected, 1 if level in (1, 3, 5) else 0))
 
@@ -141,7 +162,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
     output.mkdir(parents=True, exist_ok=True)
     records = []
     with tempfile.TemporaryDirectory(prefix="regnaris-gshhg-") as temporary:
-        indexed_layers = prepare_indexed_layers(source, Path(temporary))
+        indexed_layers, geometry_reports = prepare_indexed_layers(source, Path(temporary))
         expected_count = sum(1 << (2 * zoom) for zoom in range(zoom_min, zoom_max + 1))
         if expected_count > max_tiles:
             raise ValueError(
@@ -174,6 +195,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
                             print(f"GSHHG masks: {len(records)}/{expected_count}", flush=True)
 
     shutil.copy2(source / "gshhg-source-manifest.json", output / "gshhg-source-manifest.json")
+    (output / "geometry-validation.json").write_text(json.dumps(geometry_reports, indent=2) + "\n", encoding="utf-8")
     manifest = {
         "schemaVersion": 1,
         "datasetId": "regnaris-gshhg-land-water-v1",

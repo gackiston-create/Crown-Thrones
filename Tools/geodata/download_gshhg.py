@@ -74,6 +74,7 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
             raise RuntimeError("Could not acquire GSHHG source: " + " | ".join(errors))
 
     digest = sha256_file(archive)
+    license_files = []
     with zipfile.ZipFile(archive) as bundle:
         names = set(bundle.namelist())
         for level in range(1, 6):
@@ -85,6 +86,12 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
                 destination = output / f"GSHHS_f_L{level}{extension}"
                 if not destination.exists() or overwrite:
                     destination.write_bytes(bundle.read(member))
+        for member in sorted(names):
+            base = Path(member).name.lower()
+            if base in {"license", "license.txt", "copying", "copying.txt", "readme", "readme.txt"}:
+                destination = output / ("GSHHG_" + Path(member).name)
+                destination.write_bytes(bundle.read(member))
+                license_files.append(destination.name)
 
     metadata = {
         "datasetId": "gshhg-2.3.7-full-land-water-polygons",
@@ -103,9 +110,12 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
             "5": "Antarctica ice-front (selected)",
             "6": "Antarctica grounding line (alternative; not selected)",
         },
-        "license": "GNU Lesser General Public License (LGPL)",
+        "license": "GNU Lesser General Public License (LGPL; version as supplied in source archive)",
+        "licenseFiles": license_files,
+        "licenseSource": "https://www.ngdc.noaa.gov/mgg/shorelines/shorelines.html",
         "attribution": "Paul Wessel, SOEST, University of Hawaii; Walter H. F. Smith, NOAA",
         "humanMadeLayersImported": False,
+        "archiveRetainedInDerivedArtifact": False,
     }
     (output / "gshhg-source-manifest.json").write_text(
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8"

@@ -105,7 +105,8 @@ Shader "Regnaris/WorldWaterBathymetric"
                 // Keep only below-sea-level fragments. No Scene Depth texture,
                 // screen-space depth comparison or finite water plane is used.
                 float heightMetres = SAMPLE_TEXTURE2D(_HeightMap, sampler_HeightMap, input.uv).r;
-                clip(-heightMetres);
+                if (_LandWaterMaskEnabled < 0.5)
+                    clip(-heightMetres);
 
                 // Polygon topology overrides elevation-only coastline inference.
                 float polygonLand = SAMPLE_TEXTURE2D(

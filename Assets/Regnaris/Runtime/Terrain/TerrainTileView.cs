@@ -19,6 +19,8 @@ namespace Regnaris.Terrain
         private MaterialPropertyBlock propertyBlock;
         private static readonly int NaturalMaskId = Shader.PropertyToID("_NaturalMask");
         private static readonly int NaturalMaskEnabledId = Shader.PropertyToID("_NaturalMaskEnabled");
+        private static readonly int LandWaterMaskId = Shader.PropertyToID("_LandWaterMask");
+        private static readonly int LandWaterMaskEnabledId = Shader.PropertyToID("_LandWaterMaskEnabled");
 
         public Mesh SharedMesh
         {

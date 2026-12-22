@@ -44,7 +44,7 @@ namespace Regnaris.Terrain
         [SerializeField] private string dataDirectoryName = "LandWater";
         [SerializeField] private string manifestFileName = "land-water.json";
         [SerializeField] private TerrainTileStreamingController terrainStreamer;
-        [SerializeField, Range(1, 128)] private int maxCachedTextures = 48;
+        [SerializeField, Range(1, 128)] private int maxCachedTextures = 24;
 
         private readonly Dictionary<TileKey, LandWaterManifestTile> records =
             new Dictionary<TileKey, LandWaterManifestTile>();
@@ -191,7 +191,7 @@ namespace Regnaris.Terrain
                 texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true)
                 {
                     name = "REGNARIS Polygon Land Water " + key,
-                    filterMode = FilterMode.Point,
+                    filterMode = FilterMode.Bilinear,
                     wrapMode = TextureWrapMode.Clamp,
                     anisoLevel = 0
                 };
@@ -286,7 +286,7 @@ namespace Regnaris.Terrain
                 string.IsNullOrWhiteSpace(manifest.datasetId) ||
                 manifest.coordinateReferenceSystem != "EPSG:3857" ||
                 manifest.tileScheme != "XYZ" || manifest.tileFormat != "PNG-L" ||
-                manifest.tileResolution < 17 || manifest.tileResolution > 513 ||
+                manifest.tileResolution < 17 || manifest.tileResolution > 1025 ||
                 ((manifest.tileResolution - 1) & (manifest.tileResolution - 2)) != 0 ||
                 manifest.availableZooms == null || manifest.tiles == null)
                 throw new InvalidDataException("Polygon land/water manifest is unsupported.");
