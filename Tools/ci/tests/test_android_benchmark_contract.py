@@ -64,8 +64,8 @@ class AndroidBenchmarkContractTests(unittest.TestCase):
         source = self.read("Assets/Regnaris/Runtime/Performance/WorldRuntimeProfile.cs")
         for token in (
             "ConfigureRuntimeBudget(1, 1, 1, 9)",
-            "ConfigureRuntimeBudget(1, 2, 2, 12)",
-            "ConfigureRuntimeBudget(1, 3, 3, 15)",
+            "ConfigureRuntimeBudget(1, 2, 2, 10)",
+            "ConfigureRuntimeBudget(1, 3, 3, 11)",
             "shadowDistance = 35f",
             "shadowDistance = 60f",
             "shadowDistance = 90f",
