@@ -17,6 +17,7 @@ namespace Regnaris.Terrain
         public string coordinateReferenceSystem;
         public string tileScheme;
         public string tileFormat;
+        public string sampleEncoding;
         public int tileResolution;
         public int[] availableZooms;
         public LandWaterManifestTile[] tiles;
@@ -309,6 +310,7 @@ namespace Regnaris.Terrain
                 string.IsNullOrWhiteSpace(manifest.datasetId) ||
                 manifest.coordinateReferenceSystem != "EPSG:3857" ||
                 manifest.tileScheme != "XYZ" || manifest.tileFormat != "PNG-L" ||
+                manifest.sampleEncoding != "UNorm8-0-water-255-land" ||
                 manifest.tileResolution < 17 || manifest.tileResolution > 1025 ||
                 ((manifest.tileResolution - 1) & (manifest.tileResolution - 2)) != 0 ||
                 manifest.availableZooms == null || manifest.tiles == null)
