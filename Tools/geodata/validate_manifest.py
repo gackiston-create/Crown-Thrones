@@ -38,8 +38,16 @@ def validate(
     manifest_path: Path,
     verify_files: bool = False,
     require_global_coverage: bool = False,
+    require_seam_metrics: bool = False,
+    max_seam_mismatch_metres: float = 0.05,
+    verify_seams: bool = False,
 ) -> list[str]:
     errors: list[str] = []
+    if (isinstance(max_seam_mismatch_metres, bool)
+            or not isinstance(max_seam_mismatch_metres, (int, float))
+            or not math.isfinite(max_seam_mismatch_metres)
+            or max_seam_mismatch_metres < 0):
+        return ["max_seam_mismatch_metres must be a finite non-negative number"]
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -191,6 +199,76 @@ def validate(
                         f"found {actual} of {expected} XYZ tiles"
                     )
 
+    seam_metrics = manifest.get("sharedEdgeMetrics")
+    if require_seam_metrics or verify_seams or seam_metrics is not None:
+        if not isinstance(seam_metrics, dict):
+            if require_seam_metrics:
+                errors.append("sharedEdgeMetrics is required for seam acceptance")
+        else:
+            required_metrics = (
+                "sharedEdges", "eastWestEdges", "northSouthEdges",
+                "antimeridianEdges", "maximumRawMismatchMetres",
+                "maximumPostMismatchMetres", "edgePolicy",
+            )
+            missing_metrics = [name for name in required_metrics if name not in seam_metrics]
+            if missing_metrics:
+                errors.append("sharedEdgeMetrics is missing: " + ", ".join(missing_metrics))
+            else:
+                edge_counts = (
+                    seam_metrics["sharedEdges"],
+                    seam_metrics["eastWestEdges"],
+                    seam_metrics["northSouthEdges"],
+                    seam_metrics["antimeridianEdges"],
+                )
+                if any(isinstance(value, bool) or not isinstance(value, int) or value < 0
+                       for value in edge_counts):
+                    errors.append("sharedEdgeMetrics edge counts must be non-negative integers")
+                elif edge_counts[0] != sum(edge_counts[1:]):
+                    errors.append("sharedEdgeMetrics.sharedEdges must equal the sum of edge types")
+
+                for metric_name in ("maximumRawMismatchMetres", "maximumPostMismatchMetres"):
+                    value = seam_metrics[metric_name]
+                    if (isinstance(value, bool) or not isinstance(value, (int, float))
+                            or not math.isfinite(value) or value < 0):
+                        errors.append(f"sharedEdgeMetrics.{metric_name} must be finite and non-negative")
+                if seam_metrics["edgePolicy"] != "mean-shared-edge-with-two-sample-fade":
+                    errors.append("sharedEdgeMetrics edgePolicy is unsupported")
+
+                post_mismatch = seam_metrics["maximumPostMismatchMetres"]
+                if (isinstance(post_mismatch, (int, float)) and not isinstance(post_mismatch, bool)
+                        and math.isfinite(post_mismatch)
+                        and post_mismatch > max_seam_mismatch_metres):
+                    errors.append(
+                        "post-harmonization seam mismatch exceeds "
+                        f"{max_seam_mismatch_metres:.3f} m"
+                    )
+
+                if require_global_coverage and zooms_are_valid:
+                    expected_east_west = 0
+                    expected_north_south = 0
+                    expected_antimeridian = 0
+                    for zoom in zooms:
+                        count = 1 << zoom
+                        expected_east_west += count * (count - 1)
+                        expected_north_south += count * (count - 1)
+                        if count > 1:
+                            expected_antimeridian += count
+                    expected_shared = (
+                        expected_east_west + expected_north_south + expected_antimeridian
+                    )
+                    expected_counts = (
+                        expected_shared, expected_east_west,
+                        expected_north_south, expected_antimeridian,
+                    )
+                    if all(isinstance(value, int) and not isinstance(value, bool)
+                           for value in edge_counts) and edge_counts != expected_counts:
+                        errors.append(
+                            "sharedEdgeMetrics counts do not cover every global "
+                            f"XYZ neighbor: found {edge_counts}, expected {expected_counts}"
+                        )
+
+    if verify_seams and not verify_files:
+        errors.append("--verify-seams requires --verify-files")
     if errors or not verify_files:
         return errors
 
@@ -202,6 +280,9 @@ def validate(
     maximum_file_bytes = (
         expected_payload_bytes + RGHT_HEADER.size + (1024 * 1024)
     )
+    seam_edges: dict[tuple[int, int, int], tuple] = {}
+    if verify_seams:
+        import numpy as np
 
     for index, tile in enumerate(tiles):
         path_value = tile.get("path")
@@ -265,8 +346,107 @@ def validate(
                 continue
             if zlib.crc32(payload) & 0xFFFFFFFF != crc:
                 errors.append(f"{prefix} CRC32 does not match the RGHT header")
+            elif verify_seams:
+                values = np.frombuffer(payload, dtype="<f4").reshape(height, width)
+                seam_edges[(tile["z"], tile["x"], tile["y"])] = (
+                    values[:, 0].copy(),
+                    values[:, -1].copy(),
+                    values[0, :].copy(),
+                    values[-1, :].copy(),
+                )
         except (OSError, KeyError, TypeError, ValueError, struct.error, zlib.error) as exc:
             errors.append(f"{prefix} could not be verified: {exc}")
+
+    if verify_seams:
+        actual_counts = {
+            "eastWestEdges": 0,
+            "northSouthEdges": 0,
+            "antimeridianEdges": 0,
+        }
+        actual_maximum_mismatch = 0.0
+        mismatched_nodata_samples = 0
+
+        def compare_edges(edge_a, edge_b, label: str) -> None:
+            nonlocal actual_maximum_mismatch, mismatched_nodata_samples
+            valid_a = np.isfinite(edge_a)
+            valid_b = np.isfinite(edge_b)
+            mismatched_nodata_samples += int(np.count_nonzero(valid_a != valid_b))
+            both = valid_a & valid_b
+            if both.any():
+                actual_maximum_mismatch = max(
+                    actual_maximum_mismatch,
+                    float(np.max(np.abs(
+                        edge_a[both].astype(np.float64) -
+                        edge_b[both].astype(np.float64)
+                    ))),
+                )
+
+        for zoom in sorted(tile_zooms):
+            count = 1 << zoom
+            for y in range(count):
+                for x in range(count):
+                    key = (zoom, x, y)
+                    if key not in seam_edges:
+                        continue
+                    west, east, north, south = seam_edges[key]
+
+                    right_key = (zoom, x + 1, y)
+                    if x + 1 < count and right_key in seam_edges:
+                        compare_edges(east, seam_edges[right_key][0], "east-west")
+                        actual_counts["eastWestEdges"] += 1
+
+                    # Wrap the last XYZ column back to the first at +/-180°.
+                    if count > 1 and x == count - 1:
+                        wrap_key = (zoom, 0, y)
+                        if wrap_key in seam_edges:
+                            compare_edges(east, seam_edges[wrap_key][0], "antimeridian")
+                            actual_counts["antimeridianEdges"] += 1
+
+                    below_key = (zoom, x, y + 1)
+                    if y + 1 < count and below_key in seam_edges:
+                        compare_edges(south, seam_edges[below_key][2], "north-south")
+                        actual_counts["northSouthEdges"] += 1
+
+        actual_shared_edges = sum(actual_counts.values())
+        if mismatched_nodata_samples:
+            errors.append(
+                "persisted shared edges have "
+                f"{mismatched_nodata_samples} mismatched NoData samples"
+            )
+        if actual_maximum_mismatch > max_seam_mismatch_metres:
+            errors.append(
+                "persisted post-harmonization edge mismatch exceeds "
+                f"{max_seam_mismatch_metres:.3f} m "
+                f"(measured {actual_maximum_mismatch:.6f} m)"
+            )
+
+        if isinstance(seam_metrics, dict):
+            reported = {
+                "eastWestEdges": seam_metrics.get("eastWestEdges"),
+                "northSouthEdges": seam_metrics.get("northSouthEdges"),
+                "antimeridianEdges": seam_metrics.get("antimeridianEdges"),
+                "sharedEdges": seam_metrics.get("sharedEdges"),
+            }
+            observed = {
+                **actual_counts,
+                "sharedEdges": actual_shared_edges,
+            }
+            if reported != observed:
+                errors.append(
+                    "persisted seam edge counts do not match manifest metrics: "
+                    f"reported {reported}, observed {observed}"
+                )
+            reported_mismatch = seam_metrics.get("maximumPostMismatchMetres")
+            if (
+                isinstance(reported_mismatch, (int, float))
+                and not isinstance(reported_mismatch, bool)
+                and math.isfinite(reported_mismatch)
+                and abs(float(reported_mismatch) - actual_maximum_mismatch) > 1e-6
+            ):
+                errors.append(
+                    "persisted seam mismatch does not match the generator report: "
+                    f"reported {reported_mismatch}, observed {actual_maximum_mismatch}"
+                )
 
     return errors
 
@@ -284,12 +464,31 @@ def main() -> int:
         action="store_true",
         help="Require every XYZ tile at every declared zoom level (complete world coverage).",
     )
+    parser.add_argument(
+        "--require-seam-metrics",
+        action="store_true",
+        help="Require measured shared-edge metrics and full global neighbor-edge coverage.",
+    )
+    parser.add_argument(
+        "--max-seam-mismatch-metres",
+        type=float,
+        default=0.05,
+        help="Maximum allowed measured post-harmonization height mismatch in metres.",
+    )
+    parser.add_argument(
+        "--verify-seams",
+        action="store_true",
+        help="Decode tile edge samples and independently verify persisted neighbor seams.",
+    )
     args = parser.parse_args()
 
     errors = validate(
         args.manifest,
         verify_files=args.verify_files,
         require_global_coverage=args.require_global_coverage,
+        require_seam_metrics=args.require_seam_metrics,
+        max_seam_mismatch_metres=args.max_seam_mismatch_metres,
+        verify_seams=args.verify_seams,
     )
     if errors:
         print(f"Manifest validation failed: {args.manifest}")
@@ -302,6 +501,10 @@ def main() -> int:
         print("All RGHT tile files passed SHA-256, header, DEFLATE, and CRC32 checks.")
     if args.require_global_coverage:
         print("Every declared zoom level has complete global XYZ tile coverage.")
+    if args.require_seam_metrics:
+        print("Measured shared-edge metrics and global neighbor coverage passed.")
+    if args.verify_seams:
+        print("Every persisted shared tile edge, including the antimeridian, passed direct sample verification.")
     return 0
 
 

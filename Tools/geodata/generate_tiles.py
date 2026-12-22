@@ -104,7 +104,7 @@ def harmonize_shared_edges(
     tile_records: list[dict],
     output_dir: Path,
     blend_samples: int = 2,
-) -> dict[str, float | int]:
+) -> dict[str, float | int | str]:
     """Make every shared XYZ edge deterministic while preserving RGHT v1.
 
     Each shared edge is replaced by the mean of its two source samples. The
@@ -125,9 +125,14 @@ def harmonize_shared_edges(
 
     edge_count = 0
     maximum_before = 0.0
+    maximum_after = 0.0
+    east_west_edges = 0
+    north_south_edges = 0
+    antimeridian_edges = 0
 
-    def reconcile(edge_a, edge_b, inner_a, inner_b):
-        nonlocal maximum_before, edge_count
+    def reconcile(edge_a, edge_b, inner_a, inner_b, edge_type: str):
+        nonlocal maximum_before, maximum_after, edge_count
+        nonlocal east_west_edges, north_south_edges, antimeridian_edges
         a = edge_a.copy()
         b = edge_b.copy()
         valid_a = np.isfinite(a)
@@ -156,6 +161,26 @@ def harmonize_shared_edges(
         edge_a[:] = shared
         edge_b[:] = shared
 
+        post_valid = np.isfinite(edge_a) & np.isfinite(edge_b)
+        if post_valid.any():
+            maximum_after = max(
+                maximum_after,
+                float(np.max(np.abs(
+                    edge_a[post_valid].astype(np.float64) -
+                    edge_b[post_valid].astype(np.float64)
+                ))),
+            )
+
+        if edge_type == "east-west":
+            east_west_edges += 1
+        elif edge_type == "north-south":
+            north_south_edges += 1
+        elif edge_type == "antimeridian":
+            antimeridian_edges += 1
+        else:
+            raise ValueError(f"unknown shared-edge type: {edge_type}")
+        edge_count += 1
+
         for depth in range(1, blend_samples + 1):
             weight = (blend_samples + 1 - depth) / (blend_samples + 1)
             row_a = inner_a(depth)
@@ -164,7 +189,6 @@ def harmonize_shared_edges(
             mask_b = both & np.isfinite(row_b)
             row_a[mask_a] += delta_a[mask_a] * weight
             row_b[mask_b] += delta_b[mask_b] * weight
-        edge_count += 1
 
     def write_row(row):
         for record, samples in row.values():
@@ -197,6 +221,21 @@ def harmonize_shared_edges(
                     right_samples[:, 0],
                     lambda depth, samples=left_samples: samples[:, -1 - depth],
                     lambda depth, samples=right_samples: samples[:, depth],
+                    "east-west",
+                )
+
+            # The first and last XYZ columns meet at the antimeridian. Treat
+            # that wrap edge exactly like any other shared edge.
+            tile_count = 1 << zoom
+            if tile_count > 1 and 0 in current_row and (tile_count - 1) in current_row:
+                eastern_samples = current_row[tile_count - 1][1]
+                western_samples = current_row[0][1]
+                reconcile(
+                    eastern_samples[:, -1],
+                    western_samples[:, 0],
+                    lambda depth, samples=eastern_samples: samples[:, -1 - depth],
+                    lambda depth, samples=western_samples: samples[:, depth],
+                    "antimeridian",
                 )
 
             if previous_row is not None:
@@ -210,6 +249,7 @@ def harmonize_shared_edges(
                             south_samples[0, :],
                             lambda depth, samples=north_samples: samples[-1 - depth, :],
                             lambda depth, samples=south_samples: samples[depth, :],
+                            "north-south",
                         )
                 write_row(previous_row)
 
@@ -221,8 +261,12 @@ def harmonize_shared_edges(
 
     return {
         "sharedEdges": edge_count,
+        "eastWestEdges": east_west_edges,
+        "northSouthEdges": north_south_edges,
+        "antimeridianEdges": antimeridian_edges,
         "maximumRawMismatchMetres": maximum_before,
-        "maximumPostMismatchMetres": 0.0,
+        "maximumPostMismatchMetres": maximum_after,
+        "edgePolicy": "mean-shared-edge-with-two-sample-fade",
     }
 
 def resolve_sources(input_values: str | list[str]) -> list[Path]:
@@ -521,6 +565,7 @@ def build_tiles(args: argparse.Namespace) -> Path:
         "sampleEncoding": "float32",
         "tileResolution": tile_resolution,
         "sharedEdgeHarmonization": "mean-shared-edge-with-two-sample-fade",
+        "sharedEdgeMetrics": edge_metrics,
         "availableZooms": sorted({record["z"] for record in tile_records}),
         "tiles": tile_records,
     }

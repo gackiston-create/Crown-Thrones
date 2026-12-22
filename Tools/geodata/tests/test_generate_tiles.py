@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -93,8 +94,80 @@ class GenerateTilesTests(unittest.TestCase):
             np.testing.assert_allclose(corners, [15.0] * 4, atol=1e-6)
             self.assertNotEqual(float(nw[-2, -1]), 0.0)
             self.assertNotEqual(float(ne[-2, 0]), 10.0)
-            self.assertEqual(metrics["sharedEdges"], 4)
+            self.assertEqual(metrics["sharedEdges"], 6)
+            self.assertEqual(metrics["eastWestEdges"], 2)
+            self.assertEqual(metrics["northSouthEdges"], 2)
+            self.assertEqual(metrics["antimeridianEdges"], 2)
             self.assertAlmostEqual(metrics["maximumRawMismatchMetres"], 20.0, places=5)
+            self.assertEqual(metrics["maximumPostMismatchMetres"], 0.0)
+
+    def test_antimeridian_shared_edge_is_harmonized(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            records = []
+            for x, value in ((0, 0.0), (1, 10.0)):
+                relative = Path("tiles") / "1" / str(x) / "0.rght"
+                path = output / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write_rght_tile(path, np.full((17, 17), value, dtype=np.float32), False)
+                records.append({"z": 1, "x": x, "y": 0, "path": relative.as_posix()})
+
+            metrics = harmonize_shared_edges(records, output, blend_samples=2)
+            west = np.frombuffer(
+                zlib.decompress((output / records[0]["path"]).read_bytes()[HEADER.size:], wbits=-15),
+                dtype="<f4",
+            ).reshape(17, 17)
+            east = np.frombuffer(
+                zlib.decompress((output / records[1]["path"]).read_bytes()[HEADER.size:], wbits=-15),
+                dtype="<f4",
+            ).reshape(17, 17)
+
+            # Internal x=0 -> x=1 boundary and global +180/-180 wrap boundary.
+            np.testing.assert_allclose(west[:, -1], east[:, 0], rtol=0.0, atol=1e-6)
+            np.testing.assert_allclose(east[:, -1], west[:, 0], rtol=0.0, atol=1e-6)
+            np.testing.assert_allclose(west[:, [0, -1]], 5.0, rtol=0.0, atol=1e-6)
+            self.assertEqual(metrics["sharedEdges"], 2)
+            self.assertEqual(metrics["eastWestEdges"], 1)
+            self.assertEqual(metrics["northSouthEdges"], 0)
+            self.assertEqual(metrics["antimeridianEdges"], 1)
+            self.assertEqual(metrics["maximumPostMismatchMetres"], 0.0)
+
+    def test_north_and_south_polar_rows_keep_global_east_west_continuity(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            records = []
+            for y in (0, 3):
+                for x in range(4):
+                    relative = Path("tiles") / "2" / str(x) / f"{y}.rght"
+                    path = output / relative
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    value = float((y * 10) + (x * 7))
+                    write_rght_tile(path, np.full((17, 17), value, dtype=np.float32), False)
+                    records.append({"z": 2, "x": x, "y": y, "path": relative.as_posix()})
+
+            metrics = harmonize_shared_edges(records, output, blend_samples=2)
+            decoded = {}
+            for record in records:
+                raw = (output / record["path"]).read_bytes()
+                payload = zlib.decompress(raw[HEADER.size:], wbits=-15)
+                decoded[(record["x"], record["y"])] = np.frombuffer(
+                    payload, dtype="<f4"
+                ).reshape(17, 17)
+
+            for y in (0, 3):
+                for x in range(4):
+                    next_x = (x + 1) % 4
+                    np.testing.assert_allclose(
+                        decoded[(x, y)][:, -1],
+                        decoded[(next_x, y)][:, 0],
+                        rtol=0.0,
+                        atol=1e-6,
+                    )
+
+            self.assertEqual(metrics["sharedEdges"], 8)
+            self.assertEqual(metrics["eastWestEdges"], 6)
+            self.assertEqual(metrics["antimeridianEdges"], 2)
+            self.assertEqual(metrics["northSouthEdges"], 0)
             self.assertEqual(metrics["maximumPostMismatchMetres"], 0.0)
 
     def test_explicit_source_priority_is_preserved(self) -> None:
@@ -162,7 +235,83 @@ class GenerateTilesTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertTrue(manifest["tiles"])
             self.assertEqual(len(manifest["sourceDatasets"]), 2)
-            self.assertEqual(validate(manifest_path, verify_files=True), [])
+            self.assertEqual(
+                validate(
+                    manifest_path,
+                    verify_files=True,
+                    require_seam_metrics=True,
+                    max_seam_mismatch_metres=0.05,
+                    verify_seams=True,
+                ),
+                [],
+            )
+
+            metrics = manifest["sharedEdgeMetrics"]
+            self.assertEqual(
+                metrics["sharedEdges"],
+                metrics["eastWestEdges"] +
+                metrics["northSouthEdges"] +
+                metrics["antimeridianEdges"],
+            )
+            self.assertGreater(metrics["antimeridianEdges"], 0)
+
+            # The validator must reject an over-threshold seam and missing metrics.
+            manifest["sharedEdgeMetrics"]["maximumPostMismatchMetres"] = 0.051
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            seam_errors = validate(
+                manifest_path, require_seam_metrics=True, max_seam_mismatch_metres=0.05
+            )
+            self.assertTrue(any("post-harmonization seam mismatch" in error for error in seam_errors))
+
+            del manifest["sharedEdgeMetrics"]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            missing_metric_errors = validate(manifest_path, require_seam_metrics=True)
+            self.assertTrue(any("sharedEdgeMetrics is required" in error for error in missing_metric_errors))
+
+            metrics["maximumPostMismatchMetres"] = 0.0
+            manifest["sharedEdgeMetrics"] = metrics
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            # Tamper one persisted shared edge, then update all file metadata.
+            # The independent seam verifier must still reject the actual mismatch.
+            records_by_key = {
+                (record["z"], record["x"], record["y"]): record
+                for record in manifest["tiles"]
+            }
+            damaged_record = next(
+                record for record in manifest["tiles"]
+                if record["z"] == 1
+                and record["x"] == 1
+                and (1, 0, record["y"]) in records_by_key
+            )
+            damaged_path = output_path / damaged_record["path"]
+            damaged_raw = damaged_path.read_bytes()
+            damaged_values = np.frombuffer(
+                zlib.decompress(damaged_raw[HEADER.size:], wbits=-15),
+                dtype="<f4",
+            ).reshape(17, 17).copy()
+            damaged_values[:, 0] += 1.0
+            minimum, maximum = write_rght_tile(damaged_path, damaged_values, overwrite=True)
+            updated_raw = damaged_path.read_bytes()
+            damaged_record["minimumElevation"] = minimum
+            damaged_record["maximumElevation"] = maximum
+            damaged_record["sizeBytes"] = len(updated_raw)
+            damaged_record["crc32"] = HEADER.unpack(updated_raw[:HEADER.size])[-1]
+            damaged_record["checksum"] = hashlib.sha256(updated_raw).hexdigest()
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            persisted_seam_errors = validate(
+                manifest_path,
+                verify_files=True,
+                require_seam_metrics=True,
+                max_seam_mismatch_metres=0.05,
+                verify_seams=True,
+            )
+            self.assertTrue(
+                any("persisted post-harmonization edge mismatch exceeds" in error
+                    for error in persisted_seam_errors),
+                msg="persisted seam validation did not detect the edited edge: "
+                    + repr(persisted_seam_errors),
+            )
 
             decoded_tiles = {}
             for record in manifest["tiles"]:
