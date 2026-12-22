@@ -58,6 +58,7 @@ namespace Regnaris.Performance
 
             if (tier == RuntimePerformanceTier.Low)
             {
+                Application.targetFrameRate = 30;
                 QualitySettings.lodBias = 0.8f;
                 QualitySettings.shadowDistance = 35f;
                 QualitySettings.antiAliasing = 0;
@@ -65,17 +66,18 @@ namespace Regnaris.Performance
             }
             else if (tier == RuntimePerformanceTier.Balanced)
             {
+                Application.targetFrameRate = 45;
                 QualitySettings.lodBias = 1.0f;
                 QualitySettings.shadowDistance = 60f;
                 QualitySettings.antiAliasing = 2;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 2, 12);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 2, 10);
             }
             else
             {
                 QualitySettings.lodBias = 1.25f;
                 QualitySettings.shadowDistance = 90f;
                 QualitySettings.antiAliasing = 2;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 3, 3, 15);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 3, 3, 11);
             }
 
             // Do not request compute-only paths on hardware that reports no support.
