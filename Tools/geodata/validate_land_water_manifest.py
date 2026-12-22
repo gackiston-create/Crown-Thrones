@@ -35,7 +35,7 @@ def validate(manifest_path: Path, verify_files: bool = False,
         "schemaVersion", "datasetId", "coordinateReferenceSystem",
         "tileScheme", "tileFormat", "sampleMeaning", "tileResolution",
         "availableZooms", "polygonSource", "polygonLevels",
-        "sourceManifest", "tiles",
+        "sourceManifest", "geometryValidation", "tiles",
     }
     missing = sorted(required - manifest.keys())
     if missing:
@@ -102,6 +102,22 @@ def validate(manifest_path: Path, verify_files: bool = False,
                         errors.append("GSHHG alternative Antarctic grounding-line status is missing")
             except (OSError, json.JSONDecodeError, AttributeError) as exc:
                 errors.append(f"cannot verify GSHHG source provenance: {exc}")
+
+    geometry_report_name = manifest["geometryValidation"]
+    if not isinstance(geometry_report_name, str) or not geometry_report_name or "/" in geometry_report_name or "\\" in geometry_report_name:
+        errors.append("geometryValidation must be a local report filename")
+    else:
+        try:
+            geometry_report = json.loads((manifest_path.parent / geometry_report_name).read_text(encoding="utf-8"))
+            if not isinstance(geometry_report, list) or len(geometry_report) != 5:
+                errors.append("geometry validation report must contain all five GSHHG levels")
+            else:
+                for level_report in geometry_report:
+                    if not isinstance(level_report, dict) or level_report.get("invalidAfterRepair") != 0:
+                        errors.append("geometry validation report contains invalid or missing repaired geometry")
+                        break
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"cannot read geometry validation report: {exc}")
 
     tiles = manifest["tiles"]
     if not isinstance(tiles, list):
