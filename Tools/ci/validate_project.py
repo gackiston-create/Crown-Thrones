@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -263,27 +262,27 @@ def validate_land_water_declaration_uniqueness(root: Path = ROOT) -> list[str]:
     """Catch duplicate C#/HLSL declarations that structural token checks miss."""
     checks = {
         "Assets/Regnaris/Runtime/Terrain/TerrainTileView.cs": (
-            r"private static readonly int LandWaterMaskId\\s*=",
-            r"private static readonly int LandWaterMaskEnabledId\\s*=",
+            "private static readonly int LandWaterMaskId =",
+            "private static readonly int LandWaterMaskEnabledId =",
         ),
         "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader": (
-            r"float _LandWaterMaskEnabled\\s*;",
-            r"TEXTURE2D\\(_LandWaterMask\\)\\s*;",
-            r"SAMPLER\\(sampler_LandWaterMask\\)\\s*;",
+            "float _LandWaterMaskEnabled;",
+            "TEXTURE2D(_LandWaterMask);",
+            "SAMPLER(sampler_LandWaterMask);",
         ),
     }
     errors: list[str] = []
-    for relative, patterns in checks.items():
+    for relative, tokens in checks.items():
         path = root / relative
         if not path.is_file():
             errors.append(f"land-water declaration source missing: {relative}")
             continue
         source = path.read_text(encoding="utf-8")
-        for pattern in patterns:
-            count = len(re.findall(pattern, source))
+        for token in tokens:
+            count = source.count(token)
             if count != 1:
                 errors.append(
-                    f"{relative} must declare {pattern} exactly once; found {count}"
+                    f"{relative} must contain {token!r} exactly once; found {count}"
                 )
     return errors
 
