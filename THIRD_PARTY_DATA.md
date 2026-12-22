@@ -12,7 +12,8 @@
 
 ## GSHHG shoreline hierarchy
 - Version: GSHHG 2.3.7, full resolution.
-- Source: https://www.soest.hawaii.edu/pwessel/gshhg/
+- Dataset home: https://www.soest.hawaii.edu/pwessel/gshhg/
+- Primary verified acquisition mirror: https://github.com/GenericMappingTools/gshhg-gmt/releases/tag/2.3.7 (release asset SHA-256: `8dbbe7e071e77e9e75f2d639239099ebca8d5c16d6a07df8169729d49f15cf41`). The retired NOAA download endpoint is not used.
 - NOAA source information: https://www.ngdc.noaa.gov/mgg/shorelines/shorelines.html
 - License: GNU Lesser General Public License (LGPL), as stated by NOAA NCEI. NOAA's landing page does not specify the LGPL version; preserve the exact license/readme distributed inside the source archive and record its version/hash when acquired.
 - Attribution: Paul Wessel, SOEST, University of Hawai'i; Walter H. F. Smith, NOAA.
