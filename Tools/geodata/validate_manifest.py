@@ -42,6 +42,11 @@ def validate(
     max_seam_mismatch_metres: float = 0.05,
 ) -> list[str]:
     errors: list[str] = []
+    if (isinstance(max_seam_mismatch_metres, bool)
+            or not isinstance(max_seam_mismatch_metres, (int, float))
+            or not math.isfinite(max_seam_mismatch_metres)
+            or max_seam_mismatch_metres < 0):
+        return ["max_seam_mismatch_metres must be a finite non-negative number"]
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
