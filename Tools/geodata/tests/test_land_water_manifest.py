@@ -17,8 +17,12 @@ def write_dataset(root: Path, zoom: int = 0, missing_last: bool = False) -> Path
         "humanMadeLayersImported": False,
         "license": "GNU Lesser General Public License (LGPL)",
         "archiveSha256": "a" * 64,
+        "licenseFilesRetainedInDerivedArtifact": ["licenses/COPYING.LESSER"],
         "levels": {"5": "Antarctica ice-front (selected)", "6": "grounding line (alternative; not selected)"},
     }
+    license_path = root / "licenses/COPYING.LESSER"
+    license_path.parent.mkdir(parents=True, exist_ok=True)
+    license_path.write_text("Test license text", encoding="utf-8")
     (root / "gshhg-source-manifest.json").write_text(
         json.dumps(source), encoding="utf-8"
     )
@@ -84,6 +88,13 @@ class LandWaterManifestTests(unittest.TestCase):
             path.write_text(json.dumps(manifest), encoding="utf-8")
             errors = validate(path, verify_files=True)
             self.assertTrue(any("values outside 0/1" in error for error in errors))
+
+    def test_missing_retained_license_text_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = write_dataset(Path(temporary))
+            (Path(temporary) / "licenses/COPYING.LESSER").unlink()
+            errors = validate(path)
+            self.assertTrue(any("retained license file is missing" in error for error in errors))
 
     def test_human_made_or_wrong_source_provenance_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
