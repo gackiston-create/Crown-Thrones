@@ -69,8 +69,6 @@ Shader "Regnaris/WorldTerrain"
             TEXTURE2D(_NaturalMask);
             TEXTURE2D(_LandWaterMask);
             SAMPLER(sampler_LandWaterMask);
-            TEXTURE2D(_LandWaterMask);
-            SAMPLER(sampler_LandWaterMask);
             SAMPLER(sampler_NaturalMask);
             TEXTURE2D(_RockAlbedo); SAMPLER(sampler_RockAlbedo);
             TEXTURE2D(_RockRoughness); SAMPLER(sampler_RockRoughness);
