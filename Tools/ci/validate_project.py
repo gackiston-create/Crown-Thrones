@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -257,6 +258,36 @@ def validate_android_test_gate(root: Path = ROOT) -> list[str]:
     ]
 
 
+
+def validate_land_water_declaration_uniqueness(root: Path = ROOT) -> list[str]:
+    """Catch duplicate C#/HLSL declarations that structural token checks miss."""
+    checks = {
+        "Assets/Regnaris/Runtime/Terrain/TerrainTileView.cs": (
+            r"private static readonly int LandWaterMaskId\\s*=",
+            r"private static readonly int LandWaterMaskEnabledId\\s*=",
+        ),
+        "Assets/Regnaris/Runtime/Rendering/WorldTerrain.shader": (
+            r"float _LandWaterMaskEnabled\\s*;",
+            r"TEXTURE2D\\(_LandWaterMask\\)\\s*;",
+            r"SAMPLER\\(sampler_LandWaterMask\\)\\s*;",
+        ),
+    }
+    errors: list[str] = []
+    for relative, patterns in checks.items():
+        path = root / relative
+        if not path.is_file():
+            errors.append(f"land-water declaration source missing: {relative}")
+            continue
+        source = path.read_text(encoding="utf-8")
+        for pattern in patterns:
+            count = len(re.findall(pattern, source))
+            if count != 1:
+                errors.append(
+                    f"{relative} must declare {pattern} exactly once; found {count}"
+                )
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -337,6 +368,7 @@ def main() -> int:
     errors.extend(validate_workflow_runner_stability(ROOT))
     errors.extend(validate_natural_source_warp_strategy(ROOT))
     errors.extend(validate_android_test_gate(ROOT))
+    errors.extend(validate_land_water_declaration_uniqueness(ROOT))
 
     if errors:
         print("REGNARIS repository validation failed:")
