@@ -131,6 +131,7 @@ Shader "Regnaris/WorldTerrain"
             {
                 Varyings output;
                 float3 terrainPositionOS = input.positionOS.xyz;
+                // Mask PNG stores 0=water and 255=land; R8 sampling normalizes land to 1.0.
                 float polygonLand = SAMPLE_TEXTURE2D_LOD(_LandWaterMask, sampler_LandWaterMask, input.uv, 0).r;
                 if (_LandWaterMaskEnabled > 0.5)
                     terrainPositionOS.y = polygonLand > 0.5 ? max(terrainPositionOS.y, 0.0) : min(terrainPositionOS.y, 0.0);
