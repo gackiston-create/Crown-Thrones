@@ -70,6 +70,16 @@ namespace Regnaris.Bootstrap
             WorldRuntimeProfile profile = GetComponent<WorldRuntimeProfile>();
             if (profile == null)
                 profile = gameObject.AddComponent<WorldRuntimeProfile>();
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Debug.isDebugBuild)
+            {
+                WorldRuntimeBenchmark benchmark = GetComponent<WorldRuntimeBenchmark>();
+                if (benchmark == null)
+                    benchmark = gameObject.AddComponent<WorldRuntimeBenchmark>();
+                benchmark.Configure(hybridCamera, streaming, profile);
+            }
+#endif
         }
 
         private void Start()
