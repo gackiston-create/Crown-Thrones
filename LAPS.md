@@ -843,3 +843,13 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Added a pre-checkout Git configuration setting init.defaultObjectFormat=sha256. This matches the repository object format and allows the checkout action to fetch its refs.
 - No source-code or credential issue caused this failure. Data generation remains unstarted because the secret-scan prerequisite did not pass.
 - Next [data] push will retry checkout, Gitleaks, and then the ETOPO/GSHHG cloud builds.
+
+
+### Level 1 loop checkpoint — 2026-12-22 (validator correction)
+- Re-read this file and the latest branch commit history before continuing. The active Level 1 branch is `agent/regnaris-level-01-compile-fixes`; its parent chain retains the main-based Level 1 data/runtime work. No changes were made to `main`.
+- Remote GitHub branch metadata confirms the current branch head; a local `git status` cannot be obtained through the connected GitHub API (there is no local checkout exposed in this session). Do not report a clean local working tree.
+- The latest validation run 51012395261 failed only in the newly added declaration-count guard. The guard used over-escaped regular expressions, so it searched for literal backslash sequences and reported zero matches even though the declarations were present. The 123 geodata tests, 21 natural-only/render tests, manifest validation, and other project checks all passed before this final static guard.
+- Corrected the guard to count exact source tokens rather than regex patterns. It still enforces exactly one declaration for each land-water field/texture/sampler and does not weaken or remove the check.
+- The earlier global generation run 51007398693 is still reported in_progress; its polygon and natural-overlay jobs have shown no step transition across repeated checks. The connected GitHub tools expose no cancel-run action, so this run cannot be cancelled from this session. Its terrain-data artifact exists (1,200,727,657 bytes); polygon and natural artifacts have not yet been confirmed.
+- The first validation attempt on the corrected declaration guard is pending. A consolidated `[data]` commit will trigger the global jobs again after the guard is fixed. Gitleaks remains a required CI gate; no secret values are included in source or documentation.
+- No Unity compile, Unity render, Android APK, phone benchmark, global seam, or full polygon-vs-DEM mismatch result is claimed from these static checks.
