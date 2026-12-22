@@ -109,6 +109,7 @@ Shader "Regnaris/WorldWaterBathymetric"
                     clip(-heightMetres);
 
                 // Polygon topology overrides elevation-only coastline inference.
+                // Mask PNG stores 0=water and 255=land; R8 sampling normalizes land to 1.0.
                 float polygonLand = SAMPLE_TEXTURE2D(
                     _LandWaterMask, sampler_LandWaterMask, input.uv).r;
                 clip(0.5 - (saturate(polygonLand) * saturate(_LandWaterMaskEnabled)));
