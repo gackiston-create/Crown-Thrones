@@ -837,3 +837,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 
 ### CI retry after Gitleaks checkout fix
 - A single new [data] push will now run the checkout-backed Gitleaks scan, full geodata tests, and the cloud ETOPO/GSHHG jobs. No further commits will be pushed until this run completes.
+
+### CI run 4 — 2026-12-22 (checkout failed; SHA-256 repository format fix)
+- The Gitleaks action was correctly configured to scan Git history, but checkout failed before it ran: the repository uses SHA-256 Git object IDs while the runner initialized a SHA-1 repository (fatal: mismatched algorithms: client sha1; server sha256).
+- Added a pre-checkout Git configuration setting init.defaultObjectFormat=sha256. This matches the repository object format and allows the checkout action to fetch its refs.
+- No source-code or credential issue caused this failure. Data generation remains unstarted because the secret-scan prerequisite did not pass.
+- Next [data] push will retry checkout, Gitleaks, and then the ETOPO/GSHHG cloud builds.
