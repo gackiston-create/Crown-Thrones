@@ -244,10 +244,11 @@ def validate_android_test_gate(root: Path = ROOT) -> list[str]:
 
     workflow = workflow_path.read_text(encoding="utf-8")
     required = (
-        "needs: [license-check, world-terrain-data, natural-river-data, unity-editmode]",
+        "needs: [license-check, world-terrain-data, natural-river-data, polygon-land-water-data, unity-editmode]",
         "always()",
         "needs.unity-editmode.result == 'success' || needs.unity-editmode.result == 'skipped'",
         "needs.natural-river-data.result == 'success'",
+        "needs.polygon-land-water-data.result == 'success'",
     )
     return [
         f"Android build gate is missing: {token}"
