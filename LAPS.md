@@ -816,3 +816,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Data volume decision: ETOPO RGHT remains zoom 0–6 at 257×257 float32. Raw sample payload is 1,442,774,356 bytes (~1.344 GiB); actual compressed artifact size remains unmeasured until the cloud run. Polygon masks are 1025×1025 PNG-L and must remain below 500 MB compressed.
 - Validation state: no cloud generation run or CI success has yet been confirmed for this branch. GSHHG geometry validity, mask-to-DEM mismatch percentage, Unity shader compile/render, camera transition, APK, and Android profiling remain unverified.
 - Tooling limitation: the connected GitHub API can update remote refs, but this session has no local clone or network access to run git status or the Gitleaks binary locally. Gitleaks is configured as a CI gate; it is not claimed to have been run locally before the earlier remote commits.
+
+### CI run 1 — 2026-12-22 (failed; fixes applied)
+- Run 51004963881 reached the Python validation job. The toolchain installed successfully; the environment doctor failed in unit tests before Gitleaks and subsequent checks could run.
+- Root causes: (1) indentation error in test_land_water_manifest.py; (2) existing RGHT manifest fixtures did not yet declare tileFormatVersion after the stricter schema change. The failures were fixture/schema synchronization issues, not data-generation results.
+- Fixes applied on this branch: corrected fixture indentation; updated test_manifest fixtures with tileFormatVersion, per-tile formatVersion, sizeBytes and crc32; refreshed RGHT size/CRC/version metadata after shared-edge harmonization; runtime now checks the manifest size/version/CRC metadata.
+- No data-generation job ran in that failed attempt because validation failed. No CI pass is claimed. A new [data] push will rerun the validation and global data jobs.
