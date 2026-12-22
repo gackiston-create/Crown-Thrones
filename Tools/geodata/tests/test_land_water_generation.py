@@ -48,9 +48,9 @@ class PolygonHierarchyRasterizationTests(unittest.TestCase):
 
             mask = rasterize_tile(layers, 0, 0, 0, 257)
             self.assertEqual(int(mask[128, 128]), 0)  # L4 pond: water
-            self.assertEqual(int(mask[128, 130]), 1)  # L3 island: land
+            self.assertEqual(int(mask[128, 130]), 255)  # L3 island: land (normalized R8 = 1.0)
             self.assertEqual(int(mask[128, 135]), 0)  # L2 lake: water
-            self.assertEqual(int(mask[128, 142]), 1)  # L1 land: land
+            self.assertEqual(int(mask[128, 142]), 255)  # L1 land: land (normalized R8 = 1.0)
             self.assertEqual(int(mask[0, 0]), 0)      # open ocean: water
 
     def test_antarctic_ice_front_level_five_is_included(self) -> None:
@@ -63,7 +63,7 @@ class PolygonHierarchyRasterizationTests(unittest.TestCase):
                 self.make_layer(path, level, features)
                 layers.append(path)
             mask = rasterize_tile(layers, 0, 0, 0, 257)
-            self.assertGreater(int(mask.sum()), 0)
+            self.assertEqual(int(mask.max()), 255)
 
     def test_empty_polygon_layers_produce_ocean_mask(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
