@@ -210,7 +210,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
         retained_license_files.append(f"licenses/{filename}")
     source_metadata["licenseFilesRetainedInDerivedArtifact"] = retained_license_files
     (output / "gshhg-source-manifest.json").write_text(
-        json.dumps(source_metadata, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(source_metadata, indent=2) + "\n", encoding="utf-8"
     )
     (output / "geometry-validation.json").write_text(json.dumps(geometry_reports, indent=2) + "\n", encoding="utf-8")
     manifest = {
