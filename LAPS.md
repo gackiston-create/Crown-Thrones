@@ -853,3 +853,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The earlier global generation run 51007398693 is still reported in_progress; its polygon and natural-overlay jobs have shown no step transition across repeated checks. The connected GitHub tools expose no cancel-run action, so this run cannot be cancelled from this session. Its terrain-data artifact exists (1,200,727,657 bytes); polygon and natural artifacts have not yet been confirmed.
 - The first validation attempt on the corrected declaration guard is pending. A consolidated `[data]` commit will trigger the global jobs again after the guard is fixed. Gitleaks remains a required CI gate; no secret values are included in source or documentation.
 - No Unity compile, Unity render, Android APK, phone benchmark, global seam, or full polygon-vs-DEM mismatch result is claimed from these static checks.
+
+
+### Level 1 loop — consolidated cloud retry trigger
+- The false-negative declaration guard is corrected to exact token counts. A fresh CI run must pass this guard before any global data jobs are considered valid.
+- Re-trigger the ETOPO, GSHHG and natural-overlay workflows from the corrected branch head using a single `[data]` commit. The previous long-running run cannot be cancelled via the currently exposed GitHub connector; the workflow's per-branch concurrency groups are configured with `cancel-in-progress: false`, so the older jobs may continue consuming runner capacity. This is a tooling limitation, not a successful cancellation.
+- Do not interpret the existing ETOPO artifact as proof that the current corrected source revision completed a reproducible two-run acceptance test.
