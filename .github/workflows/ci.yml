@@ -2,7 +2,7 @@ name: REGNARIS CI
 
 on:
   push:
-    branches: [main, agent/regnaris-level-01-main-world-data, agent/regnaris-level-01-compile-fixes]
+    branches: [main, agent/regnaris-level-01-main-world-data, agent/regnaris-level-01-compile-fixes, agent/regnaris-level-01-geodata-fast-ci]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -88,8 +88,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install shared development toolchain
-        uses: ./.github/actions/regnaris-toolchain
+      - name: Install lightweight geodata toolchain
+        run: bash setup.sh --ci-geodata
       - name: Download global ETOPO 2022 source
         run: python Tools/geodata/download_etopo_global.py --output BuildData/Source
       - name: Generate global RGHT terrain pyramid
@@ -153,8 +153,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install shared development toolchain
-        uses: ./.github/actions/regnaris-toolchain
+      - name: Install lightweight geodata toolchain
+        run: bash setup.sh --ci-geodata
       - name: Download GSHHG full-resolution polygon hierarchy
         run: python Tools/geodata/download_gshhg.py --output BuildData/GSHHG
       - name: Generate complete global land-water polygon tiles
@@ -207,8 +207,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install shared development toolchain
-        uses: ./.github/actions/regnaris-toolchain
+      - name: Install lightweight geodata toolchain
+        run: bash setup.sh --ci-geodata
       - name: Index public ESA WorldCover COG sources
         run: |
           python Tools/geodata/download_worldcover_tiles.py \
