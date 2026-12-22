@@ -51,6 +51,7 @@ def write_dataset(root: Path, zoom: int = 0, missing_last: bool = False) -> Path
         "tileScheme": "XYZ",
         "tileFormat": "PNG-L",
         "sampleMeaning": {"0": "water", "255": "land"},
+        "sampleEncoding": "UNorm8-0-water-255-land",
         "tileResolution": 17,
         "availableZooms": [zoom],
         "polygonSource": "GSHHG 2.3.7 full resolution",
@@ -104,6 +105,15 @@ class LandWaterManifestTests(unittest.TestCase):
             path.write_text(json.dumps(manifest), encoding="utf-8")
             errors = validate(path)
             self.assertTrue(any("0 to water and 255 to land" in error for error in errors))
+
+    def test_unknown_sample_encoding_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = write_dataset(Path(temporary))
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest["sampleEncoding"] = "legacy-0-water-1-land"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            errors = validate(path)
+            self.assertTrue(any("sampleEncoding must be" in error for error in errors))
 
     def test_human_made_or_wrong_source_provenance_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
