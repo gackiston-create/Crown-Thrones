@@ -23,6 +23,7 @@ REQUIRED_FIELDS = {
     "coordinateReferenceSystem",
     "tileScheme",
     "tileFormat",
+    "tileFormatVersion",
     "payloadCompression",
     "elevationUnit",
     "verticalDatum",
@@ -61,6 +62,8 @@ def validate(
         errors.append("tileScheme must be XYZ")
     if manifest["tileFormat"] != "RGHT":
         errors.append("tileFormat must be RGHT")
+    if manifest["tileFormatVersion"] != 1:
+        errors.append("tileFormatVersion must be 1")
     if manifest["payloadCompression"] != "deflate":
         errors.append("payloadCompression must be deflate")
     if manifest["elevationUnit"] != "metre":
@@ -112,7 +115,7 @@ def validate(
             errors.append(f"{prefix} must be an object")
             continue
 
-        required_tile_fields = {"z", "x", "y", "path", "checksum"}
+        required_tile_fields = {"z", "x", "y", "path", "formatVersion", "sizeBytes", "crc32", "checksum"}
         if required_tile_fields - tile.keys():
             errors.append(f"{prefix} is missing required fields")
             continue
@@ -148,6 +151,15 @@ def validate(
                 errors.append(f"{prefix}.path must use the .rght extension")
             elif path_value != f"tiles/{z}/{x}/{y}.rght":
                 errors.append(f"{prefix}.path must match its XYZ identity")
+
+        if tile["formatVersion"] != 1:
+            errors.append(f"{prefix}.formatVersion must be 1")
+        size_bytes = tile["sizeBytes"]
+        if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or size_bytes <= 0:
+            errors.append(f"{prefix}.sizeBytes must be a positive integer")
+        crc32 = tile["crc32"]
+        if isinstance(crc32, bool) or not isinstance(crc32, int) or not 0 <= crc32 <= 0xFFFFFFFF:
+            errors.append(f"{prefix}.crc32 must be an unsigned 32-bit integer")
 
         checksum = tile["checksum"]
         if not isinstance(checksum, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", checksum):
@@ -200,6 +212,9 @@ def validate(
         prefix = f"tiles[{index}]"
         try:
             file_size = tile_path.stat().st_size
+            if file_size != tile["sizeBytes"]:
+                errors.append(f"{prefix} file size does not match the manifest")
+                continue
             if file_size < RGHT_HEADER.size or file_size > maximum_file_bytes:
                 errors.append(f"{prefix} file size is outside the permitted range")
                 continue
@@ -213,8 +228,11 @@ def validate(
             magic, version, flags, width, height, minimum, maximum, nodata, crc = (
                 RGHT_HEADER.unpack(raw[: RGHT_HEADER.size])
             )
-            if magic != b"RGHT" or version != 1 or flags != 1:
+            if magic != b"RGHT" or version != tile["formatVersion"] or version != manifest["tileFormatVersion"] or flags != 1:
                 errors.append(f"{prefix} has an unsupported RGHT header")
+                continue
+            if crc != tile["crc32"]:
+                errors.append(f"{prefix} CRC32 does not match the manifest")
                 continue
             if width != resolution or height != resolution:
                 errors.append(f"{prefix} dimensions do not match tileResolution")

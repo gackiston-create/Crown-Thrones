@@ -19,6 +19,7 @@ namespace Regnaris.Terrain
         public string coordinateReferenceSystem;
         public string tileScheme;
         public string tileFormat;
+        public int tileFormatVersion;
         public string payloadCompression;
         public string elevationUnit;
         public string verticalDatum;
@@ -35,6 +36,9 @@ namespace Regnaris.Terrain
         public int y;
         public string path;
         public string checksum;
+        public int formatVersion;
+        public long sizeBytes;
+        public uint crc32;
         public float minimumElevation;
         public float maximumElevation;
     }
@@ -889,6 +893,13 @@ namespace Regnaris.Terrain
                 TerrainTileReadResult readResult = pair.Value.Result;
                 WorldTerrainManifestTile record = manifestTiles[pair.Key];
 
+                if (readResult.Bytes.LongLength != record.sizeBytes ||
+                    record.formatVersion != HeightTileFileReader.CurrentVersion)
+                {
+                    failedTiles[pair.Key] = "Tile size or format version does not match the terrain manifest.";
+                    continue;
+                }
+
                 if (!string.Equals(
                         readResult.Sha256,
                         record.checksum,
@@ -905,6 +916,12 @@ namespace Regnaris.Terrain
                         out string error))
                 {
                     failedTiles[pair.Key] = error;
+                    continue;
+                }
+
+                if (data.Crc32 != record.crc32)
+                {
+                    failedTiles[pair.Key] = "Tile CRC32 does not match the terrain manifest.";
                     continue;
                 }
 
@@ -1258,6 +1275,7 @@ namespace Regnaris.Terrain
                 manifest.coordinateReferenceSystem != "EPSG:3857" ||
                 manifest.tileScheme != "XYZ" ||
                 manifest.tileFormat != "RGHT" ||
+                manifest.tileFormatVersion != HeightTileFileReader.CurrentVersion ||
                 manifest.payloadCompression != "deflate" ||
                 manifest.elevationUnit != "metre" ||
                 string.IsNullOrWhiteSpace(manifest.verticalDatum) ||

@@ -3,41 +3,133 @@
   "title": "REGNARIS world terrain manifest",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "datasetId", "coordinateReferenceSystem", "tileScheme", "tileFormat", "payloadCompression", "elevationUnit", "verticalDatum", "sampleEncoding", "tileResolution", "availableZooms", "tiles"],
+  "required": [
+    "schemaVersion",
+    "datasetId",
+    "coordinateReferenceSystem",
+    "tileScheme",
+    "tileFormat",
+    "payloadCompression",
+    "elevationUnit",
+    "verticalDatum",
+    "sampleEncoding",
+    "tileResolution",
+    "availableZooms",
+    "tiles",
+    "tileFormatVersion"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "datasetId": { "type": "string", "minLength": 1 },
-    "description": { "type": "string" },
-    "sourceDataset": { "type": "string" },
-    "coordinateReferenceSystem": { "const": "EPSG:3857" },
-    "tileScheme": { "const": "XYZ" },
-    "tileFormat": { "const": "RGHT" },
-    "payloadCompression": { "const": "deflate" },
-    "elevationUnit": { "const": "metre" },
-    "verticalDatum": { "type": "string", "minLength": 1 },
-    "sampleEncoding": { "const": "float32" },
-    "tileResolution": { "type": "integer", "minimum": 17, "maximum": 513 },
+    "schemaVersion": {
+      "const": 1
+    },
+    "datasetId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "sourceDataset": {
+      "type": "string"
+    },
+    "coordinateReferenceSystem": {
+      "const": "EPSG:3857"
+    },
+    "tileScheme": {
+      "const": "XYZ"
+    },
+    "tileFormat": {
+      "const": "RGHT"
+    },
+    "payloadCompression": {
+      "const": "deflate"
+    },
+    "elevationUnit": {
+      "const": "metre"
+    },
+    "verticalDatum": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sampleEncoding": {
+      "const": "float32"
+    },
+    "tileResolution": {
+      "type": "integer",
+      "minimum": 17,
+      "maximum": 1025
+    },
     "availableZooms": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "integer", "minimum": 0, "maximum": 30 }
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 30
+      }
     },
     "tiles": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["z", "x", "y", "path", "checksum", "minimumElevation", "maximumElevation"],
+        "required": [
+          "z",
+          "x",
+          "y",
+          "path",
+          "checksum",
+          "minimumElevation",
+          "maximumElevation",
+          "formatVersion",
+          "sizeBytes",
+          "crc32"
+        ],
         "properties": {
-          "z": { "type": "integer", "minimum": 0, "maximum": 30 },
-          "x": { "type": "integer", "minimum": 0 },
-          "y": { "type": "integer", "minimum": 0 },
-          "path": { "type": "string", "pattern": "^tiles/[0-9]+/[0-9]+/[0-9]+\\.rght$" },
-          "checksum": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
-          "minimumElevation": { "type": "number" },
-          "maximumElevation": { "type": "number" }
+          "z": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "x": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^tiles/[0-9]+/[0-9]+/[0-9]+\\.rght$"
+          },
+          "checksum": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "minimumElevation": {
+            "type": "number"
+          },
+          "maximumElevation": {
+            "type": "number"
+          },
+          "formatVersion": {
+            "const": 1
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 33
+          },
+          "crc32": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
         }
       }
+    },
+    "tileFormatVersion": {
+      "const": 1
     }
   }
 }

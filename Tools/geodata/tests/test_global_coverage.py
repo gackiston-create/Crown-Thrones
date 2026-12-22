@@ -17,6 +17,7 @@ def manifest_for_tiles(tiles: list[dict], zooms: list[int]) -> dict:
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
         "tileFormat": "RGHT",
+        "tileFormatVersion": 1,
         "payloadCompression": "deflate",
         "elevationUnit": "metre",
         "verticalDatum": "EGM2008",
@@ -31,6 +32,9 @@ def tile(z: int, x: int, y: int) -> dict:
     return {
         "z": z, "x": x, "y": y,
         "path": f"tiles/{z}/{x}/{y}.rght",
+        "formatVersion": 1,
+        "sizeBytes": 1024,
+        "crc32": 0,
         "checksum": "0" * 64,
         "minimumElevation": -100.0,
         "maximumElevation": 100.0,

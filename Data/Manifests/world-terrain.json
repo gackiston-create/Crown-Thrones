@@ -19,5 +19,6 @@
   "sourceAttribution": "NOAA National Centers for Environmental Information (NCEI), ETOPO 2022 Global Relief Model, DOI: 10.25921/fd45-gt74",
   "sourceLicense": "CC0 1.0 Universal",
   "sourceDoi": "10.25921/fd45-gt74",
-  "sourceUrl": "https://www.ncei.noaa.gov/products/etopo-global-relief-model"
+  "sourceUrl": "https://www.ncei.noaa.gov/products/etopo-global-relief-model",
+  "tileFormatVersion": 1
 }

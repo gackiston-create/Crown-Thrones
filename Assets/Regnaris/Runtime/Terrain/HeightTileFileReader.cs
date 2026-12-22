@@ -17,6 +17,7 @@ namespace Regnaris.Terrain
         public float MaximumElevation { get; }
         public bool HasNoData { get; }
         public float[] Samples { get; }
+        public uint Crc32 { get; }
 
         internal RuntimeHeightTileData(
             int width,
@@ -24,7 +25,8 @@ namespace Regnaris.Terrain
             float minimumElevation,
             float maximumElevation,
             bool hasNoData,
-            float[] samples)
+            float[] samples,
+            uint crc32)
         {
             Width = width;
             Height = height;
@@ -32,6 +34,7 @@ namespace Regnaris.Terrain
             MaximumElevation = maximumElevation;
             HasNoData = hasNoData;
             Samples = samples;
+            Crc32 = crc32;
         }
     }
 
@@ -221,7 +224,8 @@ namespace Regnaris.Terrain
                 minimum,
                 maximum,
                 hasNoData,
-                samples);
+                samples,
+                expectedCrc);
             return true;
         }
 
