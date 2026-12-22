@@ -87,7 +87,7 @@ class LandWaterManifestTests(unittest.TestCase):
             manifest["tiles"][0]["sha256"] = hashlib.sha256(tile_path.read_bytes()).hexdigest()
             path.write_text(json.dumps(manifest), encoding="utf-8")
             errors = validate(path, verify_files=True)
-            self.assertTrue(any("values outside 0/1" in error for error in errors))
+            self.assertTrue(any("values outside 0/255" in error for error in errors))
 
     def test_missing_retained_license_text_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -95,6 +95,15 @@ class LandWaterManifestTests(unittest.TestCase):
             (Path(temporary) / "licenses/COPYING.LESSER").unlink()
             errors = validate(path)
             self.assertTrue(any("retained license file is missing" in error for error in errors))
+
+    def test_sample_meaning_requires_full_intensity_land(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = write_dataset(Path(temporary))
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest["sampleMeaning"] = {"0": "water", "1": "land"}
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            errors = validate(path)
+            self.assertTrue(any("0 to water and 255 to land" in error for error in errors))
 
     def test_human_made_or_wrong_source_provenance_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
