@@ -74,7 +74,7 @@ namespace Regnaris.Editor
                 scenes = new[] { StartupScenePath },
                 locationPathName = outputPath,
                 target = BuildTarget.Android,
-                options = BuildOptions.StrictMode
+                options = BuildOptions.StrictMode | BuildOptions.Development
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
