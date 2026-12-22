@@ -15,9 +15,10 @@ import zipfile
 from pathlib import Path
 
 URLS = (
+    "https://github.com/GenericMappingTools/gshhg-gmt/releases/download/2.3.7/gshhg-shp-2.3.7.zip",
     "https://www.soest.hawaii.edu/pwessel/gshhg/gshhg-shp-2.3.7.zip",
-    "https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/gshhg-shp-2.3.7.zip",
 )
+EXPECTED_ARCHIVE_SHA256 = "8dbbe7e071e77e9e75f2d639239099ebca8d5c16d6a07df8169729d49f15cf41"
 ARCHIVE_NAME = "gshhg-shp-2.3.7.zip"
 PREFIX = "GSHHS_shp/f/GSHHS_f_L"
 
@@ -55,6 +56,9 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
                     with temporary.open("wb") as stream:
                         while chunk := response.read(1024 * 1024):
                             stream.write(chunk)
+                downloaded_digest = sha256_file(temporary)
+                if downloaded_digest.lower() != EXPECTED_ARCHIVE_SHA256:
+                    raise RuntimeError("downloaded GSHHG archive failed the published SHA-256 check")
                 with zipfile.ZipFile(temporary) as bundle:
                     bad_member = bundle.testzip()
                     if bad_member:
@@ -74,6 +78,10 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
             raise RuntimeError("Could not acquire GSHHG source: " + " | ".join(errors))
 
     digest = sha256_file(archive)
+    if digest.lower() != EXPECTED_ARCHIVE_SHA256:
+        raise RuntimeError(
+            "GSHHG archive SHA-256 mismatch; expected the published 2.3.7 release checksum."
+        )
     license_files = []
     with zipfile.ZipFile(archive) as bundle:
         names = set(bundle.namelist())
