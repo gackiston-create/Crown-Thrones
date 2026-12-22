@@ -3,7 +3,19 @@ set -euo pipefail
 MODE="${1:---install}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
-case "$MODE" in --install|--ci|--check) ;; *) echo "Usage: $0 [--install|--ci|--check]" >&2; exit 2;; esac
+if [[ "$MODE" == "--ci-geodata" ]]; then
+  python3 -m pip install -r Tools/geodata/requirements.txt
+  python3 -m pip check
+  python3 - <<'PY'
+import boto3, fiona, geopandas, numpy, rasterio, shapely
+from PIL import Image
+print("REGNARIS_GEODATA_ENVIRONMENT_READY=PASS")
+for name, value in [("numpy", numpy.__version__), ("rasterio", rasterio.__version__), ("fiona", fiona.__version__), ("geopandas", geopandas.__version__), ("shapely", shapely.__version__), ("boto3", boto3.__version__), ("Pillow", Image.__version__)]:
+    print(name + "=" + str(value))
+PY
+  exit 0
+fi
+case "$MODE" in --install|--ci|--ci-geodata|--check) ;; *) echo "Usage: $0 [--install|--ci|--check]" >&2; exit 2;; esac
 if [[ "$MODE" != "--check" ]]; then
   SUDO=(); [[ "$(id -u)" -eq 0 ]] || SUDO=(sudo)
   command -v apt-get >/dev/null || { echo "Ubuntu/Debian required" >&2; exit 3; }
