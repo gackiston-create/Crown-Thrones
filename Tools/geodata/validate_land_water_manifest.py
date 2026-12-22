@@ -33,7 +33,7 @@ def validate(manifest_path: Path, verify_files: bool = False,
 
     required = {
         "schemaVersion", "datasetId", "coordinateReferenceSystem",
-        "tileScheme", "tileFormat", "sampleMeaning", "tileResolution",
+        "tileScheme", "tileFormat", "sampleMeaning", "sampleEncoding", "tileResolution",
         "availableZooms", "polygonSource", "polygonLevels",
         "sourceManifest", "geometryValidation", "tiles",
     }
@@ -49,6 +49,8 @@ def validate(manifest_path: Path, verify_files: bool = False,
         errors.append("tile scheme/format must be XYZ/PNG-L")
     if manifest["sampleMeaning"] != {"0": "water", "255": "land"}:
         errors.append("sampleMeaning must map 0 to water and 255 to land")
+    if manifest["sampleEncoding"] != "UNorm8-0-water-255-land":
+        errors.append("sampleEncoding must be UNorm8-0-water-255-land")
 
     resolution = manifest["tileResolution"]
     if (isinstance(resolution, bool) or not isinstance(resolution, int)
