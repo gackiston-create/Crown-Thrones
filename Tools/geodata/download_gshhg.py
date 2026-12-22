@@ -88,7 +88,7 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
                     destination.write_bytes(bundle.read(member))
         for member in sorted(names):
             base = Path(member).name.lower()
-            if base in {"license", "license.txt", "copying", "copying.txt", "readme", "readme.txt"}:
+            if base in {"license", "license.txt", "copying", "copying.txt", "copying.lesser", "copying.lesser.txt", "readme", "readme.txt"}:
                 destination = output / ("GSHHG_" + Path(member).name)
                 destination.write_bytes(bundle.read(member))
                 license_files.append(destination.name)
@@ -110,7 +110,8 @@ def acquire(output: Path, overwrite: bool = False) -> Path:
             "5": "Antarctica ice-front (selected)",
             "6": "Antarctica grounding line (alternative; not selected)",
         },
-        "license": "GNU Lesser General Public License (LGPL; version as supplied in source archive)",
+        "license": "GNU Lesser General Public License (LGPL)",
+        "licenseVersion": "not specified by NOAA landing page; see retained archive license/readme",
         "licenseFiles": license_files,
         "licenseSource": "https://www.ngdc.noaa.gov/mgg/shorelines/shorelines.html",
         "attribution": "Paul Wessel, SOEST, University of Hawaii; Walter H. F. Smith, NOAA",

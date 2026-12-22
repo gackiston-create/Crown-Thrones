@@ -87,7 +87,7 @@ def prepare_indexed_layers(source: Path, work: Path) -> tuple[list[Path], list[d
         if frame.empty:
             raise ValueError(f"GSHHG L{level} contains no polygon features after validation")
         gpkg = work / f"GSHHG_L{level}.gpkg"
-        frame.to_file(gpkg, layer=f"L{level}", driver="GPKG", engine="pyogrio", index=False)
+        frame.to_file(gpkg, layer=f"L{level}", driver="GPKG", index=False)
         indexed.append(gpkg)
         reports.append({
             "level": level, "inputFeatures": input_count,
@@ -209,6 +209,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
         "polygonLevels": ["L1", "L2", "L3", "L4", "L5"],
         "antarcticaBoundary": "L5 ice-front; L6 grounding line intentionally not selected",
         "sourceManifest": "gshhg-source-manifest.json",
+        "geometryValidation": "geometry-validation.json",
         "tiles": records,
     }
     manifest_path = output / "land-water.json"
