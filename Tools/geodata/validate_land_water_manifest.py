@@ -47,8 +47,8 @@ def validate(manifest_path: Path, verify_files: bool = False,
         errors.append("coordinateReferenceSystem must be EPSG:3857")
     if manifest["tileScheme"] != "XYZ" or manifest["tileFormat"] != "PNG-L":
         errors.append("tile scheme/format must be XYZ/PNG-L")
-    if manifest["sampleMeaning"] != {"0": "water", "1": "land"}:
-        errors.append("sampleMeaning must map 0 to water and 1 to land")
+    if manifest["sampleMeaning"] != {"0": "water", "255": "land"}:
+        errors.append("sampleMeaning must map 0 to water and 255 to land")
 
     resolution = manifest["tileResolution"]
     if (isinstance(resolution, bool) or not isinstance(resolution, int)
@@ -196,8 +196,8 @@ def validate(manifest_path: Path, verify_files: bool = False,
                         errors.append(f"{prefix} PNG mode or dimensions are invalid")
                         continue
                     values = set(image.getdata())
-                    if not values.issubset({0, 1}):
-                        errors.append(f"{prefix} contains values outside 0/1 land-water encoding")
+                    if not values.issubset({0, 255}):
+                        errors.append(f"{prefix} contains values outside 0/255 land-water encoding")
             except (OSError, ValueError) as exc:
                 errors.append(f"{prefix} could not be verified: {exc}")
 
