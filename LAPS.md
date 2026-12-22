@@ -806,3 +806,13 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - مورد 7: CI پایه موجود است؛ اجراهای اخیر شاخه قدیمی Level 1 عمدتاً startup_failure بوده‌اند و معیار دو اجرای سبز برآورده نشده است.
 - محدودیت اجرایی: GitHub Actions runs اخیر برای چند workflow با startup_failure تمام شده‌اند. ابتدا باید دلیل startup_failure از job/run metadata روشن شود؛ این وضعیت را با تغییر کد Unity اشتباه نمی‌گیریم.
 
+
+### Level 1 progress checkpoint — 2026-12-22
+- Ported the reviewed GSHHG 2.3.7 polygon acquisition/rasterization/manifest work from the previous draft branch onto this main-based branch; the old branch itself was not merged.
+- Geometry preparation now uses GeoPandas and Shapely to remove repeated points, repair invalid shapes, retain polygonal parts, and emit a per-level validity report. Antimeridian cutting is enabled during reprojection.
+- Polygon masks are configured at 1025×1025 for zoom 0–6 (5,461 tiles), not 257×257, to reduce loss of small islands. Runtime stores decoded masks as single-channel R8 textures where supported, with RGBA fallback and a 24-texture cache ceiling.
+- Polygon land/water classification is now authoritative in the terrain/water shaders. Conflicting DEM sign is clamped to sea level for the affected vertex; polygon-water fragments are excluded from terrain and included in the bathymetric water surface.
+- CI now contains a GSHHG global mask job, a 500 MB derived-mask artifact ceiling, global XYZ coverage checks for both RGHT and polygon manifests, and a Gitleaks action in the validation job.
+- Data volume decision: ETOPO RGHT remains zoom 0–6 at 257×257 float32. Raw sample payload is 1,442,774,356 bytes (~1.344 GiB); actual compressed artifact size remains unmeasured until the cloud run. Polygon masks are 1025×1025 PNG-L and must remain below 500 MB compressed.
+- Validation state: no cloud generation run or CI success has yet been confirmed for this branch. GSHHG geometry validity, mask-to-DEM mismatch percentage, Unity shader compile/render, camera transition, APK, and Android profiling remain unverified.
+- Tooling limitation: the connected GitHub API can update remote refs, but this session has no local clone or network access to run git status or the Gitleaks binary locally. Gitleaks is configured as a CI gate; it is not claimed to have been run locally before the earlier remote commits.
