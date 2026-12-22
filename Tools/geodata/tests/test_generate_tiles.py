@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -240,6 +241,7 @@ class GenerateTilesTests(unittest.TestCase):
                     verify_files=True,
                     require_seam_metrics=True,
                     max_seam_mismatch_metres=0.05,
+                    verify_seams=True,
                 ),
                 [],
             )
@@ -268,6 +270,39 @@ class GenerateTilesTests(unittest.TestCase):
 
             manifest["sharedEdgeMetrics"] = metrics
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            # Tamper one persisted shared edge, then update all file metadata.
+            # The independent seam verifier must still reject the actual mismatch.
+            damaged_record = next(
+                record for record in manifest["tiles"]
+                if record["z"] == 1 and record["x"] == 1 and record["y"] == 0
+            )
+            damaged_path = output_path / damaged_record["path"]
+            damaged_raw = damaged_path.read_bytes()
+            damaged_values = np.frombuffer(
+                zlib.decompress(damaged_raw[HEADER.size:], wbits=-15),
+                dtype="<f4",
+            ).reshape(17, 17).copy()
+            damaged_values[:, 0] += 1.0
+            minimum, maximum = write_rght_tile(damaged_path, damaged_values, overwrite=True)
+            updated_raw = damaged_path.read_bytes()
+            damaged_record["minimumElevation"] = minimum
+            damaged_record["maximumElevation"] = maximum
+            damaged_record["sizeBytes"] = len(updated_raw)
+            damaged_record["crc32"] = HEADER.unpack(updated_raw[:HEADER.size])[-1]
+            damaged_record["checksum"] = hashlib.sha256(updated_raw).hexdigest()
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            persisted_seam_errors = validate(
+                manifest_path,
+                verify_files=True,
+                require_seam_metrics=True,
+                max_seam_mismatch_metres=0.05,
+                verify_seams=True,
+            )
+            self.assertTrue(any(
+                "persisted post-harmonization edge mismatch exceeds" in error
+                for error in persisted_seam_errors
+            ))
 
             decoded_tiles = {}
             for record in manifest["tiles"]:
