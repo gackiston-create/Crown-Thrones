@@ -85,9 +85,9 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
             "naturalLandCover.Configure(streaming)",
         ),
         "Assets/Regnaris/Runtime/Performance/WorldRuntimeProfile.cs": (
-            "ConfigureRuntimeBudget(1, 2, 1, 15)",
-            "ConfigureRuntimeBudget(1, 4, 2, 16)",
-            "ConfigureRuntimeBudget(1, 6, 3, 24)",
+            "ConfigureRuntimeBudget(1, 1, 1, 9)",
+            "ConfigureRuntimeBudget(1, 2, 2, 12)",
+            "ConfigureRuntimeBudget(1, 3, 3, 15)",
         ),
     }
 
