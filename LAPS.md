@@ -759,3 +759,50 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - This A/B isolates exactly one variable: PBR world texture scale 0.0010 -> 0.0015 (script override and shader default). Blend strength remains 0.62, normal strength remains 0.34; water, lighting, camera, geometry and RGHT data are unchanged.
 - Acceptance: stronger visible ground/rock texture at MID/NEAR without aliasing, obvious tiling, speckle, or loss of texture at FAR. If the fade/aliasing gate worsens or the material becomes noisy, reject and return to 0.0010.
 - The first preview attempt was cancelled by a superseding documentation commit. The candidate must be rendered from the consolidated branch head before acceptance; no visual acceptance is inferred from code or workflow success alone.
+
+
+# سطح اول (Level 1) — بنیاد جهانی داده و Terrain
+
+## نقطه شروع ممیزی از main
+- شاخه مبنا: `main`، commit `5f8449b071742a1d31490b84b25b3e09cd6a4a0fe34b96a2e002a5b6a76803d1`.
+- شاخه اجرای Level 1: `agent/regnaris-level-01-main-world-data` (منشعب مستقیم از main؛ هیچ تغییری مستقیماً روی main انجام نمی‌شود).
+- `git log` از ۲۰ commit آخر main بررسی شد. آخرین تغییرات شامل ادغام visual-quality و زیرساخت Android/CI است.
+- `git status` محلی قابل خواندن نیست: این محیط checkout محلی و ترمینال Git ندارد؛ فقط دسترسی GitHub API در دسترس است. بنابراین وضعیت working tree محلی را ادعا نمی‌کنیم.
+- این سند پیش از تغییرات Level 1 از main خوانده شد. Mission Lapهای قبلی شامل مش 257×257، بهینه‌سازی هندسه، اصلاح Mercator/Burst، آب bathymetric، سنجش درزهای منطقه‌ای و بودجه موقت موبایل هستند. این موارد دوباره پیاده‌سازی نمی‌شوند؛ فقط به‌عنوان baseline و ابزار سنجش استفاده خواهند شد.
+- شواهد baseline قبلی: ۹ تایل منطقه‌ای، 1,179,648 مثلث و 33,192,216 بایت مش؛ درزهای همان صحنه 3,084 نمونه، حداکثر اختلاف ارتفاع 0.000 m و افقی 0.004 m. این اعداد فقط برای صحنه آزمایشی‌اند و پوشش جهانی یا کارایی گوشی را اثبات نمی‌کنند.
+- دوربین HybridProjectionCamera از قبل در runtime موجود است و گذار perspective در بازه zoom 0.78–0.98 تعریف شده؛ بازنویسی نمی‌شود.
+
+## تصمیمات داده و بودجه
+- منبع ارتفاع: NOAA ETOPO 2022، نسخه 60 arc-second فعلی، شامل توپوگرافی خشکی و bathymetry، datum عمودی EGM2008، مجوز CC0 1.0، DOI 10.25921/fd45-gt74.
+- مبنای شبکه: EPSG:3857 / XYZ، RGHT v1، رزولوشن 257×257، float32 و DEFLATE؛ حفظ RGHT v1 برای سازگاری runtime. فایل‌های حجیم فقط artifact تولیدی خواهند بود و وارد Git نمی‌شوند.
+- برای zoom 0–6 تعداد نظری tileها برابر 1+4+16+64+256+1024+4096 = 5,461 است. payload خام float32 برابر 5,461 × 257 × 257 × 4 = 1,442,774,356 bytes (حدود 1.344 GiB)، پیش از سربار header/manifest و پیش از فشرده‌سازی. این عدد برآورد قطعی حجم artifact نیست؛ حجم واقعی باید از اجرای cloud و اندازه‌گیری artifact ثبت شود.
+- افزودن zoom 7 به‌تنهایی 16,384 tile و 4,328,587,264 bytes payload خام دیگر می‌افزاید؛ مجموع zoom 0–7 حدود 5.77 GB خام می‌شود. در نتیجه zoom 7 با بودجه فعلی 1.5 GB سازگار نیست و از build اولیه کنار گذاشته می‌شود.
+- بودجه عملیاتی فعلی: حداکثر 1.5 GB برای artifact جهانی ارتفاعی و حداکثر 200 MB برای APK توسعه‌ای (حد سخت workflow فعلی 2 GB). داده جهانی در artifact جداگانه با ماندگاری محدود نگهداری و هنگام build به StreamingAssets افزوده می‌شود؛ داخل APK پایه قرار نمی‌گیرد. حجم نصب واقعی پس از ساخت APK اندازه‌گیری خواهد شد.
+- 60 arc-second یعنی فاصله شبکه حدود 1.85 km در استوا. در Web Mercator، 257 نمونه روی هر tile در zoom 6 فاصله افقی حدود 2.44 km در استوا دارد؛ بنابراین zoom 6 داده جدیدتر از منبع تولید نمی‌کند و در مقیاس استوا حتی اندکی درشت‌تر از نمونه‌بندی منبع است. zoom 7 حدود 1.22 km در استواست و منبع 60s را oversample می‌کند؛ بزرگ‌نمایی بیشتر جزئیات واقعی تازه نمی‌سازد. این محاسبه باید در گزارش تولید با مشخصات raster واقعی و تغییر مقیاس عرض جغرافیایی تکمیل شود.
+- زوم‌های بالاتر از 6 تا زمان افزودن منبع معتبر با وضوح بالاتر، به‌صورت overzoom/نمایش آخرین سطح واقعی یا جزئیات مشتق‌شده در runtime ارائه می‌شوند؛ نباید به‌عنوان داده ارتفاعی با وضوح واقعی معرفی شوند.
+- معیار خروج داده: manifest جهانی غیرخالی، tileهای کامل در zoomهای اعلام‌شده، CRC32 و SHA-256 معتبر، metadata نسخه/اندازه/checksum، و artifact واقعی زیر سقف 1.5 GB.
+
+## مجوزها و منابع
+- NOAA ETOPO 2022: CC0 1.0 Universal؛ attribution و DOI در manifest و credits حفظ شود.
+- خط ساحلی اصلی: GSHHG full resolution، منبع NOAA/SOEST؛ NOAA آن را تحت GNU Lesser General Public License معرفی می‌کند. فایل مجوز دقیق همراه بسته باید از آرشیو رسمی حفظ شود؛ تغییرات داده‌ای در صورت انتشار مشتق‌شده مستند شوند. منبع جایگزین Natural Earth 1:10m public domain است، اما برای خط ساحلی دقیق‌تر انتخاب اصلی نیست و مستنداتش محدودیت‌هایی برای بعضی سواحل و جزایر کوچک ذکر می‌کند.
+- تا زمان دریافت و اعتبارسنجی آرشیو رسمی، استفاده/تولید GSHHG و سازگاری دقیق نسخه LGPL به‌عنوان تأییدشده علامت نمی‌خورد.
+
+## معیارهای پذیرش Level 1
+1. داده جهانی: تولید ETOPO به RGHT؛ پوشش tile جهانی برای هر zoom اعلام‌شده؛ CRC32/SHA-256 و manifest قابل بازتولید؛ artifact در بودجه.
+2. خشکی/جزایر: ورودی برداری با مجوز روشن؛ هندسه معتبر و بدون self-intersection؛ مدیریت antimeridian و محدودیت Mercator در ±85.05112878°؛ حفظ جزایر کوچک و ثبت اختلاف خط ساحل با DEM.
+3. ادغام Terrain: Polygon بر ارتفاع DEM اولویت تعیین مرز خشکی/آب دارد؛ DEM ارتفاع را در خشکی و عمق را در دریا می‌دهد؛ جزیره بدون نمونه DEM ارتفاع پایه کنترل‌شده می‌گیرد. این قانون پس از پیاده‌سازی در مستند runtime ثبت و تست می‌شود.
+4. درزها: از harmonization و تست‌های موجود استفاده شود؛ آزمون جهانی و چند zoom اضافه شود. حد پذیرش اولیه ارتفاع روی لبه مشترک ≤0.05 m و اختلاف مختصات افقی ≤0.01 m؛ نرمال و روشنایی با رندر ثبت شوند.
+5. Unity/camera: سه نقطه FAR/MID/NEAR و transition 0.78–0.98، فریم خراب/پرش/لرزش نداشته باشند؛ ویدیو و keyframeها artifact شوند. Software renderer فقط صحت pipeline و تکرارپذیری را می‌سنجد، نه ظاهر دقیق GPU گوشی.
+6. Android: از workflow موجود license-smoke استفاده شود؛ APK و benchmark mode فقط پس از build واقعی تأیید شوند. FPS/thermal واقعی گوشی از CI استنتاج نمی‌شود. گزارش گوشی واقعی بعداً توسط کاربر ارسال می‌شود.
+7. CI: آزمون‌های داده، هندسه، seam، Unity و APK در workflowهای مرتبط. معیار نهایی دو اجرای پشت‌سرهم موفق و تکرارپذیر است؛ startup_failure اجرای موفق محسوب نمی‌شود.
+
+## وضعیت آغاز Level 1 (2026-12-22)
+- مورد 1: workflow جهانی از قبل در ci.yml وجود دارد و artifact با سقف 1.5 GB تعریف شده؛ manifest committed هنوز خالی و pending-cloud-generation است. تولید جهانی موفق هنوز اثبات نشده است.
+- مورد 2: pipeline برداری جهانی در main هنوز وجود ندارد؛ GSHHG به‌عنوان نامزد اصلی انتخاب شده، اما دریافت و اعتبارسنجی فایل/مجوز هنوز انجام نشده است.
+- مورد 3: اتصال سراسری polygon به runtime terrain هنوز انجام نشده است.
+- مورد 4: seam fix و گزارش منطقه‌ای قبلاً وجود دارد؛ آزمون جهانی/چند zoom هنوز نداریم.
+- مورد 5: workflowهای رندر Unity موجودند؛ گذار و تصاویر قبلی baseline هستند و باید با داده جهانی واقعی دوباره اجرا شوند.
+- مورد 6: license-smoke-apk.yml موجود است؛ ساخت APK برای شاخه جدید و benchmark telemetry هنوز تأیید نشده است.
+- مورد 7: CI پایه موجود است؛ اجراهای اخیر شاخه قدیمی Level 1 عمدتاً startup_failure بوده‌اند و معیار دو اجرای سبز برآورده نشده است.
+- محدودیت اجرایی: GitHub Actions runs اخیر برای چند workflow با startup_failure تمام شده‌اند. ابتدا باید دلیل startup_failure از job/run metadata روشن شود؛ این وضعیت را با تغییر کد Unity اشتباه نمی‌گیریم.
+
