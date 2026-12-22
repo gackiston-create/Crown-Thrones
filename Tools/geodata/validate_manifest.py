@@ -38,6 +38,8 @@ def validate(
     manifest_path: Path,
     verify_files: bool = False,
     require_global_coverage: bool = False,
+    require_seam_metrics: bool = False,
+    max_seam_mismatch_metres: float = 0.05,
 ) -> list[str]:
     errors: list[str] = []
     try:
@@ -191,6 +193,74 @@ def validate(
                         f"found {actual} of {expected} XYZ tiles"
                     )
 
+    seam_metrics = manifest.get("sharedEdgeMetrics")
+    if require_seam_metrics or seam_metrics is not None:
+        if not isinstance(seam_metrics, dict):
+            if require_seam_metrics:
+                errors.append("sharedEdgeMetrics is required for seam acceptance")
+        else:
+            required_metrics = (
+                "sharedEdges", "eastWestEdges", "northSouthEdges",
+                "antimeridianEdges", "maximumRawMismatchMetres",
+                "maximumPostMismatchMetres", "edgePolicy",
+            )
+            missing_metrics = [name for name in required_metrics if name not in seam_metrics]
+            if missing_metrics:
+                errors.append("sharedEdgeMetrics is missing: " + ", ".join(missing_metrics))
+            else:
+                edge_counts = (
+                    seam_metrics["sharedEdges"],
+                    seam_metrics["eastWestEdges"],
+                    seam_metrics["northSouthEdges"],
+                    seam_metrics["antimeridianEdges"],
+                )
+                if any(isinstance(value, bool) or not isinstance(value, int) or value < 0
+                       for value in edge_counts):
+                    errors.append("sharedEdgeMetrics edge counts must be non-negative integers")
+                elif edge_counts[0] != sum(edge_counts[1:]):
+                    errors.append("sharedEdgeMetrics.sharedEdges must equal the sum of edge types")
+
+                for metric_name in ("maximumRawMismatchMetres", "maximumPostMismatchMetres"):
+                    value = seam_metrics[metric_name]
+                    if (isinstance(value, bool) or not isinstance(value, (int, float))
+                            or not math.isfinite(value) or value < 0):
+                        errors.append(f"sharedEdgeMetrics.{metric_name} must be finite and non-negative")
+                if seam_metrics["edgePolicy"] != "mean-shared-edge-with-two-sample-fade":
+                    errors.append("sharedEdgeMetrics edgePolicy is unsupported")
+
+                post_mismatch = seam_metrics["maximumPostMismatchMetres"]
+                if (isinstance(post_mismatch, (int, float)) and not isinstance(post_mismatch, bool)
+                        and math.isfinite(post_mismatch)
+                        and post_mismatch > max_seam_mismatch_metres):
+                    errors.append(
+                        "post-harmonization seam mismatch exceeds "
+                        f"{max_seam_mismatch_metres:.3f} m"
+                    )
+
+                if require_global_coverage and zooms_are_valid:
+                    expected_east_west = 0
+                    expected_north_south = 0
+                    expected_antimeridian = 0
+                    for zoom in zooms:
+                        count = 1 << zoom
+                        expected_east_west += count * (count - 1)
+                        expected_north_south += count * (count - 1)
+                        if count > 1:
+                            expected_antimeridian += count
+                    expected_shared = (
+                        expected_east_west + expected_north_south + expected_antimeridian
+                    )
+                    expected_counts = (
+                        expected_shared, expected_east_west,
+                        expected_north_south, expected_antimeridian,
+                    )
+                    if all(isinstance(value, int) and not isinstance(value, bool)
+                           for value in edge_counts) and edge_counts != expected_counts:
+                        errors.append(
+                            "sharedEdgeMetrics counts do not cover every global "
+                            f"XYZ neighbor: found {edge_counts}, expected {expected_counts}"
+                        )
+
     if errors or not verify_files:
         return errors
 
@@ -284,12 +354,25 @@ def main() -> int:
         action="store_true",
         help="Require every XYZ tile at every declared zoom level (complete world coverage).",
     )
+    parser.add_argument(
+        "--require-seam-metrics",
+        action="store_true",
+        help="Require measured shared-edge metrics and full global neighbor-edge coverage.",
+    )
+    parser.add_argument(
+        "--max-seam-mismatch-metres",
+        type=float,
+        default=0.05,
+        help="Maximum allowed measured post-harmonization height mismatch in metres.",
+    )
     args = parser.parse_args()
 
     errors = validate(
         args.manifest,
         verify_files=args.verify_files,
         require_global_coverage=args.require_global_coverage,
+        require_seam_metrics=args.require_seam_metrics,
+        max_seam_mismatch_metres=args.max_seam_mismatch_metres,
     )
     if errors:
         print(f"Manifest validation failed: {args.manifest}")
@@ -302,6 +385,8 @@ def main() -> int:
         print("All RGHT tile files passed SHA-256, header, DEFLATE, and CRC32 checks.")
     if args.require_global_coverage:
         print("Every declared zoom level has complete global XYZ tile coverage.")
+    if args.require_seam_metrics:
+        print("Measured shared-edge metrics and global neighbor coverage passed.")
     return 0
 
 
