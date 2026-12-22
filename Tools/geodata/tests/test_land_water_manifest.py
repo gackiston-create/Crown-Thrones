@@ -36,7 +36,7 @@ def write_dataset(root: Path, zoom: int = 0, missing_last: bool = False) -> Path
             relative = f"tiles/{zoom}/{x}/{y}.png"
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            image = Image.new("L", (17, 17), 1 if (x + y) % 2 == 0 else 0)
+            image = Image.new("L", (17, 17), 255 if (x + y) % 2 == 0 else 0)
             image.save(path, format="PNG")
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             records.append({
@@ -50,7 +50,7 @@ def write_dataset(root: Path, zoom: int = 0, missing_last: bool = False) -> Path
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
         "tileFormat": "PNG-L",
-        "sampleMeaning": {"0": "water", "1": "land"},
+        "sampleMeaning": {"0": "water", "255": "land"},
         "tileResolution": 17,
         "availableZooms": [zoom],
         "polygonSource": "GSHHG 2.3.7 full resolution",
