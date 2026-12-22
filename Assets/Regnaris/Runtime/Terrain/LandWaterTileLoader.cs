@@ -176,6 +176,7 @@ namespace Regnaris.Terrain
 
             loading.Add(key);
             Texture2D texture = null;
+            Texture2D decoded = null;
             try
             {
                 byte[] bytes = await ReadTileBytesAsync(record.path);
@@ -188,16 +189,36 @@ namespace Regnaris.Terrain
                     ComputeSha256(bytes), record.sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Polygon mask SHA-256 mismatch: " + key);
 
-                texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true)
-                {
-                    name = "REGNARIS Polygon Land Water " + key,
-                    filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp,
-                    anisoLevel = 0
-                };
-                if (!texture.LoadImage(bytes, false) ||
-                    texture.width != manifestResolution || texture.height != manifestResolution)
+                decoded = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+                if (!decoded.LoadImage(bytes, false) ||
+                    decoded.width != manifestResolution || decoded.height != manifestResolution)
                     throw new InvalidDataException("Polygon mask PNG dimensions are invalid: " + key);
+                if (SystemInfo.SupportsTextureFormat(TextureFormat.R8))
+                {
+                    Color32[] pixels = decoded.GetPixels32();
+                    byte[] grayscale = new byte[pixels.Length];
+                    for (int i = 0; i < pixels.Length; i++) grayscale[i] = pixels[i].r;
+                    texture = new Texture2D(manifestResolution, manifestResolution, TextureFormat.R8, false, true)
+                    {
+                        name = "REGNARIS Polygon Land Water " + key,
+                        filterMode = FilterMode.Bilinear,
+                        wrapMode = TextureWrapMode.Clamp,
+                        anisoLevel = 0
+                    };
+                    texture.LoadRawTextureData(grayscale);
+                    texture.Apply(false, true);
+                    DestroyObject(decoded);
+                    decoded = null;
+                }
+                else
+                {
+                    texture = decoded;
+                    decoded = null;
+                    texture.name = "REGNARIS Polygon Land Water " + key;
+                    texture.filterMode = FilterMode.Bilinear;
+                    texture.wrapMode = TextureWrapMode.Clamp;
+                    texture.anisoLevel = 0;
+                }
 
                 if (activeViews.TryGetValue(key, out TerrainTileView current) &&
                     current == activeView && current != null &&
@@ -219,6 +240,8 @@ namespace Regnaris.Terrain
             {
                 if (texture != null)
                     DestroyObject(texture);
+                if (decoded != null)
+                    DestroyObject(decoded);
                 loading.Remove(key);
             }
         }
