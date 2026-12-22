@@ -880,3 +880,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Checked the upstream GSHHG 2.3.7 release metadata. The GenericMappingTools release publishes the exact shapefile ZIP with SHA-256 `8dbbe7e071e77e9e75f2d639239099ebca8d5c16d6a07df8169729d49f15cf41`. The downloader now tries this upstream release mirror first, retains SOEST as fallback, and rejects any archive that does not match the published checksum. Added tests for mirror selection and tampered-cache rejection. Sources: GenericMappingTools release 2.3.7 and the Cartopy maintainer's current source URL notes.
 - No Polygon masks were generated in the failed run; its generation, validation, budget and upload steps were skipped. Do not count this attempt as a coastline dataset result.
 - The ETOPO and natural-overlay jobs from run 51017457261 are still active; wait for their completion before triggering another full data run to avoid duplicating those jobs.
+
+
+### Level 1 retry — restart all data jobs only after GSHHG mirror fix
+- Run 51017457261 validated the repository, but its Polygon acquisition failed: the old NOAA endpoint returned 404 and the SOEST server timed out. The same run's terrain and natural jobs were subsequently cancelled when newer commits superseded the branch head; they are not successful data builds.
+- Corrected the GSHHG downloader to use the GenericMappingTools 2.3.7 release asset first, verify its published SHA-256 before extraction, and use SOEST only as fallback. Added a unit test for the verified release URL and rejection of a tampered cached ZIP. Updated THIRD_PARTY_DATA.md to record the upstream mirror and exact release checksum.
+- The previous CI run was cancelled during a rapid sequence of corrective commits. From this checkpoint, avoid further commits until the next complete validation/data run has finished, so the generated artifacts are not cancelled by superseding pushes.
