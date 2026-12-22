@@ -88,6 +88,19 @@ def validate(manifest_path: Path, verify_files: bool = False,
                         errors.append("source provenance is not the expected GSHHG dataset")
                     if source.get("humanMadeLayersImported") is not False:
                         errors.append("source provenance does not enforce natural-only layers")
+                    retained_licenses = source.get("licenseFilesRetainedInDerivedArtifact")
+                    if not isinstance(retained_licenses, list) or not retained_licenses:
+                        errors.append("derived artifact does not retain the GSHHG license text")
+                    else:
+                        for license_name in retained_licenses:
+                            if not isinstance(license_name, str):
+                                errors.append("GSHHG retained license path must be a string")
+                                continue
+                            license_path = PurePosixPath(license_name)
+                            if license_path.is_absolute() or ".." in license_path.parts:
+                                errors.append("GSHHG retained license path escapes the dataset directory")
+                            elif not manifest_path.parent.joinpath(*license_path.parts).is_file():
+                                errors.append(f"GSHHG retained license file is missing: {license_name}")
                     if source.get("license") != "GNU Lesser General Public License (LGPL)":
                         errors.append("GSHHG license attribution is missing or incorrect")
                     digest = source.get("archiveSha256")
