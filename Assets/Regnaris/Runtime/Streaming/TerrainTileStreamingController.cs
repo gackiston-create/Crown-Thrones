@@ -161,6 +161,8 @@ namespace Regnaris.Terrain
         public int PendingReadCount => readTasks.Count;
         public int PendingMeshCount => buildRequests.Count;
         public int CompletedTileLoadCount => completedTileLoadCount;
+        public double TotalTileLoadMilliseconds => totalTileLoadMilliseconds;
+        public int FailedTileCount => failedTiles.Count;
         public float LastTileLoadMilliseconds => lastTileLoadMilliseconds;
         public float AverageTileLoadMilliseconds =>
             completedTileLoadCount > 0
