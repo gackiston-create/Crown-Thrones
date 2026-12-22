@@ -828,3 +828,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The environment doctor then failed one pre-existing runtime-contract test because validate_project.py still expected the old Android job dependency list and did not know about the new polygon artifact dependency.
 - Updated the contract validator to require polygon-land-water-data as a successful prerequisite. No test was removed or weakened.
 - The global data build jobs remained skipped because the validation job failed. A new [data] push will rerun the full gate.
+
+### CI run 3 — 2026-12-22 (Gitleaks setup failure; corrected)
+- The environment doctor passed, including all 123 geodata tests and project/natural-only validators.
+- The Gitleaks action failed before scanning because the CI job unpacked a source tarball without a .git directory; the action requires Git history and therefore reported a repository scan failure (not a secret finding).
+- Replaced the tarball extraction step with actions/checkout@v4 and full history (fetch-depth 0). This gives Gitleaks the Git metadata it requires and removes the unnecessary token-based archive download.
+- Global data generation was skipped because the Gitleaks gate failed. The next [data] run will retry the scan and then launch ETOPO/GSHHG generation.
