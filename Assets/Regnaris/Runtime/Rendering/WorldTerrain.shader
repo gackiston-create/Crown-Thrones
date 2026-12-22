@@ -167,14 +167,6 @@ Shader "Regnaris/WorldTerrain"
                 float polygonLand = SAMPLE_TEXTURE2D(_LandWaterMask, sampler_LandWaterMask, input.uv).r;
                 if (_LandWaterMaskEnabled > 0.5) clip(polygonLand - 0.5);
 
-                // The polygon hierarchy, not interpolated elevation sign, is the
-                // authoritative land/water classification at the coastline.
-                float polygonLand = SAMPLE_TEXTURE2D(
-                    _LandWaterMask, sampler_LandWaterMask, input.uv).r;
-                half polygonWaterBlend = (1.0h - saturate(polygonLand)) *
-                    saturate(_LandWaterMaskEnabled);
-                terrainColor = lerp(
-                    terrainColor, _OceanFloorColor.rgb, polygonWaterBlend);
 
                 float3 stablePositionWS = input.positionWS + float3(
                     _RegnarisWorldOrigin.x, 0.0, _RegnarisWorldOrigin.y);
