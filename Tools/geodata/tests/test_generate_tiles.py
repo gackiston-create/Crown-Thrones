@@ -131,6 +131,44 @@ class GenerateTilesTests(unittest.TestCase):
             self.assertEqual(metrics["antimeridianEdges"], 1)
             self.assertEqual(metrics["maximumPostMismatchMetres"], 0.0)
 
+    def test_north_and_south_polar_rows_keep_global_east_west_continuity(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            records = []
+            for y in (0, 3):
+                for x in range(4):
+                    relative = Path("tiles") / "2" / str(x) / f"{y}.rght"
+                    path = output / relative
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    value = float((y * 10) + (x * 7))
+                    write_rght_tile(path, np.full((17, 17), value, dtype=np.float32), False)
+                    records.append({"z": 2, "x": x, "y": y, "path": relative.as_posix()})
+
+            metrics = harmonize_shared_edges(records, output, blend_samples=2)
+            decoded = {}
+            for record in records:
+                raw = (output / record["path"]).read_bytes()
+                payload = zlib.decompress(raw[HEADER.size:], wbits=-15)
+                decoded[(record["x"], record["y"])] = np.frombuffer(
+                    payload, dtype="<f4"
+                ).reshape(17, 17)
+
+            for y in (0, 3):
+                for x in range(4):
+                    next_x = (x + 1) % 4
+                    np.testing.assert_allclose(
+                        decoded[(x, y)][:, -1],
+                        decoded[(next_x, y)][:, 0],
+                        rtol=0.0,
+                        atol=1e-6,
+                    )
+
+            self.assertEqual(metrics["sharedEdges"], 8)
+            self.assertEqual(metrics["eastWestEdges"], 6)
+            self.assertEqual(metrics["antimeridianEdges"], 2)
+            self.assertEqual(metrics["northSouthEdges"], 0)
+            self.assertEqual(metrics["maximumPostMismatchMetres"], 0.0)
+
     def test_explicit_source_priority_is_preserved(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
