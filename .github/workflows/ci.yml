@@ -35,6 +35,8 @@ jobs:
     name: Python and project validation
     runs-on: ubuntu-24.04
     steps:
+      - name: Configure Git for the repository SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - name: Checkout repository with history for secret scanning
         uses: actions/checkout@v4
         with:
