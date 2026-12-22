@@ -268,6 +268,7 @@ class GenerateTilesTests(unittest.TestCase):
             missing_metric_errors = validate(manifest_path, require_seam_metrics=True)
             self.assertTrue(any("sharedEdgeMetrics is required" in error for error in missing_metric_errors))
 
+            metrics["maximumPostMismatchMetres"] = 0.0
             manifest["sharedEdgeMetrics"] = metrics
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
