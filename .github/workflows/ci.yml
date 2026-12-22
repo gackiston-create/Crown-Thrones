@@ -2,7 +2,7 @@ name: REGNARIS CI
 
 on:
   push:
-    branches: [main, agent/regnaris-level-01-main-world-data]
+    branches: [main, agent/regnaris-level-01-main-world-data, agent/regnaris-level-01-compile-fixes]
   pull_request:
     branches: [main]
   workflow_dispatch:
