@@ -822,3 +822,9 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - Root causes: (1) indentation error in test_land_water_manifest.py; (2) existing RGHT manifest fixtures did not yet declare tileFormatVersion after the stricter schema change. The failures were fixture/schema synchronization issues, not data-generation results.
 - Fixes applied on this branch: corrected fixture indentation; updated test_manifest fixtures with tileFormatVersion, per-tile formatVersion, sizeBytes and crc32; refreshed RGHT size/CRC/version metadata after shared-edge harmonization; runtime now checks the manifest size/version/CRC metadata.
 - No data-generation job ran in that failed attempt because validation failed. No CI pass is claimed. A new [data] push will rerun the validation and global data jobs.
+
+### CI run 2 — 2026-12-22 (failed; one contract test corrected)
+- The geodata suite passed: 123 tests, including the new RGHT manifest and GSHHG land-water tests. This was the first successful execution of the Level 1 geodata tests.
+- The environment doctor then failed one pre-existing runtime-contract test because validate_project.py still expected the old Android job dependency list and did not know about the new polygon artifact dependency.
+- Updated the contract validator to require polygon-land-water-data as a successful prerequisite. No test was removed or weakened.
+- The global data build jobs remained skipped because the validation job failed. A new [data] push will rerun the full gate.
