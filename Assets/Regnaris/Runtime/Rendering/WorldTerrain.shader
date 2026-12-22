@@ -60,7 +60,6 @@ Shader "Regnaris/WorldTerrain"
                 float _NaturalMaskEnabled;
                 float _LandWaterMaskEnabled;
                 float _NaturalMaskStrength;
-                float _LandWaterMaskEnabled;
                 float _PbrTextureScale;
                 float _PbrTextureStrength;
                 float _PbrNormalStrength;
