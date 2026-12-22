@@ -194,7 +194,24 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
                         if len(records) % 128 == 0:
                             print(f"GSHHG masks: {len(records)}/{expected_count}", flush=True)
 
-    shutil.copy2(source / "gshhg-source-manifest.json", output / "gshhg-source-manifest.json")
+    source_metadata = json.loads(
+        (source / "gshhg-source-manifest.json").read_text(encoding="utf-8")
+    )
+    retained_license_files = []
+    for filename in source_metadata.get("licenseFiles", []):
+        if not isinstance(filename, str) or Path(filename).name != filename:
+            raise ValueError("GSHHG license filenames must be safe local basenames")
+        source_license = source / filename
+        if not source_license.is_file():
+            raise FileNotFoundError(f"declared GSHHG license file is missing: {filename}")
+        license_directory = output / "licenses"
+        license_directory.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_license, license_directory / filename)
+        retained_license_files.append(f"licenses/{filename}")
+    source_metadata["licenseFilesRetainedInDerivedArtifact"] = retained_license_files
+    (output / "gshhg-source-manifest.json").write_text(
+        json.dumps(source_metadata, indent=2) + "\\n", encoding="utf-8"
+    )
     (output / "geometry-validation.json").write_text(json.dumps(geometry_reports, indent=2) + "\n", encoding="utf-8")
     manifest = {
         "schemaVersion": 1,
