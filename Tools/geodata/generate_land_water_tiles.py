@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rasterize authoritative GSHHG polygon hierarchy into global XYZ land/water masks.
 
-Mask values: 0=ocean/lake, 1=land. Polygon hierarchy is applied in order
+Mask values: 0=ocean/lake, 255=land (normalized R8 sampling yields 0.0/1.0). Polygon hierarchy is applied in order
 L1 land, L2 lake, L3 island-in-lake, L4 pond, L5 Antarctica ice-front. Elevation remains sourced from
 the ETOPO DTM; this dataset defines topology, not height.
 """
