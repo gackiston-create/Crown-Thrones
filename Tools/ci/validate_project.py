@@ -86,8 +86,8 @@ def validate_natural_runtime(root: Path = ROOT) -> list[str]:
         ),
         "Assets/Regnaris/Runtime/Performance/WorldRuntimeProfile.cs": (
             "ConfigureRuntimeBudget(1, 1, 1, 9)",
-            "ConfigureRuntimeBudget(1, 2, 2, 12)",
-            "ConfigureRuntimeBudget(1, 3, 3, 15)",
+            "ConfigureRuntimeBudget(1, 2, 2, 10)",
+            "ConfigureRuntimeBudget(1, 3, 3, 11)",
         ),
     }
 
