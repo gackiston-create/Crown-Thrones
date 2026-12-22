@@ -54,6 +54,11 @@ namespace Regnaris.Bootstrap
                 naturalLandCover = gameObject.AddComponent<NaturalLandCoverTileLoader>();
             naturalLandCover.Configure(streaming);
 
+            LandWaterTileLoader landWater = GetComponent<LandWaterTileLoader>();
+            if (landWater == null)
+                landWater = gameObject.AddComponent<LandWaterTileLoader>();
+            landWater.Configure(streaming);
+
             HybridMapInputController input =
                 GetComponent<HybridMapInputController>();
 
