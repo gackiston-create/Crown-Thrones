@@ -104,7 +104,7 @@ def harmonize_shared_edges(
     tile_records: list[dict],
     output_dir: Path,
     blend_samples: int = 2,
-) -> dict[str, float | int]:
+) -> dict[str, float | int | str]:
     """Make every shared XYZ edge deterministic while preserving RGHT v1.
 
     Each shared edge is replaced by the mean of its two source samples. The
@@ -179,6 +179,7 @@ def harmonize_shared_edges(
             antimeridian_edges += 1
         else:
             raise ValueError(f"unknown shared-edge type: {edge_type}")
+        edge_count += 1
 
         for depth in range(1, blend_samples + 1):
             weight = (blend_samples + 1 - depth) / (blend_samples + 1)
