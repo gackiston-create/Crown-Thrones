@@ -136,6 +136,11 @@ namespace Regnaris.Terrain
             new Dictionary<TileKey, HeightTileMeshBuildRequest>();
         private readonly Dictionary<TileKey, string> failedTiles =
             new Dictionary<TileKey, string>();
+        private readonly Dictionary<TileKey, float> tileLoadStartedAt =
+            new Dictionary<TileKey, float>();
+        private double totalTileLoadMilliseconds;
+        private int completedTileLoadCount;
+        private float lastTileLoadMilliseconds;
 
         private LocalWorldFrame worldFrame;
         private string datasetRoot;
@@ -155,6 +160,14 @@ namespace Regnaris.Terrain
         public int ResidentTileCount => residentTiles.Count;
         public int PendingReadCount => readTasks.Count;
         public int PendingMeshCount => buildRequests.Count;
+        public int CompletedTileLoadCount => completedTileLoadCount;
+        public double TotalTileLoadMilliseconds => totalTileLoadMilliseconds;
+        public int FailedTileCount => failedTiles.Count;
+        public float LastTileLoadMilliseconds => lastTileLoadMilliseconds;
+        public float AverageTileLoadMilliseconds =>
+            completedTileLoadCount > 0
+                ? (float)(totalTileLoadMilliseconds / completedTileLoadCount)
+                : 0f;
         public int ActiveZoom => activeZoom;
         public int EffectiveZoom => effectiveZoom;
 
@@ -672,6 +685,7 @@ namespace Regnaris.Terrain
             residentTiles.Clear();
 
             failedTiles.Clear();
+            tileLoadStartedAt.Clear();
             activeZoom = -1;
             effectiveZoom = -1;
         }
@@ -759,6 +773,7 @@ namespace Regnaris.Terrain
                         (long)manifestResolution * manifestResolution * sizeof(float) +
                         HeightTileFileReader.HeaderSize + (1024L * 1024L);
 
+                    tileLoadStartedAt[key] = Time.realtimeSinceStartup;
                     readTasks.Add(
                         key,
                         ReadTileAsync(filePath, record.path, maximumFileBytes));
@@ -888,11 +903,15 @@ namespace Regnaris.Terrain
                     failedTiles[pair.Key] =
                         pair.Value.Exception?.GetBaseException().Message ??
                         "Tile file read was cancelled.";
+                    tileLoadStartedAt.Remove(pair.Key);
                     continue;
                 }
 
                 if (!desiredTiles.Contains(pair.Key))
+                {
+                    tileLoadStartedAt.Remove(pair.Key);
                     continue;
+                }
 
                 TerrainTileReadResult readResult = pair.Value.Result;
                 WorldTerrainManifestTile record = manifestTiles[pair.Key];
@@ -965,7 +984,11 @@ namespace Regnaris.Terrain
             }
 
             foreach (TileKey key in completedKeys)
+            {
+                if (failedTiles.ContainsKey(key))
+                    tileLoadStartedAt.Remove(key);
                 readTasks.Remove(key);
+            }
         }
 
         private void ProcessCompletedMeshes()
@@ -993,9 +1016,12 @@ namespace Regnaris.Terrain
                 catch (Exception exception)
                 {
                     failedTiles[pair.Key] = exception.Message;
+                    tileLoadStartedAt.Remove(pair.Key);
                 }
                 finally
                 {
+                    if (!desiredTiles.Contains(pair.Key))
+                        tileLoadStartedAt.Remove(pair.Key);
                     if (mesh != null)
                         Destroy(mesh);
 
@@ -1005,6 +1031,18 @@ namespace Regnaris.Terrain
 
             foreach (TileKey key in completedKeys)
                 buildRequests.Remove(key);
+        }
+
+        private void RecordTileLoadCompleted(TileKey key)
+        {
+            if (!tileLoadStartedAt.TryGetValue(key, out float startedAt))
+                return;
+
+            lastTileLoadMilliseconds =
+                Mathf.Max(0f, Time.realtimeSinceStartup - startedAt) * 1000f;
+            totalTileLoadMilliseconds += lastTileLoadMilliseconds;
+            completedTileLoadCount++;
+            tileLoadStartedAt.Remove(key);
         }
 
         private void CreateStagedTile(TileKey key, Mesh mesh)
@@ -1071,6 +1109,7 @@ namespace Regnaris.Terrain
                 {
                     tileObject.SetActive(true);
                     residentTiles[key] = tileObject;
+                    RecordTileLoadCompleted(key);
                     TileActivated?.Invoke(
                         key,
                         tileObject.GetComponent<TerrainTileView>());
@@ -1331,6 +1370,7 @@ namespace Regnaris.Terrain
             stagedTiles.Clear();
             buildRequests.Clear();
             readTasks.Clear();
+            tileLoadStartedAt.Clear();
 
             if (ownedTerrainMaterial != null)
                 DestroyOwnedObject(ownedTerrainMaterial);

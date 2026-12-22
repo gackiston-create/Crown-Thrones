@@ -58,24 +58,26 @@ namespace Regnaris.Performance
 
             if (tier == RuntimePerformanceTier.Low)
             {
+                Application.targetFrameRate = 30;
                 QualitySettings.lodBias = 0.8f;
                 QualitySettings.shadowDistance = 35f;
                 QualitySettings.antiAliasing = 0;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 1, 15);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 1, 1, 9);
             }
             else if (tier == RuntimePerformanceTier.Balanced)
             {
+                Application.targetFrameRate = 45;
                 QualitySettings.lodBias = 1.0f;
                 QualitySettings.shadowDistance = 60f;
                 QualitySettings.antiAliasing = 2;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 4, 2, 16);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 2, 2, 10);
             }
             else
             {
                 QualitySettings.lodBias = 1.25f;
                 QualitySettings.shadowDistance = 90f;
                 QualitySettings.antiAliasing = 2;
-                terrainStreamer?.ConfigureRuntimeBudget(1, 6, 3, 24);
+                terrainStreamer?.ConfigureRuntimeBudget(1, 3, 3, 11);
             }
 
             // Do not request compute-only paths on hardware that reports no support.
@@ -110,7 +112,7 @@ namespace Regnaris.Performance
         {
             // Release old streamed tiles before the device terminates the process.
             if (terrainStreamer != null)
-                terrainStreamer.ConfigureRuntimeBudget(1, 2, 1, 15);
+                terrainStreamer.ConfigureRuntimeBudget(1, 1, 1, 9);
 
             QualitySettings.lodBias = 0.6f;
             QualitySettings.shadowDistance = 20f;
