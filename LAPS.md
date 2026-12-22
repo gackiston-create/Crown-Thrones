@@ -834,3 +834,6 @@ A lap is counted only after a code/data improvement is committed, its workflow f
 - The Gitleaks action failed before scanning because the CI job unpacked a source tarball without a .git directory; the action requires Git history and therefore reported a repository scan failure (not a secret finding).
 - Replaced the tarball extraction step with actions/checkout@v4 and full history (fetch-depth 0). This gives Gitleaks the Git metadata it requires and removes the unnecessary token-based archive download.
 - Global data generation was skipped because the Gitleaks gate failed. The next [data] run will retry the scan and then launch ETOPO/GSHHG generation.
+
+### CI retry after Gitleaks checkout fix
+- A single new [data] push will now run the checkout-backed Gitleaks scan, full geodata tests, and the cloud ETOPO/GSHHG jobs. No further commits will be pushed until this run completes.
