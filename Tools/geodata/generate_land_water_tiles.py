@@ -134,7 +134,7 @@ def rasterize_tile(
                     precision=-1,
                     antimeridian_cutting=True,
                 )
-                shapes.append((projected, 1 if level in (1, 3, 5) else 0))
+                shapes.append((projected, 255 if level in (1, 3, 5) else 0))
 
     if not shapes:
         return np.zeros((resolution, resolution), dtype=np.uint8)
@@ -219,7 +219,7 @@ def build(source: Path, output: Path, zoom_min: int, zoom_max: int,
         "coordinateReferenceSystem": "EPSG:3857",
         "tileScheme": "XYZ",
         "tileFormat": "PNG-L",
-        "sampleMeaning": {"0": "water", "1": "land"},
+        "sampleMeaning": {"0": "water", "255": "land"},
         "tileResolution": resolution,
         "availableZooms": list(range(zoom_min, zoom_max + 1)),
         "polygonSource": "GSHHG 2.3.7 full resolution",
