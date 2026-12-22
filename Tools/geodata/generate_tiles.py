@@ -189,7 +189,6 @@ def harmonize_shared_edges(
             mask_b = both & np.isfinite(row_b)
             row_a[mask_a] += delta_a[mask_a] * weight
             row_b[mask_b] += delta_b[mask_b] * weight
-        edge_count += 1
 
     def write_row(row):
         for record, samples in row.values():
