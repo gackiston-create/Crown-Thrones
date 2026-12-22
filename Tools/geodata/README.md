@@ -228,3 +228,10 @@ COG: https://data.naturalcapitalalliance.stanford.edu/download/global/koppen_gei
 ### Köppen-Geiger climate classification
 
 The natural-world build creates a provenance manifest for the 1991-2020 global Köppen-Geiger 1 km map. The generator reads the Stanford/NatCap Cloud-Optimized GeoTIFF through GDAL range requests. The source is licensed CC BY 4.0 and is attributed to Beck et al. (2023), DOI 10.1038/s41597-023-02549-6. Climate classes are used only to refine observed moss/lichen into polar tundra and observed bare ground into arid desert when the GHM v3 human-modification score is exactly zero. Climate alone does not create vegetation, snow, or landforms.
+
+
+## Global polygon land-water topology
+
+The global coastline and island hierarchy is sourced from GSHHG v2.3.7 full resolution. NOAA describes GSHHG as a hierarchy of closed polygons with five geographic resolutions and L1-L4 land/lake/island/pond topology; it is released under the GNU Lesser General Public License. REGNARIS uses full resolution and does not import political borders or human-made WDBII layers. The Antarctic ice-front boundary (L5) is selected; the grounding line (L6) is not used.
+
+The global workflow downloads the source, generates binary PNG-L XYZ masks (0=water, 1=land) at zoom 0-6, validates every file and checks complete global coverage. Elevation and bathymetry remain in RGHT. Large source archives and generated tiles are workflow artifacts, not Git files. See THIRD_PARTY_DATA.md for licensing.

@@ -89,3 +89,15 @@ The map uses modified and filtered versions of the following datasets.
 Only the listed natural classes and terrain data are used. Human-made map
 objects, settlements, roads, political borders, and place labels are not
 included in REGNARIS.
+
+
+8. Global natural land-water topology
+   Wessel, P. and W. H. F. Smith; GSHHG v2.3.7 full-resolution hierarchy.
+   Source: Global Self-consistent, Hierarchical, High-resolution Geography Database.
+   License: GNU Lesser General Public License (LGPL), as stated by NOAA NCEI.
+   https://www.soest.hawaii.edu/pwessel/gshhg/
+   https://www.ngdc.noaa.gov/mgg/shorelines/shorelines.html
+   Changes: L1-L4 polygon hierarchy and Antarctic ice-front L5 are converted
+   into global binary land/water tiles. Political borders and WDBII human-made
+   layers are not imported. The source archive's license/readme files must be
+   retained with the derived dataset.
