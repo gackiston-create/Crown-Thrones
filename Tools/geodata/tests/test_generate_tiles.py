@@ -206,6 +206,31 @@ class GenerateTilesTests(unittest.TestCase):
                 [],
             )
 
+            metrics = manifest["sharedEdgeMetrics"]
+            self.assertEqual(
+                metrics["sharedEdges"],
+                metrics["eastWestEdges"] +
+                metrics["northSouthEdges"] +
+                metrics["antimeridianEdges"],
+            )
+            self.assertGreater(metrics["antimeridianEdges"], 0)
+
+            # The validator must reject an over-threshold seam and missing metrics.
+            manifest["sharedEdgeMetrics"]["maximumPostMismatchMetres"] = 0.051
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            seam_errors = validate(
+                manifest_path, require_seam_metrics=True, max_seam_mismatch_metres=0.05
+            )
+            self.assertTrue(any("post-harmonization seam mismatch" in error for error in seam_errors))
+
+            del manifest["sharedEdgeMetrics"]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            missing_metric_errors = validate(manifest_path, require_seam_metrics=True)
+            self.assertTrue(any("sharedEdgeMetrics is required" in error for error in missing_metric_errors))
+
+            manifest["sharedEdgeMetrics"] = metrics
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
             decoded_tiles = {}
             for record in manifest["tiles"]:
                 tile_path = output_path / record["path"]
